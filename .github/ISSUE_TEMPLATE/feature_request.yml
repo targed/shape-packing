@@ -1,0 +1,36 @@
+name: Feature or Enhancement Request
+description: Propose a new capability, solver optimization, or UI improvement
+title: "[Enhancement]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Optimization Algorithm / Solver
+        - Distributed Worker / Coordinator
+        - Web Dashboard / Visualization
+        - CLI / Tooling / Tests
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal
+      description: What limitation does this address or what workflow does it improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you envision this working.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or extra context
+      description: Optional notes, math references, or related issues.

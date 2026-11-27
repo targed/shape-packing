@@ -182,5 +182,12 @@
     "frontier_partners": ["3", "4", "5", "6", "7", "8", "CIRCLE"],
     "disabled_pairs": [],
     "disabled_problems": []
+  },
+  "problem_ranges": {
+    "default_max_n": {
+      "benchmark": 100,
+      "frontier": 100
+    },
+    "pair_max_n": {}
   }
 }

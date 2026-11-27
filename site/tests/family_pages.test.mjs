@@ -36,7 +36,7 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
     // Technical badges
     assert.ok(content.includes('familyProblems.length'), 'Displays total problems count');
     assert.ok(content.includes('proved_optimal_count'), 'Displays proved optimal count');
-    assert.ok(content.includes('newBestCount') || content.includes('Records Broken'), 'Displays records broken count');
+    assert.ok(content.includes('newBestCount') || content.includes('Improved Bounds'), 'Displays improved bounds count');
 
     // Container & Inner shape metadata
     assert.ok(content.includes('inner_shape'), 'Displays inner_shape');
@@ -94,7 +94,7 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
     // Legend
     assert.ok(content.includes('Erich Friedman Reference'), 'Includes Friedman reference legend');
     assert.ok(content.includes('Solver Best Bound'), 'Includes Solver best bound legend');
-    assert.ok(content.includes('New Record Broken') || content.includes('Record Broken'), 'Includes record broken legend');
+    assert.ok(content.includes('Improved Bound'), 'Includes improved bound legend');
   });
 
   it('adheres strictly to the zero emoji constraint across all Task 5 files', () => {

@@ -5,7 +5,7 @@ import json
 import math
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 CATALOG_PATH = Path(__file__).resolve().parent / "shape_catalog.json"
 
@@ -118,6 +118,78 @@ def get_pair_tier(inner_token: Any, container_token: Any) -> Optional[str]:
     inner = normalize_token(inner_token)
     container = normalize_token(container_token)
     return _pair_tier_map().get((inner, container))
+
+
+def clear_catalog_caches() -> None:
+    """Clear LRU caches for shape_catalog.json helpers (used when catalog config changes in tests)."""
+    load_catalog.cache_clear()
+    _alias_index.cache_clear()
+    _pair_tier_map.cache_clear()
+    _disabled_problem_ids.cache_clear()
+
+
+def _parse_pair_key(raw_key: str) -> Optional[Tuple[str, str]]:
+    text = str(raw_key or "").strip()
+    if not text:
+        return None
+    for sep in ("_in_", "_IN_", ":", ","):
+        if sep in text:
+            left, right = text.split(sep, 1)
+            inner = normalize_token(left)
+            container = normalize_token(right)
+            if inner and container:
+                return (inner, container)
+    return None
+
+
+def get_problem_range_config() -> Dict[str, Any]:
+    """Return normalized problem_ranges configuration from shape_catalog.json."""
+    catalog = load_catalog()
+    raw = catalog.get("problem_ranges") or catalog.get("pair_rules", {}).get("problem_ranges") or {}
+    raw_defaults = raw.get("default_max_n") if isinstance(raw, dict) else {}
+    defaults = {
+        "benchmark": max(0, min(200, int((raw_defaults or {}).get("benchmark", 100)))),
+        "frontier": max(0, min(200, int((raw_defaults or {}).get("frontier", 100)))),
+    }
+    pair_overrides: Dict[Tuple[str, str], int] = {}
+    raw_pair_max = raw.get("pair_max_n") if isinstance(raw, dict) else {}
+    if isinstance(raw_pair_max, dict):
+        for k, v in raw_pair_max.items():
+            parsed = _parse_pair_key(k)
+            if parsed is not None:
+                pair_overrides[parsed] = max(0, min(200, int(v)))
+    return {"default_max_n": defaults, "pair_max_n": pair_overrides}
+
+
+def get_pair_max_n(
+    inner_token: Any,
+    container_token: Any,
+    max_n_override: Optional[Dict[str, int]] = None,
+) -> int:
+    """Return the configured max N for an enabled (inner, container) pair."""
+    inner = normalize_token(inner_token)
+    container = normalize_token(container_token)
+    tier = get_pair_tier(inner, container)
+    if tier is None:
+        return 0
+    cfg = get_problem_range_config()
+    if (inner, container) in cfg["pair_max_n"]:
+        return cfg["pair_max_n"][(inner, container)]
+    if max_n_override and tier in max_n_override:
+        return max(0, min(200, int(max_n_override[tier])))
+    return cfg["default_max_n"].get(tier, 100)
+
+
+def iter_catalog_problems(
+    max_n_override: Optional[Dict[str, int]] = None,
+) -> Iterator[Tuple[str, str, str, int, str]]:
+    """Yield (problem_id, inner_token, container_token, n, tier) for all enabled catalog entries."""
+    for (inner, container), tier in sorted(_pair_tier_map().items()):
+        max_n = get_pair_max_n(inner, container, max_n_override=max_n_override)
+        for n in range(1, max_n + 1):
+            prob_id = canonical_problem_id(n, inner, container)
+            if is_problem_enabled(prob_id, inner, container):
+                yield (prob_id, inner, container, n, tier)
 
 
 def list_frontier_families() -> List[Tuple[str, str, str]]:

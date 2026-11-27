@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a bug in the solver, coordinator server, worker client, or web dashboard
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Please fill in the fields below so we can reproduce and fix it.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Standalone Rust Worker (shape-packing-worker)
+        - Web Dashboard / Browser WASM Worker
+        - Coordinator API / Scheduler
+        - Python CLI / Solver / Verifier
+        - Documentation / Build
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Exact command, problem ID, URL, or input that triggered the issue.
+      placeholder: |
+        1. Run `...`
+        2. Observe `...`
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, browser (if web), and binary/Python/Rust version.
+      placeholder: Windows 11, shape-packing-worker v0.2.0 / Chrome 131

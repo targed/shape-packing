@@ -1,0 +1,30 @@
+name: Problem Catalog or Benchmark Request
+description: Request new shape pairs, N ranges, or report a benchmark reference discrepancy
+title: "[Catalog]: "
+labels: ["problem-catalog", "triage"]
+body:
+  - type: dropdown
+    id: request_type
+    attributes:
+      label: Request Type
+      options:
+        - Add new shape or pair to shape_catalog.json
+        - Adjust N range (problem_ranges)
+        - Report benchmark reference value discrepancy
+        - Report invalid or incomparable geometry definition
+    validations:
+      required: true
+  - type: input
+    id: problem_or_family
+    attributes:
+      label: Problem ID or Shape Family
+      placeholder: e.g. 12_RHOMBUS_in_CIRCLE or 3_in_4
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details and mathematical reference
+      description: Include expected metric convention, source link (e.g., Friedman or Packomania), or catalog rule details.
+    validations:
+      required: true

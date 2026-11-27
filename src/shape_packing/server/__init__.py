@@ -10,6 +10,7 @@ from .database import (
     migrate_legacy_problem_ids,
     normalize_shape_token,
     register_worker,
+    seed_catalog_problems,
     seed_frontier_problems,
     seed_problems_from_verification,
     sync_problem_catalog,
@@ -28,5 +29,6 @@ __all__ = [
     "update_solution_record",
     "seed_problems_from_verification",
     "seed_frontier_problems",
+    "seed_catalog_problems",
     "sync_problem_catalog",
 ]

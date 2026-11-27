@@ -23,6 +23,7 @@ from ..catalog import (
     get_pair_tier,
     is_pair_supported,
     is_problem_enabled,
+    iter_catalog_problems,
     list_frontier_families,
     normalize_token,
 )
@@ -813,13 +814,72 @@ def migrate_legacy_problem_ids(conn: sqlite3.Connection) -> int:
         raise
 
 
+def seed_catalog_problems(
+    conn: sqlite3.Connection,
+    max_n_override: Optional[Dict[str, int]] = None,
+) -> Tuple[int, int]:
+    """
+    Seed all enabled benchmark and frontier problems up to their configured max N
+    from shape_catalog.json without overwriting existing records or proved statuses.
+
+    Returns (total_seeded, frontier_seeded).
+    """
+    rows: List[Tuple[str, str, str, int, str, str, str]] = []
+    frontier_count = 0
+    for prob_id, inner, container, n, tier in iter_catalog_problems(max_n_override=max_n_override):
+        attribution = "Frontier Canonical Baseline" if tier == "frontier" else "Catalog Extended Range"
+        if tier == "frontier":
+            frontier_count += 1
+        rows.append((prob_id, inner, container, n, "unattempted", attribution, tier))
+
+    if not rows:
+        return (0, 0)
+
+    if conn.in_transaction:
+        conn.commit()
+
+    cursor = conn.cursor()
+    cursor.execute("BEGIN IMMEDIATE")
+    try:
+        cursor.executemany(
+            """
+            INSERT INTO problems (
+                id, inner_token, container_token, n, status, source_attribution, tier
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                tier = excluded.tier,
+                source_attribution = COALESCE(problems.source_attribution, excluded.source_attribution),
+                status = CASE
+                    WHEN problems.status = 'unsupported' THEN excluded.status
+                    ELSE problems.status
+                END
+            """,
+            rows,
+        )
+        conn.commit()
+        return (len(rows), frontier_count)
+    except Exception:
+        conn.rollback()
+        raise
+
+
 def sync_problem_catalog(
     conn: sqlite3.Connection,
     verification_dir: str = "data/packingVerification",
-    frontier_max_n: int = 20,
+    frontier_max_n: Optional[int] = None,
 ) -> Dict[str, int]:
     """Migrate legacy IDs and idempotently seed all Benchmark and Frontier problems."""
     migrated = migrate_legacy_problem_ids(conn)
     benchmark = seed_problems_from_verification(conn, verification_dir=verification_dir)
-    frontier = seed_frontier_problems(conn, max_n=frontier_max_n)
-    return {"migrated": migrated, "benchmark": benchmark, "frontier": frontier}
+    if frontier_max_n is not None:
+        frontier = seed_frontier_problems(conn, max_n=frontier_max_n)
+        catalog_total = benchmark + frontier
+    else:
+        catalog_total, frontier = seed_catalog_problems(conn)
+    return {
+        "migrated": migrated,
+        "benchmark": benchmark,
+        "frontier": frontier,
+        "catalog": catalog_total,
+    }

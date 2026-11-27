@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Live Dashboard and Web Worker
+    url: https://targed.github.io/shape-packing/
+    about: Browse results, inspect solution plates, or contribute compute in your browser.
+  - name: Documentation
+    url: https://github.com/targed/shape-packing/tree/main/docs
+    about: Read architecture, geometry, CLI, and distributed coordinator guides.

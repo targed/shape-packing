@@ -191,3 +191,50 @@ def test_create_app_serves_real_asgi_requests(tmp_path, monkeypatch):
     assert snap_conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert snap_conn.execute("SELECT COUNT(*) FROM problems").fetchone()[0] == seeded
     snap_conn.close()
+
+
+def test_universal_problem_selector_n100_and_overrides(tmp_path):
+    """Verify shape_catalog.json problem_ranges expands pairs to N=100 while preserving existing records."""
+    import sqlite3
+    from src.shape_packing.catalog import (
+        clear_catalog_caches,
+        get_pair_max_n,
+        get_problem_range_config,
+        iter_catalog_problems,
+    )
+    from src.shape_packing.server.database import init_db, seed_catalog_problems
+
+    clear_catalog_caches()
+    cfg = get_problem_range_config()
+    assert cfg["default_max_n"]["benchmark"] == 100
+    assert cfg["default_max_n"]["frontier"] == 100
+    assert get_pair_max_n("3", "4") == 100
+    assert get_pair_max_n("RHOMBUS", "CIRCLE") == 100
+    assert get_pair_max_n("3", "SEMICIRCLE") == 0
+
+    all_items = list(iter_catalog_problems())
+    assert len(all_items) >= 10000
+    assert any(pid == "100_3_in_4" for pid, *_ in all_items)
+    assert any(pid == "100_RHOMBUS_in_CIRCLE" for pid, *_ in all_items)
+
+    db_path = str(tmp_path / "catalog_n100.db")
+    conn = init_db(db_path)
+    # Pre-insert a proved_optimal row that must NOT be overwritten by catalog seeding
+    conn.execute(
+        """
+        INSERT INTO problems (id, inner_token, container_token, n, best_s, reference_s, status, tier)
+        VALUES ('3_3_in_4', '3', '4', 3, 2.5, 2.5, 'proved_optimal', 'benchmark')
+        """
+    )
+    conn.commit()
+
+    seeded_total, seeded_frontier = seed_catalog_problems(conn)
+    assert seeded_total == len(all_items)
+    assert seeded_frontier > 0
+
+    row_opt = conn.execute("SELECT best_s, status FROM problems WHERE id = '3_3_in_4'").fetchone()
+    assert row_opt[0] == 2.5 and row_opt[1] == "proved_optimal"
+
+    row_100 = conn.execute("SELECT n, status, tier FROM problems WHERE id = '100_3_in_4'").fetchone()
+    assert tuple(row_100) == (100, "unattempted", "benchmark")
+    conn.close()
