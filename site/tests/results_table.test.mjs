@@ -23,6 +23,7 @@ describe('Results Explorer & Geometric Badges Table (Task 4)', () => {
     assert.ok(content.includes('data-tab="frontier"'), 'Includes Frontier Tier tab');
     assert.ok(content.includes('quick-filter-tab'), 'Includes quick-filter-tab class');
     assert.ok(content.includes('initResultsFilters') && filtersContent.includes('setActiveTab'), 'Includes tab switcher logic in external module');
+    assert.ok(content.includes('results-pagination') && filtersContent.includes('pageSizeSelect'), 'Includes pagination controls on /results');
   });
 
   it('ResultsTable.astro includes mini SVG geometric shape badges and imports shape_badge', () => {

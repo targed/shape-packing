@@ -1,199 +1,71 @@
-# Distributed Shape Packing: Project Handoff & Architecture Guide
+# Shape Packing: Project Handoff
 
-## 1. Executive Summary
+## 1. Current State
 
-This project transforms a local mathematical optimization engine for 2D shape packing into **Distributed Shape Packing**, a community compute platform inspired by projects like GIMPS (Great Internet Mersenne Prime Search) and Folding@home.
+The distributed 2D shape-packing platform is live across three components:
 
-### The Problem Domain
-- **Shape Packing**: Continuous 2D geometric optimization searching for the densest non-overlapping arrangement of $N$ polygons or polyforms (triangles, squares, pentagons, hexagons, octagons, circles, dominoes, tans, and L-trominoes) inside a container polygon of minimal scale $S$.
-- **Mathematical Asymmetry**: Discovering a denser packing requires thousands of random restarts and continuous gradient descent steps (Adam untangling followed by L-BFGS polish in Rust). In contrast, verifying a candidate packing requires only $O(N^2)$ pairwise Separating Axis Theorem (SAT) collision checks and container containment tests, which executes in **under 1 millisecond**.
-
-### Why Distributed Compute?
-Continuous shape packing is non-convex stochastic global optimization. Multiple machines searching the same problem with different random seeds explore different basins of attraction. However, without coordination, compute is wasted on already-solved or trivial problems. The coordinator acts as a resource allocator, directing volunteer machines toward high-leverage, loose packings.
+- **Coordinator Server (Azure App Service, Linux Free F1):** `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net`, deployed from `main` via [.github/workflows/main_shape-packing.yml](.github/workflows/main_shape-packing.yml) and backed up hourly to `shape_packing.db` via [.github/workflows/sync-azure-db.yml](.github/workflows/sync-azure-db.yml).
+- **Web Dashboard & Browser WASM Worker (GitHub Pages):** `https://targed.github.io/shape-packing/`, built from `site/` via [.github/workflows/deploy-astro.yml](.github/workflows/deploy-astro.yml).
+- **Standalone Rust Volunteer Binary (`shape-packing-worker`):** Built for Windows, Linux, and macOS via [.github/workflows/release.yml](.github/workflows/release.yml) when a `v*` tag is pushed (or `workflow_dispatch`).
 
 ---
 
-## 2. System Architecture & File Map
+## 2. Architecture and Recent Changes
 
-The codebase is organized as a unified monorepo:
+### Declarative Shape Catalog and `N=1..100` Selector
+- Canonical problem IDs use `{N}_{INNER}_in_{CONTAINER}` across regular polygons (`3` through `10`), `CIRCLE`, `TAN`, `DOMINO`, `L`, curved circle containers (`SEMICIRCLE`, `QUADRANT`), and frontier convex quadrilaterals (`RHOMBUS`, `PARALLELOGRAM`, `TRAPEZOID`).
+- `src/shape_packing/shape_catalog.json` is the single source of truth for aliases, `pair_rules`, `disabled_pairs`, `disabled_problems`, and `problem_ranges` (`default_max_n: 100` for both `benchmark` and `frontier`, plus `pair_max_n` overrides).
+- `src/shape_packing/catalog.py` provides `get_pair_max_n()` and `iter_catalog_problems()`; `src/shape_packing/server/database.py` (`seed_catalog_problems()` inside `sync_problem_catalog()`) seeds all enabled pairs up to `N=100` in the coordinator DB without overwriting existing `proved_optimal` or `best_s` rows.
+- Static site data (`scripts/build_site_data.py` -> `site/src/data/site_data.json`) intentionally keeps only verification benchmarks, solved plates, and frontier `N=1..20` (`3,443` entries) to avoid multi-megabyte HTML bloat; `/results` also paginates client-side (`50` rows/page default via `site/src/lib/ui/results_filters.ts`).
 
-```
-shape-packing/
-├── src/shape_packing/
-│   ├── server/                     # Coordinator Backend
-│   │   ├── __init__.py             # Server package interface
-│   │   ├── database.py             # SQLite WAL database layer & catalog seeder
-│   │   ├── scheduler.py            # Multi-armed bandit work allocator & lease manager
-│   │   └── app.py                  # FastAPI coordinator REST service & SAT verifier
-│   ├── client/                     # Volunteer Client
-│   │   ├── __init__.py             # Lazy attribute export package interface
-│   │   └── native_worker.py        # Native worker daemon (idle priority, stdlib urllib)
-│   ├── geometry.py                 # Polygon geometry, SAT routines, containment checks
-│   ├── optimization.py             # Python basinhopping optimizer fallback
-│   ├── solver_interface.py         # PyO3 in-process bridge and CLI binary fallback
-│   └── solution_tools.py           # Verification engine (verify_solution) & rendering
-├── packer_rs/                      # High-Performance Rust Solver
-│   ├── src/lib.rs                  # PyO3 bindings module
-│   ├── src/solver.rs               # Rayon parallel attempts, Adam untangling, L-BFGS
-│   └── Cargo.toml                  # Rust dependencies and release profiles
-├── data/
-│   ├── packingVerification/        # 2,249 benchmark problems across 80 shape families
-│   └── distributed.db              # SQLite database (generated on seed)
-├── docs/
-│   ├── 08_distributed_system.md    # User guide & operations manual
-│   └── superpowers/
-│       ├── specs/                  # Architecture specifications
-│       └── plans/                  # Implementation plans
-└── tests/                          # 221 passing unit, concurrency, and fleet tests
-```
+### Security Hardening
+Detailed threat model, findings, and implementation plan live in:
+- [docs/security/shape-packing-threat-model.md](security/shape-packing-threat-model.md)
+- [docs/security/security_best_practices_report.md](security/security_best_practices_report.md)
+- [docs/superpowers/plans/2026-11-25-security-hardening.md](superpowers/plans/2026-11-25-security-hardening.md)
+
+Key controls implemented:
+1. **Per-worker Bearer auth:** `POST /api/v1/workers/register` returns `worker_secret` and stores `SHA-256(worker_secret)` in `workers.secret_hash`. `/api/v1/work`, `/api/v1/heartbeat`, `/api/v1/solutions`, and `/api/v1/workers/deregister` require `Authorization: Bearer <worker_secret>`.
+2. **Donor-friendly rate limits, body caps, and fail-closed DB export:** `src/shape_packing/server/security.py` enforces bounded token buckets, 64 KB JSON caps on `/solutions` (8 KB on auth routes), security headers, tightened CORS, and 10s `TTLCache` on `/stats`, `/leaderboard`, and `/recent_solutions`. `/api/v1/export/db` requires `SHAPE_PACKING_BACKUP_TOKEN` (returns `503` if unset).
+3. **Frontend & CI hardening:** DOM rendering uses `textContent` instead of `innerHTML` on live telemetry, `?coordinator=` query overrides are restricted to official Azure/localhost origins, `BaseLayout.astro` enforces a strict CSP (`script-src 'self' 'wasm-unsafe-eval'`), and GitHub Actions workflows scope job permissions.
+
+### UI, Export, and Community Updates
+- `site/src/components/PackingVisual.astro` and `site/src/lib/visualization/packing_export.ts` provide **Export SVG** and **Export JSON** buttons on every solved plate.
+- User-facing website labels use **"Tighter Bounds Found"**, **"Improved Bounds"**, and **"Newly Improved Bounds"** (preserving internal `records_broken` and `NEW_BEST` API keys).
+- Added GitHub issue templates (`.github/ISSUE_TEMPLATE/`), `.github/PULL_REQUEST_TEMPLATE.md`, `CONTRIBUTING.md`, and an updated root `README.md`.
 
 ---
 
-## 3. What We Have Done and Why
+## 3. Issues Resolved and Watchouts
 
-### 1. Feasibility Analysis & Architecture Decision
-- Evaluated centralized coordination vs. blockchain/Web3.
-- **Why blockchain was rejected**: Shape-packing solutions are scalar mathematical truths ($3.01 < 3.05$). Verification is trivial and objective; Byzantine fault tolerance and consensus tokens introduce friction (wallets, gas, node syncing) that discourages non-technical volunteers.
-- **Why centralized REST + SQLite WAL was chosen**: Zero-friction client participation, sub-millisecond in-process verification, and high concurrent write performance without external database dependencies.
-
-### 2. Coordinator Database Layer (`server/database.py`)
-- SQLite Write-Ahead Logging (`PRAGMA journal_mode = WAL;`) and immediate transaction isolation (`BEGIN IMMEDIATE`).
-- Stores problems, solution history, registered workers, and active leases.
-- Implemented `seed_problems_from_verification()` to ingest the full 2,249 benchmark library from `data/packingVerification/*.json`.
-
-### 3. Multi-Armed Bandit Scheduler (`server/scheduler.py`)
-- Allocates problems based on a 90% priority exploitation (high void space / low packing density $\rho$, close to record bounds) and 10% exploration policy.
-- Strictly excludes all `proved_optimal` problems from assignment queues.
-- Automatically reclaims expired leases (default 300s timeout) and accumulates non-record search attempts via heartbeats.
-
-### 4. Coordinator REST API & In-Process Verifier (`server/app.py`)
-- FastAPI endpoints for registration, work leasing, solution submission, heartbeats, statistics, and leaderboards.
-- Candidate submissions bypass client trust: coordinates are validated against $3N$ floats and passed directly to `verify_solution()`.
-- Invalid geometry, polygon collisions, or boundary penetrations are rejected with HTTP 400. Valid improvements atomically update records and credit the volunteer.
-
-### 5. Native Worker Daemon (`client/native_worker.py`)
-- Engineered with **zero external networking dependencies** using Python's standard library `urllib`.
-- Drops process priority to background idle (`nice 19` on Linux/macOS, `IDLE_PRIORITY_CLASS` on Windows).
-- Runs batches via `packer_rs`, filters local candidate improvements, and submits verified coordinates.
-- Captures `SIGINT` and `SIGTERM`, flushing pending attempts before cleanly exiting.
+1. **Web WASM heartbeat 401 (`wasm_packer_worker.ts`):** `POST /api/v1/heartbeat` originally omitted `authHeaders`, so browser attempts incremented locally while Azure returned `401`. Fixed by attaching `...authHeaders` and checking `if (!hbRes.ok)`.
+2. **Fast worker hitting 4-lease cap (`scheduler.py`):** `MAX_ACTIVE_LEASES_PER_WORKER = 4` caused fast workers finishing 4 batches within 5 minutes to receive `204 No Content`. Fixed by adding `completed: bool = False` to `HeartbeatRequest` / `record_heartbeat()`, deleting the completed lease immediately when `completed=True`, and updating Rust, Python, and WASM clients to send `completed: true` on batch completion.
+3. **Astro inlining small scripts under strict CSP (`astro.config.mjs`):** Astro inlines scripts smaller than 4 KB unless `vite.build.assetsInlineLimit: 0` is set, which caused CSP to block `PackingVisual.astro` export buttons and `/results` filters. Fixed via `assetsInlineLimit: 0` and externalized modules under `site/src/lib/`.
+4. **Legacy `TestClient` suites and `httpx`:** `.venv` does not include `httpx`, and older `TestClient` suites (`test_server_api.py`, `test_server_api_adversarial.py`, `test_distributed_e2e.py`, etc.) have not been updated to pass `Authorization: Bearer <worker_secret>`. Security and E2E tests live in `tests/test_security_api.py` and `tests/test_package_imports.py` using ASGI directly.
+5. **Dual Cargo target directories:** `release.yml` sets `CARGO_TARGET_DIR: target` (`target/release/`), whereas running `cargo build --manifest-path packer_rs/Cargo.toml` without `--target-dir target` outputs to `packer_rs/target/release/`.
 
 ---
 
-## 4. Key Challenges Encountered & How They Were Resolved
+## 4. Verification Baseline
 
-### Challenge 1: Worker Saturated All CPU Cores (227W, 100°C) Despite `--cores 4`
-- **Symptom**: On a 24-thread Intel Core i9-12900K, running with `--cores 4` spiked CPU utilization to 92-100%, drawing 227 Watts and triggering thermal throttling.
-- **Root Cause**: The Rust solver (`packer_rs`) uses Rayon for parallel attempt execution. Rayon defaults to `num_cpus` (all 24 threads) unless the `RAYON_NUM_THREADS` environment variable is set. The `--cores` flag was being passed to the server for work-batch sizing, but was never forwarded to Rayon.
-- **Resolution**: Updated `WorkerConfig` in `src/shape_packing/client/native_worker.py` to automatically set `os.environ["RAYON_NUM_THREADS"] = str(config.cores)` and `os.environ["OMP_NUM_THREADS"] = str(config.cores)`. When running with `--cores 4`, Rayon now spawns exactly 4 threads, keeping CPU load around 16% on a 24-thread machine.
-
-### Challenge 2: Python `runpy` RuntimeWarning on Module Execution
-- **Symptom**: Running `python -m src.shape_packing.client.native_worker` produced `<frozen runpy>:128: RuntimeWarning: 'src.shape_packing.client.native_worker' found in sys.modules...`.
-- **Root Cause**: `src/shape_packing/client/__init__.py` was eagerly importing `from .native_worker import ...`. When Python resolved the module via `-m`, it was already present in `sys.modules`.
-- **Resolution**: Refactored `src/shape_packing/client/__init__.py` to use lazy attribute resolution via `__getattr__`. The warning is eliminated.
-
-### Challenge 3: Leaderboard Showed Duplicate Rows for the Same Username
-- **Symptom**: Re-running the client created separate leaderboard entries for `"targed"` (e.g. 48,000 attempts on row 1, 20,000 attempts on row 2).
-- **Root Cause**: Two issues: (1) each client restart generated a fresh random UUID worker ID, and (2) the leaderboard query lacked a `GROUP BY username` clause.
-- **Resolution**:
-  - Server: Updated `GET /api/v1/leaderboard` to query `GROUP BY username` with `COALESCE(SUM(total_attempts), 0)` and `COALESCE(SUM(records_broken), 0)`.
-  - Client: Added local worker ID persistence via `~/.shape_packing_worker.json`. Re-running the worker on the same machine reuses the existing worker ID.
-
-### Challenge 4: `active_workers` Metric Did Not Reflect Real-Time State
-- **Symptom**: `GET /api/v1/stats` displayed `"active_workers": 3` even when zero workers were running.
-- **Root Cause**: The endpoint was executing `SELECT COUNT(*) FROM workers`, returning total historical worker rows rather than currently connected nodes.
-- **Resolution**:
-  - Redefined `active_workers` to query nodes active within the last 2 minutes (`WHERE last_seen_at >= datetime('now', '-2 minutes')`).
-  - Added a graceful deregister endpoint (`POST /api/v1/workers/deregister`) called automatically on `Ctrl+C` shutdown, dropping active workers to 0 immediately upon exit.
-  - Added a separate `"total_workers"` field in the stats response to preserve total historical contributor counts.
+Last verified commands and results prior to this handoff update:
+- **Python (`pytest` across 10 non-`httpx` suites):** `214 passed`
+- **Rust (`cargo test --manifest-path packer_rs/Cargo.toml`):** `58 passed` (`43` lib, `15` bin)
+- **Astro (`npm test --prefix site` & `npm run build --prefix site`):** `51 passed` across 9 suites; `145` static pages built with `0` inline scripts.
 
 ---
 
-## 5. How to Run the System
+## 5. Pending Operational / Next Tasks
 
-### 1. Compile the Rust Solver
-```bash
-cd packer_rs
-cargo build --release
-cd ..
-```
-
-### 2. Seed the Coordinator Database
-```bash
-python -c "
-from src.shape_packing.server.database import init_db, seed_problems_from_verification
-conn = init_db('shape_packing.db')
-n = seed_problems_from_verification(conn, 'data/packingVerification')
-print(f'Successfully seeded {n} problems into shape_packing.db')
-conn.close()
-"
-```
-
-### 3. Launch the Coordinator Server
-```bash
-# Production multi-worker setup
-uvicorn src.shape_packing.server.app:app --host 0.0.0.0 --port 8000 --workers 4
-```
-- Interactive API Swagger UI: `http://localhost:8000/docs`
-- Live Leaderboard: `http://localhost:8000/api/v1/leaderboard`
-- Network Stats: `http://localhost:8000/api/v1/stats`
-
-### 4. Run Volunteer Workers
-On any machine that can reach the server:
-```bash
-python -m src.shape_packing.client.native_worker --server http://localhost:8000 --username your_handle --cores 4
-```
+1. **Tag a new worker release** (e.g. `v0.2.0`) and push the tag so `.github/workflows/release.yml` publishes updated `shape-packing-worker` binaries with Bearer auth and `completed: true` lease release.
+2. **Update legacy `TestClient` suites** (`tests/test_server_api*.py`, `tests/test_distributed*.py`) to pass `Authorization: Bearer <worker_secret>` if `httpx` is added to dev dependencies.
+3. **Optional `--tier` flag:** `GET /api/v1/work?tier=frontier|benchmark` is supported on the coordinator API, but not yet exposed as a CLI flag in `packer_rs/src/bin/worker.rs` or UI selector in `site/src/pages/contribute.astro`.
 
 ---
 
-## 6. What Remains Left to Do (Future Roadmap)
+## 6. Suggested Skills for Next Session
 
-1. **Browser WebAssembly Worker (`/contribute` page)**:
-   - Compile `packer_rs` via `wasm-pack build --target web`.
-   - Embed a background Web Worker in the Astro web frontend (`site/`) with a canvas visualizer rendering the live untangling process.
-2. **Multi-Source Catalog Ingestors**:
-   - Ingest Eckard Specht's Packomania dataset for circle packing in squares, circles, and triangles up to large $N$ ($N \ge 100$).
-   - Add procedural problem generation for untested polygon combinations.
-3. **Desktop System Tray GUI & Background Service**:
-   - Built a lightweight, cross-platform Tkinter + `pystray` + `Pillow` desktop application (`src/shape_packing/client/gui.py`) and background controller (`src/shape_packing/client/controller.py`).
-   - Features dynamic CPU core sliders (`RAYON_NUM_THREADS` and `OMP_NUM_THREADS`), active hours scheduling (including midnight-crossing intervals), pause/resume, and snooze controls (30m, 1h, 2h).
-   - Zero-elevation user-level autostart manager (`src/shape_packing/client/autostart.py`) supporting Windows Registry (`pythonw.exe`), macOS LaunchAgents, and Linux XDG Autostart with full CLI support (`status`, `enable`, `disable`).
-4. **Public Dashboard API Integration**:
-   - Wire the Astro frontend to query the coordinator's live `/api/v1/leaderboard` and `/api/v1/stats` endpoints directly.
-
----
-
-## 7. Verification Evidence & Test Commands
-
-Full test suite passes with zero regressions:
-
-```bash
-# 1. Desktop GUI, Controller & Autostart Tests
-pytest tests/test_client_controller.py \
-       tests/test_client_autostart.py \
-       tests/test_client_tray.py \
-       tests/test_client_gui.py -v
-
-# 2. Acceptance and Unit Test Suite (177 tests)
-pytest tests/test_server_database.py \
-       tests/test_server_scheduler.py \
-       tests/test_server_api.py \
-       tests/test_native_worker.py \
-       tests/test_distributed_e2e.py -v
-
-# 2. Concurrency, Race Condition, and Fleet Stress Suite (44 tests)
-pytest tests/test_server_database_concurrency.py \
-       tests/test_server_scheduler_concurrency.py \
-       tests/test_server_api_concurrency.py \
-       tests/test_native_worker_concurrency.py \
-       tests/test_distributed_fleet_challenge.py -v
-```
-
----
-
-## 8. Suggested Skills for the Next Agent
-
-When picking up the next phase of this project, the incoming agent should invoke:
-- **`tdd` / `test-driven-development`**: For maintaining test coverage when implementing the Wasm bridge or new catalog ingestors.
-- **`python-performance-optimization`**: When tuning database query performance or WAL checkpoint intervals under large-scale worker fleets.
-- **`verification-before-completion`**: To enforce fresh verification evidence before declaring milestones complete.
-- **`frontend-design`**: When designing the live contributor interface and canvas visualizer for the web dashboard.
+- `verification-before-completion`: Re-run `pytest`, `cargo test`, `npm test --prefix site`, and `npm run build --prefix site` after any edits.
+- `ponytail`: Keep changes minimal and avoid over-engineering.
+- `test-driven-development`: Use when updating legacy `TestClient` suites or adding new solver/scheduler features.
+- `humanizer` / `documentation-writer`: Use when updating `docs/` or user-facing guides.

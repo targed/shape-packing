@@ -7,17 +7,27 @@ export function initResultsFilters(): void {
   const visibleCountDisplay = document.getElementById('visible-count');
   const container = document.getElementById('results-table-container');
   const tabs = document.querySelectorAll<HTMLElement>('.quick-filter-tab');
+  const pageSizeSelect = document.getElementById('page-size-select') as HTMLSelectElement | null;
+  const prevBtn = document.getElementById('pagination-prev') as HTMLButtonElement | null;
+  const nextBtn = document.getElementById('pagination-next') as HTMLButtonElement | null;
+  const pageInfo = document.getElementById('pagination-page-info');
+  const rangeInfo = document.getElementById('pagination-range');
 
   let activeTab = 'all';
+  let currentPage = 1;
 
-  function applyFilters(): void {
+  function applyFilters(resetPage: boolean = true): void {
+    if (resetPage) {
+      currentPage = 1;
+    }
     const fam = (familyFilter?.value || '').toLowerCase().trim();
     const att = (attemptedFilter?.value || '').trim();
     const stat = (statusFilter?.value || '').toLowerCase().trim();
     const query = (searchInput?.value || '').toLowerCase().trim();
+    const pageSize = Math.max(1, parseInt(pageSizeSelect?.value || '50', 10) || 50);
 
-    const rows = container?.querySelectorAll<HTMLTableRowElement>('tbody tr') || [];
-    let visibleCount = 0;
+    const rows = Array.from(container?.querySelectorAll<HTMLTableRowElement>('tbody tr') || []);
+    const matchedRows: HTMLTableRowElement[] = [];
 
     rows.forEach((tr) => {
       const rowFam = (tr.getAttribute('data-family') || '').toLowerCase();
@@ -47,16 +57,40 @@ export function initResultsFilters(): void {
       const matchesQuery = !query || rowSearch.includes(query);
 
       if (matchesTab && matchesFam && matchesAtt && matchesStat && matchesQuery) {
-        tr.style.display = '';
-        visibleCount++;
+        matchedRows.push(tr);
       } else {
         tr.style.display = 'none';
       }
     });
 
+    const totalMatched = matchedRows.length;
+    const totalPages = Math.max(1, Math.ceil(totalMatched / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+
+    const startIdx = (currentPage - 1) * pageSize;
+    const endIdx = startIdx + pageSize;
+
+    matchedRows.forEach((tr, idx) => {
+      tr.style.display = idx >= startIdx && idx < endIdx ? '' : 'none';
+    });
+
     if (visibleCountDisplay) {
-      visibleCountDisplay.textContent = visibleCount.toLocaleString();
+      visibleCountDisplay.textContent = totalMatched.toLocaleString();
     }
+    if (rangeInfo) {
+      if (totalMatched === 0) {
+        rangeInfo.textContent = 'Showing 0 of 0';
+      } else {
+        const shownEnd = Math.min(endIdx, totalMatched);
+        rangeInfo.textContent = `Showing ${(startIdx + 1).toLocaleString()}-${shownEnd.toLocaleString()} of ${totalMatched.toLocaleString()}`;
+      }
+    }
+    if (pageInfo) {
+      pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
+    }
+    if (prevBtn) prevBtn.disabled = currentPage <= 1;
+    if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
   }
 
   function setActiveTab(tabKey: string): void {
@@ -93,10 +127,21 @@ export function initResultsFilters(): void {
     });
   });
 
-  familyFilter?.addEventListener('change', applyFilters);
-  attemptedFilter?.addEventListener('change', applyFilters);
-  statusFilter?.addEventListener('change', applyFilters);
-  searchInput?.addEventListener('input', applyFilters);
+  familyFilter?.addEventListener('change', () => applyFilters(true));
+  attemptedFilter?.addEventListener('change', () => applyFilters(true));
+  statusFilter?.addEventListener('change', () => applyFilters(true));
+  searchInput?.addEventListener('input', () => applyFilters(true));
+  pageSizeSelect?.addEventListener('change', () => applyFilters(true));
+  prevBtn?.addEventListener('click', () => {
+    if (currentPage > 1) {
+      currentPage -= 1;
+      applyFilters(false);
+    }
+  });
+  nextBtn?.addEventListener('click', () => {
+    currentPage += 1;
+    applyFilters(false);
+  });
   resetButton?.addEventListener('click', () => {
     if (familyFilter) familyFilter.value = '';
     if (attemptedFilter) attemptedFilter.value = '';
@@ -109,5 +154,7 @@ export function initResultsFilters(): void {
   const initialTab = urlParams.get('tab');
   if (initialTab && ['all', 'NEW_BEST', 'proved_optimal', 'priority', 'frontier'].includes(initialTab)) {
     setActiveTab(initialTab);
+  } else {
+    applyFilters(true);
   }
 }

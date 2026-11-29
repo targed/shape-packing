@@ -258,6 +258,37 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <div id="results-table-container">
         <ResultsTable problems={problems} />
       </div>
+
+      <!-- Pagination Controls -->
+      <div id="results-pagination" class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-surface/80 border border-hairline rounded-lg px-4 py-3 text-xs font-mono text-slate-300">
+        <div class="flex items-center gap-3">
+          <span id="pagination-range">Showing 1-50 of {problems.length.toLocaleString()}</span>
+          <label for="page-size-select" class="text-slate-400">Per page:</label>
+          <select id="page-size-select" class="bg-canvas border border-hairline rounded-md px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-blueprint">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="250">250</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="pagination-prev"
+            class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          >
+            Previous
+          </button>
+          <span id="pagination-page-info" class="px-2 text-slate-400">Page 1 of 1</span>
+          <button
+            type="button"
+            id="pagination-next"
+            class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          >
+            Next
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
