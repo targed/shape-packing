@@ -117,3 +117,7 @@ shape-packing/
 - [CLI Reference](docs/07_cli_and_commands.md)
 - [Distributed Coordinator and Worker Guide](docs/08_distributed_system.md)
 - [Threat Model](docs/security/shape-packing-threat-model.md)
+
+## Supporting the Server
+
+Using this project and its hosted server is completely free. Running and maintaining the server does come with ongoing hosting costs. If you find it useful and want to help keep it running or fund future upgrades, you can support it via [GitHub Sponsors](https://github.com/sponsors/targed). Donations are always appreciated, never required!
