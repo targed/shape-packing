@@ -83,9 +83,34 @@ curl http://localhost:8000/api/v1/stats
 curl "http://localhost:8000/api/v1/problems?tier=frontier&limit=50"
 curl "http://localhost:8000/api/v1/problems?inner=CIRCLE&container=SEMICIRCLE"
 
-# Request a Frontier work unit explicitly (default prefers unattempted benchmark items first)
-curl "http://localhost:8000/api/v1/work?worker_id=test_worker&tier=frontier"
+# Register a worker to receive a Bearer token, then lease a Frontier work unit
+curl -X POST http://localhost:8000/api/v1/workers/register \
+  -H "Content-Type: application/json" \
+  -d '{"username":"test_worker","client_type":"native"}'
+curl -H "Authorization: Bearer <worker_secret>" \
+  "http://localhost:8000/api/v1/work?worker_id=<worker_id>&tier=frontier"
 ```
+
+### Running the Standalone Worker (`shape-packing-worker`)
+
+Pre-built binaries from GitHub Releases (or compiled via `cargo build --release --bin shape-packing-worker`) store credentials and settings in `~/.shape_packing_worker.json`:
+
+```bash
+# First-run interactive setup wizard
+./shape-packing-worker
+
+# Run with 8 cores solving one independent problem per thread (like the browser worker)
+./shape-packing-worker --cores 8 --thread-mode per-thread
+```
+
+Available `~/.shape_packing_worker.json` fields:
+- `server_url` (string): Coordinator URL (default `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net`)
+- `username` (string): Public leaderboard handle
+- `worker_id` / `worker_secret` (string): Assigned automatically on registration
+- `cores` (integer): CPU threads to allocate
+- `thread_mode` (`"per_problem"` or `"per_thread"`): `"per_problem"` (default) puts all cores on one problem; `"per_thread"` leases one problem per thread
+- `thread_credentials` (object): Per-thread Bearer secrets generated in `per_thread` mode
+- Desktop GUI options (used by `src.shape_packing.client.gui`): `autostart`, `start_minimized`, `minimize_on_close`, `schedule_enabled`, `schedule_start`, `schedule_end`
 
 ## 5. Refresh Benchmarks, Queue & Astro Dashboard
 

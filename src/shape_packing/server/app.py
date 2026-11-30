@@ -669,6 +669,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
                 "worker_username": worker_username,
                 "verified_at": str(verified_at),
             })
+        read_cache.set(cache_key, results)
         return results
 
     @app.get("/api/v1/problems/{problem_id}", status_code=status.HTTP_200_OK)

@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
@@ -12,6 +13,38 @@ fn default_username() -> String {
 
 fn default_cores() -> usize {
     1
+}
+
+/// Controls how allocated CPU cores are distributed across leased problems.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ThreadMode {
+    /// All allocated threads collaborate on one leased problem at a time (default).
+    #[default]
+    PerProblem,
+    /// Each thread registers and leases its own independent problem.
+    PerThread,
+}
+
+impl ThreadMode {
+    /// Parses a CLI or environment string (`per_problem` / `per-problem` / `per_thread` / `per-thread`).
+    pub fn parse_str(raw: &str) -> Result<Self, String> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "per_problem" | "per-problem" | "problem" => Ok(Self::PerProblem),
+            "per_thread" | "per-thread" | "thread" => Ok(Self::PerThread),
+            _ => Err(format!(
+                "Invalid thread mode '{}'. Expected 'per_problem' or 'per_thread'.",
+                raw
+            )),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::PerProblem => "per_problem",
+            Self::PerThread => "per_thread",
+        }
+    }
 }
 
 /// Configuration parameters for distributed worker daemon.
@@ -31,6 +64,12 @@ pub struct WorkerConfig {
 
     #[serde(default = "default_cores")]
     pub cores: usize,
+
+    #[serde(default)]
+    pub thread_mode: ThreadMode,
+
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub thread_credentials: HashMap<String, String>,
 }
 
 impl Default for WorkerConfig {
@@ -41,6 +80,8 @@ impl Default for WorkerConfig {
             worker_id: None,
             worker_secret: None,
             cores: default_cores(),
+            thread_mode: ThreadMode::PerProblem,
+            thread_credentials: HashMap::new(),
         }
     }
 }
@@ -152,6 +193,17 @@ pub fn save(path: Option<&Path>, config: &WorkerConfig) -> Result<(), String> {
                 serde_json::Value::String(secret.clone()),
             );
         }
+        map.insert(
+            "thread_mode".to_string(),
+            serde_json::Value::String(config.thread_mode.as_str().to_string()),
+        );
+        if !config.thread_credentials.is_empty() {
+            let mut creds = serde_json::Map::new();
+            for (k, v) in &config.thread_credentials {
+                creds.insert(k.clone(), serde_json::Value::String(v.clone()));
+            }
+            map.insert("thread_credentials".to_string(), serde_json::Value::Object(creds));
+        }
     }
 
     let formatted = serde_json::to_string_pretty(&root_val)
@@ -253,12 +305,19 @@ pub fn resolve_interactive_internal<R: BufRead, W: Write>(
             .ok()
             .filter(|s| !s.trim().is_empty());
 
+        let thread_mode = std::env::var("SHAPE_PACKING_THREAD_MODE")
+            .ok()
+            .and_then(|s| ThreadMode::parse_str(&s).ok())
+            .unwrap_or(ThreadMode::PerProblem);
+
         let config = WorkerConfig {
             server_url,
             username,
             worker_id,
             worker_secret: None,
             cores,
+            thread_mode,
+            thread_credentials: HashMap::new(),
         };
         return Ok(config);
     }
@@ -328,12 +387,35 @@ pub fn resolve_interactive_internal<R: BufRead, W: Write>(
         }
     };
 
+    let thread_mode = if cores > 1 {
+        write!(
+            writer,
+            "[?] Thread Mode (1 = all cores per problem, 2 = one problem per thread) [1]: "
+        )
+        .map_err(|e| e.to_string())?;
+        writer.flush().map_err(|e| e.to_string())?;
+        let mut mode_input = String::new();
+        reader.read_line(&mut mode_input).map_err(|e| e.to_string())?;
+        let trimmed = mode_input.trim();
+        if trimmed == "2" {
+            ThreadMode::PerThread
+        } else if !trimmed.is_empty() && trimmed != "1" {
+            ThreadMode::parse_str(trimmed).unwrap_or(ThreadMode::PerProblem)
+        } else {
+            ThreadMode::PerProblem
+        }
+    } else {
+        ThreadMode::PerProblem
+    };
+
     let config = WorkerConfig {
         server_url,
         username,
         worker_id: None,
         worker_secret: None,
         cores,
+        thread_mode,
+        thread_credentials: HashMap::new(),
     };
 
     save(Some(&target_path), &config)?;
@@ -404,6 +486,7 @@ mod tests {
             worker_id: Some("123e4567-e89b-12d3-a456-426614174000".to_string()),
             worker_secret: None,
             cores: 4,
+            ..Default::default()
         };
         let serialized = serde_json::to_string(&config).unwrap();
         let deserialized: WorkerConfig = serde_json::from_str(&serialized).unwrap();
@@ -444,6 +527,7 @@ mod tests {
             worker_id: Some("test-uuid-99".to_string()),
             worker_secret: Some("secret-token-99".to_string()),
             cores: 8,
+            ..Default::default()
         };
 
         config.save(Some(&path)).unwrap();
@@ -507,6 +591,7 @@ mod tests {
             worker_id: Some("id-123".to_string()),
             worker_secret: None,
             cores: 2,
+            ..Default::default()
         };
         existing.save(Some(&path)).unwrap();
 
@@ -619,5 +704,23 @@ mod tests {
         assert_eq!(resolved.cores, 4);
         // Non-interactive does not auto-save missing file
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn test_thread_mode_defaults_and_roundtrip() {
+        let legacy_json = r#"{"server_url":"http://test","username":"bob","cores":4}"#;
+        let legacy_cfg: WorkerConfig = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(legacy_cfg.thread_mode, ThreadMode::PerProblem);
+
+        let per_thread_json =
+            r#"{"server_url":"http://test","username":"bob","cores":4,"thread_mode":"per_thread"}"#;
+        let cfg: WorkerConfig = serde_json::from_str(per_thread_json).unwrap();
+        assert_eq!(cfg.thread_mode, ThreadMode::PerThread);
+
+        let path = temp_test_path("thread_mode");
+        cfg.save(Some(&path)).unwrap();
+        let loaded = WorkerConfig::load(Some(&path)).unwrap();
+        assert_eq!(loaded.thread_mode, ThreadMode::PerThread);
+        let _ = std::fs::remove_file(&path);
     }
 }

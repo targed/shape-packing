@@ -2,9 +2,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_COORDINATOR_URL,
+  DEFAULT_FETCH_TIMEOUT_MS,
   fetchClusterStats,
   fetchLeaderboard,
   fetchRecentSolutions,
+  getDefaultCoordinatorUrl,
   validateCoordinatorUrl,
 } from '../src/lib/api.js';
 
@@ -88,6 +91,8 @@ describe('Coordinator API Client', () => {
       validateCoordinatorUrl('https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/'),
       'https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net'
     );
+    assert.equal(getDefaultCoordinatorUrl(), DEFAULT_COORDINATOR_URL);
+    assert.ok(DEFAULT_FETCH_TIMEOUT_MS >= 10000);
     assert.equal(validateCoordinatorUrl('http://localhost:8000/api'), 'http://localhost:8000');
     assert.equal(validateCoordinatorUrl('https://evil.example.com'), null);
     assert.equal(validateCoordinatorUrl('javascript:alert(1)', { allowCustomHttps: true }), null);

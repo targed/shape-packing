@@ -29,6 +29,10 @@ pub struct Cli {
     #[arg(short = 'c', long = "cores")]
     pub cores: Option<usize>,
 
+    /// Threading mode: 'per_problem' (all cores on one problem) or 'per_thread' (one problem per thread)
+    #[arg(long = "thread-mode", value_parser = config::ThreadMode::parse_str)]
+    pub thread_mode: Option<config::ThreadMode>,
+
     /// Path to custom worker configuration file
     #[arg(long = "config")]
     pub config: Option<PathBuf>,
@@ -330,7 +334,7 @@ pub fn run_worker_cycle_with_durations(
             );
 
             let solve_config = assignment_to_solve_config(&assignment);
-            let result = solver::solve(&solve_config);
+            let result = solve_with_optional_pool(&solve_config, None);
 
             hb_stop.store(true, Ordering::SeqCst);
             let _ = hb_handle.join();
@@ -448,15 +452,158 @@ pub fn run_worker_cycle(
     running: &AtomicBool,
     backoff: &mut Duration,
 ) -> Result<bool, String> {
-    run_worker_cycle_with_durations(
-        client,
-        worker_id,
-        cores,
-        running,
-        backoff,
-        Duration::from_secs(10),
-        Duration::from_secs(30),
-    )
+    run_worker_cycle_with_pool(client, worker_id, cores, running, backoff, None)
+}
+
+fn solve_with_optional_pool(
+    solve_config: &SolveConfig,
+    pool: Option<&rayon::ThreadPool>,
+) -> solver::SolveResult {
+    match pool {
+        Some(p) => p.install(|| solver::solve(solve_config)),
+        None => solver::solve(solve_config),
+    }
+}
+
+/// Runs one lease-solve-submit cycle, optionally confining Rayon work to a dedicated pool.
+pub fn run_worker_cycle_with_pool(
+    client: &CoordinatorClient,
+    worker_id: &str,
+    cores: usize,
+    running: &AtomicBool,
+    backoff: &mut Duration,
+    pool: Option<&rayon::ThreadPool>,
+) -> Result<bool, String> {
+    if !running.load(Ordering::SeqCst) {
+        return Ok(false);
+    }
+
+    if pool.is_none() {
+        return run_worker_cycle_with_durations(
+            client,
+            worker_id,
+            cores,
+            running,
+            backoff,
+            Duration::from_secs(10),
+            Duration::from_secs(30),
+        );
+    }
+
+    match client.lease_work(worker_id, cores, 300) {
+        Ok(Some(assignment)) => {
+            *backoff = Duration::from_secs(2);
+            println!(
+                "[WORK] [{}] Leased {} (N={}, shape={}, attempts={})",
+                worker_id, assignment.problem, assignment.n, assignment.shape, assignment.attempts
+            );
+
+            let hb_stop = Arc::new(AtomicBool::new(false));
+            let hb_handle = spawn_heartbeat_thread(
+                client.clone(),
+                worker_id.to_string(),
+                assignment.work_id.clone(),
+                Arc::clone(&hb_stop),
+                Duration::from_secs(30),
+            );
+
+            let solve_config = assignment_to_solve_config(&assignment);
+            let result = solve_with_optional_pool(&solve_config, pool);
+
+            hb_stop.store(true, Ordering::SeqCst);
+            let _ = hb_handle.join();
+
+            let has_valid_packing = !result.values.is_empty()
+                && result.best_s.is_finite()
+                && result.final_metric.is_finite()
+                && result.best_s > 0.0;
+
+            let best_s_opt = if has_valid_packing {
+                Some(result.final_metric)
+            } else {
+                None
+            };
+            if let Err(e) = client.send_completion_heartbeat(
+                worker_id,
+                &assignment.work_id,
+                assignment.attempts,
+                best_s_opt,
+            ) {
+                eprintln!(
+                    "[HEARTBEAT WARNING] Failed to report completed attempts to coordinator: {}",
+                    e
+                );
+            }
+
+            let is_improvement = match assignment.target_s {
+                Some(target) => has_valid_packing && result.final_metric < target,
+                None => has_valid_packing,
+            };
+
+            if is_improvement {
+                println!(
+                    "[RECORD] [{}] Found improved metric s={:.8}!",
+                    worker_id, result.final_metric
+                );
+                match client.submit_solution(
+                    worker_id,
+                    Some(&assignment.work_id),
+                    &assignment.problem,
+                    result.final_metric,
+                    &result.values,
+                ) {
+                    Ok(resp) => {
+                        if resp.record_broken {
+                            println!(
+                                "[RECORD ACCEPTED] Coordinator confirmed new record for {}! (status: {})",
+                                assignment.problem, resp.status
+                            );
+                        } else if resp.verified {
+                            println!(
+                                "[SOLUTION ACCEPTED] Coordinator verified solution for {}. (status: {})",
+                                assignment.problem, resp.status
+                            );
+                        } else {
+                            println!(
+                                "[SOLUTION REJECTED] Coordinator response: status={}, message={}",
+                                resp.status,
+                                resp.message.as_deref().unwrap_or("no details")
+                            );
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!(
+                            "[SUBMIT ERROR] Failed to submit solution for {}: {}",
+                            assignment.problem, e
+                        );
+                    }
+                }
+            }
+
+            Ok(true)
+        }
+        Ok(None) => {
+            let sleep_end = Instant::now() + Duration::from_secs(10);
+            while Instant::now() < sleep_end && running.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            Ok(false)
+        }
+        Err(e) => {
+            eprintln!(
+                "[NETWORK WARNING] [{}] Error contacting coordinator: {}. Backing off for {}s...",
+                worker_id,
+                e,
+                backoff.as_secs()
+            );
+            let sleep_end = Instant::now() + *backoff;
+            while Instant::now() < sleep_end && running.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            *backoff = next_backoff(*backoff);
+            Err(e)
+        }
+    }
 }
 
 fn main() {
@@ -516,20 +663,29 @@ fn main() {
         }
     };
 
-    // 4. Configure Rayon global thread pool
-    if let Err(e) = rayon::ThreadPoolBuilder::new()
-        .num_threads(config.cores)
-        .build_global()
-    {
-        eprintln!("[RAYON] Thread pool initialization note: {}", e);
+    if let Some(tm) = cli.thread_mode {
+        config.thread_mode = tm;
+    }
+
+    // 4. Configure Rayon global thread pool when running all cores on one problem
+    if config.thread_mode == config::ThreadMode::PerProblem || config.cores <= 1 {
+        if let Err(e) = rayon::ThreadPoolBuilder::new()
+            .num_threads(config.cores)
+            .build_global()
+        {
+            eprintln!("[RAYON] Thread pool initialization note: {}", e);
+        }
     }
 
     // 5. Connect and register with coordinator
     let client = CoordinatorClient::new(config.server_url.clone())
         .with_worker_secret(config.worker_secret.clone());
     println!(
-        "[STARTUP] Registering worker with coordinator at {} (username: {}, cores: {})...",
-        config.server_url, config.username, config.cores
+        "[STARTUP] Registering worker with coordinator at {} (username: {}, cores: {}, mode: {})...",
+        config.server_url,
+        config.username,
+        config.cores,
+        config.thread_mode.as_str()
     );
 
     let mut register_backoff = Duration::from_secs(2);
@@ -577,22 +733,87 @@ fn main() {
     }
 
     // 6. Enter execution loop
-    println!(
-        "[READY] Worker {} ready. Entering lease-solve crunch loop...",
-        worker_id
-    );
+    if config.thread_mode == config::ThreadMode::PerThread && config.cores > 1 {
+        println!(
+            "[READY] Worker {} ready in per_thread mode. Spawning {} independent worker threads...",
+            worker_id, config.cores
+        );
 
-    let mut backoff = Duration::from_secs(2);
-    while RUNNING.load(Ordering::SeqCst) {
-        let _ = run_worker_cycle(&client, &worker_id, config.cores, &RUNNING, &mut backoff);
-    }
+        let mut thread_clients: Vec<(String, CoordinatorClient)> = Vec::with_capacity(config.cores);
+        let mut creds_updated = false;
+        for idx in 0..config.cores {
+            let thread_id = format!("{}-t{}", worker_id, idx + 1);
+            let existing_secret = config.thread_credentials.get(&thread_id).cloned();
+            let t_client = CoordinatorClient::new(config.server_url.clone())
+                .with_worker_secret(existing_secret.clone());
+            match t_client.register(&config.username, Some(&thread_id), 1) {
+                Ok(assigned_id) => {
+                    if let Some(sec) = t_client.worker_secret() {
+                        if existing_secret.as_deref() != Some(sec.as_str()) {
+                            config.thread_credentials.insert(assigned_id.clone(), sec);
+                            creds_updated = true;
+                        }
+                    }
+                    thread_clients.push((assigned_id, t_client));
+                }
+                Err(e) => {
+                    eprintln!(
+                        "[STARTUP WARNING] Failed to register thread worker {}: {}",
+                        thread_id, e
+                    );
+                }
+            }
+        }
+        if creds_updated {
+            if let Err(e) = config::save(cli.config.as_deref(), &config) {
+                eprintln!("[CONFIG WARNING] Failed to persist thread credentials: {}", e);
+            }
+        }
 
-    // 7. Graceful shutdown
-    println!("[SHUTDOWN] Signal received. Deregistering worker...");
-    if let Err(e) = client.deregister(&worker_id) {
-        eprintln!("[SHUTDOWN WARNING] Failed to deregister worker: {}", e);
+        let handles: Vec<_> = thread_clients
+            .into_iter()
+            .map(|(tid, t_client)| {
+                std::thread::spawn(move || {
+                    let local_pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().ok();
+                    let mut t_backoff = Duration::from_secs(2);
+                    while RUNNING.load(Ordering::SeqCst) {
+                        let _ = run_worker_cycle_with_pool(
+                            &t_client,
+                            &tid,
+                            1,
+                            &RUNNING,
+                            &mut t_backoff,
+                            local_pool.as_ref(),
+                        );
+                    }
+                    let _ = t_client.deregister(&tid);
+                })
+            })
+            .collect();
+
+        for h in handles {
+            let _ = h.join();
+        }
+        let _ = client.deregister(&worker_id);
+        println!("[SHUTDOWN] All per-thread workers deregistered.");
     } else {
-        println!("[SHUTDOWN] Worker successfully deregistered.");
+        println!(
+            "[READY] Worker {} ready in per_problem mode. Entering lease-solve crunch loop...",
+            worker_id
+        );
+
+        let mut backoff = Duration::from_secs(2);
+        while RUNNING.load(Ordering::SeqCst) {
+            let _ = run_worker_cycle(&client, &worker_id, config.cores, &RUNNING, &mut backoff);
+        }
+
+        // 7. Graceful shutdown
+        println!("[SHUTDOWN] Signal received. Deregistering worker...");
+        if let Err(e) = client.deregister(&worker_id) {
+            eprintln!("[SHUTDOWN WARNING] Failed to deregister worker: {}", e);
+        } else {
+            println!("[SHUTDOWN] Worker successfully deregistered.");
+        }
     }
 }
 
@@ -694,6 +915,7 @@ mod tests {
             worker_id: None,
             worker_secret: None,
             cores: 1,
+            ..Default::default()
         };
         config::save(Some(&config_file), &old_cfg).expect("Failed to write initial config");
         assert!(config_file.exists());
@@ -1026,5 +1248,34 @@ mod tests {
         );
 
         assert_eq!(result, Ok(false));
+    }
+
+    #[test]
+    fn test_cli_parse_thread_mode_flag() {
+        let cli = Cli::parse_from(["shape-packing-worker", "--thread-mode", "per-thread"]);
+        assert_eq!(cli.thread_mode, Some(config::ThreadMode::PerThread));
+
+        let cli2 = Cli::parse_from(["shape-packing-worker", "--thread-mode", "per-problem"]);
+        assert_eq!(cli2.thread_mode, Some(config::ThreadMode::PerProblem));
+    }
+
+    #[test]
+    fn test_solve_with_one_thread_local_pool() {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+        let assignment = WorkAssignment {
+            work_id: "w-local-pool".to_string(),
+            problem: "3_3_in_circle".to_string(),
+            shape: "3".to_string(),
+            container: "CIRCLE".to_string(),
+            n: 3,
+            attempts: 2,
+            target_s: None,
+            lease_seconds: 300,
+            initial_positions: None,
+        };
+        let cfg = assignment_to_solve_config(&assignment);
+        let res = solve_with_optional_pool(&cfg, Some(&pool));
+        assert!(res.best_s.is_finite());
+        assert_eq!(res.values.len(), 9);
     }
 }

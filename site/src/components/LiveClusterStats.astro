@@ -44,41 +44,41 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
     <!-- Problem Families -->
-    <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 flex flex-col">
+    <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 flex flex-col min-w-0">
       <span class="text-[10px] uppercase tracking-wider font-mono text-slate-400">Problem Families</span>
-      <span class="text-2xl font-bold text-white mt-1 font-mono">{familiesCount}</span>
+      <span class="text-xl sm:text-2xl font-bold text-white mt-1 font-mono break-words">{familiesCount}</span>
       <span class="text-[10px] text-slate-400 mt-1">Catalogued Sets</span>
     </div>
 
     <!-- Benchmark Records -->
-    <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 flex flex-col">
+    <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 flex flex-col min-w-0">
       <span class="text-[10px] uppercase tracking-wider font-mono text-slate-400">Benchmark Records</span>
-      <span class="text-2xl font-bold text-blueprint-light mt-1 font-mono">{problemsCount.toLocaleString()}</span>
+      <span class="text-xl sm:text-2xl font-bold text-blueprint-light mt-1 font-mono break-words">{problemsCount.toLocaleString()}</span>
       <span class="text-[10px] text-slate-400 mt-1">Friedman Bound Entries</span>
     </div>
 
     <!-- Tighter Bounds Found -->
-    <div class="bg-surface-elevated border border-cadmium/40 rounded-md p-3.5 flex flex-col">
+    <div class="bg-surface-elevated border border-cadmium/40 rounded-md p-3.5 flex flex-col min-w-0">
       <span class="text-[10px] uppercase tracking-wider font-mono font-bold text-cadmium-light">Tighter Bounds Found</span>
-      <span id="stat-records-broken" class="text-2xl font-bold text-cadmium mt-1 font-mono">
+      <span id="stat-records-broken" class="text-xl sm:text-2xl font-bold text-cadmium mt-1 font-mono break-words">
         {initialRecords}
       </span>
       <span class="text-[10px] text-cadmium-light/80 mt-1">Tighter than reference</span>
     </div>
 
     <!-- Compute Attempts -->
-    <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 flex flex-col">
+    <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 flex flex-col min-w-0">
       <span class="text-[10px] uppercase tracking-wider font-mono text-slate-400">Compute Attempts</span>
-      <span id="stat-total-attempts" class="text-2xl font-bold text-slate-200 mt-1 font-mono">
+      <span id="stat-total-attempts" class="text-lg sm:text-2xl font-bold text-slate-200 mt-1 font-mono break-all">
         {initialAttempts.toLocaleString()}
       </span>
       <span class="text-[10px] text-slate-400 mt-1">Multi-start iterations</span>
     </div>
 
     <!-- Active Workers -->
-    <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 flex flex-col col-span-2 sm:col-span-1">
+    <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 flex flex-col min-w-0 col-span-2 sm:col-span-1">
       <span class="text-[10px] uppercase tracking-wider font-mono text-slate-400">Active Workers</span>
-      <span id="stat-active-workers" class="text-2xl font-bold text-verify-light mt-1 font-mono">0</span>
+      <span id="stat-active-workers" class="text-xl sm:text-2xl font-bold text-verify-light mt-1 font-mono break-words">0</span>
       <span class="text-[10px] text-slate-400 mt-1">Reporting heartbeat</span>
     </div>
   </div>
@@ -98,9 +98,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   let pollTimer: number | null = null;
   let consecutiveErrors = 0;
 
-  async function updateStats() {
+  async function updateStats(retryOnFirstColdStart = true) {
     try {
-      const res = await fetchClusterStats();
+      let res = await fetchClusterStats();
+      if (!res.ok && retryOnFirstColdStart && consecutiveErrors === 0) {
+        if (statusText) {
+          statusText.textContent = 'COORDINATOR: WAKING UP...';
+        }
+        res = await fetchClusterStats();
+      }
       if (res.ok && res.data) {
         consecutiveErrors = 0;
         if (indicator) {
@@ -139,11 +145,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   }
 
   if (refreshBtn) {
-    refreshBtn.addEventListener('click', updateStats);
+    refreshBtn.addEventListener('click', () => updateStats(true));
   }
 
-  updateStats();
-  pollTimer = window.setInterval(updateStats, 10000);
+  updateStats(true);
+  pollTimer = window.setInterval(() => updateStats(false), 10000);
 
   window.addEventListener('beforeunload', () => {
     if (pollTimer !== null) clearInterval(pollTimer);

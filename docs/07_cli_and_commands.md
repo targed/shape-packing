@@ -4,7 +4,7 @@ Welcome to the comprehensive command reference for the **Shape Packing Auto-Rese
 
 ---
 
-## ⚡ Quick Start & Common Run Commands
+## Quick Start & Common Run Commands
 
 Here are copy-pasteable commands for the most common workflows:
 
@@ -61,7 +61,7 @@ cd packer_rs && cargo bench && cd ..
 
 ---
 
-## 📖 Command Index
+## Command Index
 
 1. [`python -m src.shape_packing.cli run`](#1-cli-run-single-problem-optimizer) - Run solver on a specific problem.
 2. [`python -m src.shape_packing.cli loop`](#2-cli-loop-autonomous-researcher-loop) - Autonomous priority queue search loop.
@@ -437,8 +437,8 @@ A standalone binary that executes the native packing solver, coordinates over HT
 # Interactive setup wizard on first run (saves to ~/.shape_packing_worker.json)
 shape-packing-worker
 
-# Run with explicit coordinator server, username, and allocated cores
-shape-packing-worker --server https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net --username alice --cores 8
+# Run with explicit coordinator server, username, allocated cores, and per-thread mode
+shape-packing-worker --server https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net --username alice --cores 8 --thread-mode per-thread
 
 # Non-interactive mode (uses config file, environment variables, or defaults)
 shape-packing-worker --no-interactive
@@ -453,9 +453,10 @@ shape-packing-worker --config /path/to/custom_worker_config.json
 |---|---|---|---|
 | `--server` | `-s` | `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net` | Coordinator server base URL |
 | `--username` | `-u` | System username | Volunteer handle for leaderboards |
-| `--cores` | `-c` | System CPU count | CPU threads allocated to Rayon |
-| `--config` | | `~/.shape_packing_worker.json` | Path to persistent configuration file |
-| `--no-interactive` | | `false` | Fail or fallback if configuration is missing |
+| `--cores` | `-c` | System CPU count | CPU threads allocated to solver work |
+| `--thread-mode` | | `per_problem` | `per_problem` (all cores on one problem) or `per_thread` (one problem per thread) |
+| `--config` | | `~/.shape_packing_worker.json` | Path to persistent configuration file (see [Configuration Schema](08_distributed_system.md#5-configuration-schema-shape_packing_workerjson)) |
+| `--no-interactive` | | `false` | Use config, environment variables, or defaults without prompting |
 | `--help` | `-h` | | Print help message |
 | `--version` | `-V` | | Print version |
 

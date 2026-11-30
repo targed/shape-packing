@@ -4,6 +4,8 @@
 export const DEFAULT_COORDINATOR_URL =
   'https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net';
 
+export const DEFAULT_FETCH_TIMEOUT_MS = 12_000;
+
 export const OFFICIAL_COORDINATOR_ORIGINS = new Set([
   DEFAULT_COORDINATOR_URL,
   'http://localhost:8000',
@@ -50,14 +52,14 @@ export function getDefaultCoordinatorUrl() {
       return stored;
     }
   }
-  return 'http://localhost:8000';
+  return DEFAULT_COORDINATOR_URL;
 }
 
 export async function fetchClusterStats(baseUrl, fetchFn = fetch) {
   const url = `${baseUrl || getDefaultCoordinatorUrl()}/api/v1/stats`;
   try {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
     const response = await fetchFn(url, { signal: controller ? controller.signal : undefined });
     if (timeoutId) clearTimeout(timeoutId);
 
@@ -84,7 +86,7 @@ export async function fetchLeaderboard(baseUrl, fetchFn = fetch) {
   const url = `${baseUrl || getDefaultCoordinatorUrl()}/api/v1/leaderboard`;
   try {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
     const response = await fetchFn(url, { signal: controller ? controller.signal : undefined });
     if (timeoutId) clearTimeout(timeoutId);
 
@@ -108,7 +110,7 @@ export async function fetchRecentSolutions(limit = 20, baseUrl, fetchFn = fetch)
   const url = `${baseUrl || getDefaultCoordinatorUrl()}/api/v1/recent_solutions?limit=${limit}`;
   try {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
     const response = await fetchFn(url, { signal: controller ? controller.signal : undefined });
     if (timeoutId) clearTimeout(timeoutId);
 

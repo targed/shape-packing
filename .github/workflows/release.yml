@@ -54,6 +54,15 @@ jobs:
             shape-packing-worker.exe autostart disable
             shape-packing-worker.exe autostart status
 
+          Thread modes:
+            shape-packing-worker.exe --thread-mode per-problem   (default: all cores on one problem)
+            shape-packing-worker.exe --thread-mode per-thread    (one independent problem per thread)
+
+          Configuration (~/.shape_packing_worker.json):
+            server_url, username, worker_id, worker_secret, cores,
+            thread_mode ("per_problem" | "per_thread"), thread_credentials
+            Run `shape-packing-worker.exe edit` or `reconfigure` to update.
+
           Options & flags:
             shape-packing-worker.exe --help
           "@ | Out-File -FilePath target/release/README.txt -Encoding utf8
@@ -106,6 +115,15 @@ jobs:
             ./shape-packing-worker autostart enable
             ./shape-packing-worker autostart disable
             ./shape-packing-worker autostart status
+
+          Thread modes:
+            ./shape-packing-worker --thread-mode per-problem   (default: all cores on one problem)
+            ./shape-packing-worker --thread-mode per-thread    (one independent problem per thread)
+
+          Configuration (~/.shape_packing_worker.json):
+            server_url, username, worker_id, worker_secret, cores,
+            thread_mode ("per_problem" | "per_thread"), thread_credentials
+            Run `./shape-packing-worker edit` or `reconfigure` to update.
 
           Options & flags:
             ./shape-packing-worker --help
@@ -164,6 +182,15 @@ jobs:
             ./shape-packing-worker autostart enable
             ./shape-packing-worker autostart disable
             ./shape-packing-worker autostart status
+
+          Thread modes:
+            ./shape-packing-worker --thread-mode per-problem   (default: all cores on one problem)
+            ./shape-packing-worker --thread-mode per-thread    (one independent problem per thread)
+
+          Configuration (~/.shape_packing_worker.json):
+            server_url, username, worker_id, worker_secret, cores,
+            thread_mode ("per_problem" | "per_thread"), thread_credentials
+            Run `./shape-packing-worker edit` or `reconfigure` to update.
 
           Options & flags:
             ./shape-packing-worker --help

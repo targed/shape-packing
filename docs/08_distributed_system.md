@@ -105,6 +105,7 @@ Running the executable without prior configuration launches an interactive conso
 [?] Coordinator Server URL [https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net]:
 [?] Volunteer Username [username]:
 [?] Allocated CPU Cores (1-24) [24]:
+[?] Thread Mode (1 = all cores per problem, 2 = one problem per thread) [1]:
 ```
 
 The worker saves your answers to `~/.shape_packing_worker.json`, registers with the coordinator, and begins solving problems. On future runs, it loads this configuration file automatically.
@@ -112,8 +113,8 @@ The worker saves your answers to `~/.shape_packing_worker.json`, registers with 
 #### Command-Line Flags
 
 ```bash
-# Run with explicit server and credentials
-shape-packing-worker --server http://coordinator.example.com:8000 --username alice --cores 8
+# Run with explicit server, credentials, and per-thread mode
+shape-packing-worker --server https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net --username alice --cores 8 --thread-mode per-thread
 
 # Non-interactive mode (uses environment variables or defaults, skips prompts)
 shape-packing-worker --no-interactive
@@ -123,9 +124,10 @@ shape-packing-worker --no-interactive
 |---|---|---|
 | `-s, --server <URL>` | `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net` | Coordinator base URL |
 | `-u, --username <NAME>` | System username | Volunteer handle for rankings |
-| `-c, --cores <N>` | System CPU count | CPU threads allocated to Rayon |
+| `-c, --cores <N>` | System CPU count | CPU threads allocated to solver work |
+| `--thread-mode <MODE>` | `per_problem` | `per_problem` (all cores collaborate on one problem) or `per_thread` (each thread leases its own problem, matching the browser WASM worker) |
 | `--config <PATH>` | `~/.shape_packing_worker.json` | Path to JSON config file |
-| `--no-interactive` | Disabled | Fail or use defaults if unconfigured |
+| `--no-interactive` | Disabled | Use config, environment variables, or defaults without prompting |
 | `-h, --help` | | Print usage information |
 | `-V, --version` | | Print version |
 
@@ -189,17 +191,69 @@ Pressing `Ctrl+C` (`SIGINT`) or sending `SIGTERM` triggers a clean shutdown:
 
 ---
 
-## 5. REST API Reference (`/api/v1`)
+## 5. Configuration Schema (`~/.shape_packing_worker.json`)
 
-| Endpoint | Method | Description |
-|---|---|---|
-| `/api/v1/workers/register` | `POST` | Register or check in a volunteer worker handle |
-| `/api/v1/work` | `GET` | Request an assigned work unit based on bandit priority |
-| `/api/v1/solutions` | `POST` | Submit candidate coordinates for in-process SAT verification |
-| `/api/v1/heartbeat` | `POST` | Report completed attempts and track progress |
-| `/api/v1/leaderboard` | `GET` | Retrieve top contributors ranked by records broken |
-| `/api/v1/stats` | `GET` | Cluster statistics (total problems, attempts, active workers) |
-| `/api/v1/problems/{id}` | `GET` | Problem metadata and active record coordinates |
+All native worker clients share `~/.shape_packing_worker.json` (or the path passed via `--config`). On Unix systems, the Rust worker writes this file with mode `0600` because it stores `worker_secret` credentials. Saving from the Rust CLI preserves any extra desktop GUI fields already present in the file.
+
+```json
+{
+  "server_url": "https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net",
+  "username": "volunteer",
+  "worker_id": "550e8400-e29b-41d4-a716-446655440000",
+  "worker_secret": "generated-bearer-token",
+  "cores": 4,
+  "thread_mode": "per_problem",
+  "autostart": false,
+  "start_minimized": false,
+  "minimize_on_close": true,
+  "schedule_enabled": false,
+  "schedule_start": "22:00",
+  "schedule_end": "07:00"
+}
+```
+
+| Key | Type | Default | Used By | Description |
+|---|---|---|---|---|
+| `server_url` | string | `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net` | Rust CLI, Python CLI, Python GUI | Coordinator base URL. |
+| `username` | string | `"anonymous"` (CLI) / `"volunteer"` (GUI) | Rust CLI, Python CLI, Python GUI | Public handle shown on `/leaderboard` and recent solutions. |
+| `worker_id` | string or `null` | `null` | Rust CLI, Python CLI, Python GUI | Coordinator-assigned UUID for this node. Populated automatically on first registration. |
+| `worker_secret` | string or `null` | `null` | Rust CLI, Python CLI, Python GUI | Per-worker Bearer token issued by `/api/v1/workers/register`. Keep private. |
+| `cores` | integer | `1` (config default) / detected CPU count (wizard) | Rust CLI, Python GUI | Number of CPU threads to allocate. Values `< 1` clamp to `1`. |
+| `thread_mode` | string | `"per_problem"` | Rust CLI | `"per_problem"` splits attempts for one leased problem across all `cores` threads. `"per_thread"` spawns `cores` independent worker threads, each leasing its own problem. |
+| `thread_credentials` | object | `{}` | Rust CLI | Map of `"{worker_id}-t{i}"` to per-thread `worker_secret`, populated automatically in `"per_thread"` mode when `cores > 1`. |
+| `autostart` | boolean | `false` | Python GUI | Whether login autostart is enabled for the tray app. |
+| `start_minimized` | boolean | `false` | Python GUI | Start the tray app hidden in the system tray instead of opening the window. |
+| `minimize_on_close` | boolean | `true` | Python GUI | Closing the window minimizes to the tray instead of exiting. |
+| `schedule_enabled` | boolean | `false` | Python GUI | Restrict crunching to the daily `schedule_start`..`schedule_end` window. |
+| `schedule_start` | string (`HH:MM`) | `"22:00"` | Python GUI | Local 24-hour start time when scheduling is enabled. |
+| `schedule_end` | string (`HH:MM`) | `"07:00"` | Python GUI | Local 24-hour stop time (supports overnight ranges crossing midnight). |
+
+### Headless Environment Variables (Rust CLI `--no-interactive`)
+
+When `~/.shape_packing_worker.json` does not exist and `--no-interactive` is passed, the Rust worker reads these environment variables (overridden by CLI flags if both are provided):
+
+- `SHAPE_PACKING_SERVER`: overrides `server_url`
+- `SHAPE_PACKING_USERNAME`: overrides `username`
+- `SHAPE_PACKING_CORES`: overrides `cores`
+- `SHAPE_PACKING_WORKER_ID`: sets initial `worker_id`
+- `SHAPE_PACKING_THREAD_MODE`: sets `thread_mode` (`per_problem` or `per_thread`)
+
+---
+
+## 6. REST API Reference (`/api/v1`)
+
+| Endpoint | Method | Auth | Description |
+|---|---|---|---|
+| `/api/v1/workers/register` | `POST` | Optional Bearer (required to re-claim an existing `worker_id`) | Register a worker handle and receive `worker_id` and `worker_secret` |
+| `/api/v1/work` | `GET` | Bearer | Request an assigned work unit (`?worker_id=...&cores=...&tier=benchmark|frontier`) |
+| `/api/v1/solutions` | `POST` | Bearer | Submit candidate coordinates for in-process SAT verification |
+| `/api/v1/heartbeat` | `POST` | Bearer | Report completed attempts and optionally release a finished lease (`completed: true`) |
+| `/api/v1/workers/deregister` | `POST` | Bearer | Mark worker offline and release active leases on shutdown |
+| `/api/v1/leaderboard` | `GET` | Public | Retrieve top contributors ranked by records broken |
+| `/api/v1/recent_solutions` | `GET` | Public | Retrieve recently verified solutions |
+| `/api/v1/stats` | `GET` | Public | Cluster statistics (total problems, attempts, active workers) |
+| `/api/v1/problems/{id}` | `GET` | Public | Problem metadata and active record coordinates |
+| `/api/v1/export/db` | `GET` | `SHAPE_PACKING_BACKUP_TOKEN` Bearer | Stream SQLite snapshot backup |
 
 ---
 
