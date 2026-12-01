@@ -58,7 +58,7 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
     assert.ok(content.includes('<ResultsTable'), 'Renders ResultsTable component');
   });
 
-  it('family/index.astro includes 80 families header, search filter, and cards with shape badges', () => {
+  it('family/index.astro includes catalog header, search filter, and cards with shape badges', () => {
     const content = fs.readFileSync(familyIndexPagePath, 'utf-8');
 
     // Header & Summary badges
@@ -76,12 +76,12 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
     assert.ok(content.includes('bg-surface border border-hairline hover:border-blueprint/50 rounded-lg p-5'), 'Uses required card styling');
   });
 
-  it('BenchmarkCurve.astro renders SVG vector curves with Friedman reference, Solver series, and cadmium records', () => {
+  it('BenchmarkCurve.astro renders SVG vector curves with Previous Best, Verified Best series, and cadmium records', () => {
     const content = fs.readFileSync(benchmarkCurvePath, 'utf-8');
 
     // Both series
-    assert.ok(content.includes('#64748b'), 'Friedman reference series stroke #64748b');
-    assert.ok(content.includes('#0284c7'), 'Solver best series stroke #0284c7');
+    assert.ok(content.includes('#64748b'), 'Previous best reference series stroke #64748b');
+    assert.ok(content.includes('#0284c7'), 'Verified best series stroke #0284c7');
     assert.ok(content.includes('#f59e0b'), 'Cadmium points stroke/fill #f59e0b for NEW_BEST');
     assert.ok(content.includes('NEW_BEST'), 'Identifies NEW_BEST status');
 
@@ -92,8 +92,8 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
     assert.ok(content.includes('Metric (s)'), 'Includes s-axis title');
 
     // Legend
-    assert.ok(content.includes('Erich Friedman Reference'), 'Includes Friedman reference legend');
-    assert.ok(content.includes('Solver Best Bound'), 'Includes Solver best bound legend');
+    assert.ok(content.includes('Previous Best'), 'Includes Previous Best reference legend');
+    assert.ok(content.includes('Verified Best Bound'), 'Includes Verified Best bound legend');
     assert.ok(content.includes('Improved Bound'), 'Includes improved bound legend');
   });
 

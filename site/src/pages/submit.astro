@@ -1,0 +1,400 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseShapeToken } from '../lib/visualization/render_packing';
+
+const siteData = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/data/site_data.json'), 'utf-8'));
+
+function toCanonical(raw: unknown): string {
+  return String(parseShapeToken(raw)).toUpperCase();
+}
+
+const families = (siteData.families || [])
+  .map((f: any) => ({
+    slug: String(f.slug),
+    name: String(f.name),
+    inner: toCanonical(f.inner_shape),
+    container: toCanonical(f.container_shape),
+    tier: String(f.tier || 'benchmark'),
+    maxN: 100,
+  }))
+  .sort((a: any, b: any) => a.slug.localeCompare(b.slug));
+
+const snapshot: Record<string, [number | null, boolean, string]> = {};
+for (const p of siteData.problems || []) {
+  const inner = toCanonical(p.inner_shape);
+  const container = toCanonical(p.container_shape);
+  const canonicalId = `${p.N}_${inner}_in_${container}`;
+  const bestMetric = p.our_best_metric ?? p.known_value ?? null;
+  snapshot[canonicalId] = [
+    typeof bestMetric === 'number' ? bestMetric : null,
+    Boolean(p.solution),
+    String(p.status || 'unattempted'),
+  ];
+}
+
+const catalogJson = JSON.stringify({ families, snapshot });
+---
+
+<BaseLayout
+  title="Submit External Packing | Shape Packing Grid"
+  description="Upload, preview, verify, and archive external 2D packing coordinates with source attribution."
+>
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Header Plate -->
+    <div class="border-b border-hairline pb-5 space-y-3">
+      <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-elevated text-blueprint-light border border-hairline text-xs font-mono font-medium">
+        <span class="w-1.5 h-1.5 rounded-sm bg-blueprint-light"></span>
+        Open Community Archive Submission
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-display">
+        Submit &amp; Verify Packing Coordinates
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
+        Bring packings discovered with your own solver or maintained on external archives such as Erich Friedman's Packing Center or Packomania. Every upload runs through live SVG preview and server-side Separating Axis Theorem (SAT) geometric verification. Both new tighter bounds and missing reference geometries are welcomed for any supported problem.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left Column: Input, Format & Attribution -->
+      <div class="lg:col-span-7 space-y-5">
+        <!-- Contributor & Source Attribution -->
+        <section class="bg-surface border border-hairline rounded-lg p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-hairline pb-3">
+            <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider">1. Credit &amp; Source Attribution</h2>
+            <span class="text-[11px] font-mono text-slate-400">Zero CLI required</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label for="submit-username" class="block text-xs font-mono text-slate-300">Contributor / Researcher Handle</label>
+              <input
+                id="submit-username"
+                type="text"
+                maxlength="64"
+                placeholder="community_contributor"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
+              />
+            </div>
+
+            <div class="space-y-1">
+              <label for="submit-source-note" class="block text-xs font-mono text-slate-300">Attribution Note (Optional)</label>
+              <input
+                id="submit-source-note"
+                type="text"
+                maxlength="240"
+                placeholder="e.g. Packomania / Own C++ solver"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
+              />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label for="submit-source-url" class="block text-xs font-mono text-slate-300">Reference Source URL (Optional, https://)</label>
+            <input
+              id="submit-source-url"
+              type="url"
+              maxlength="500"
+              placeholder="https://erich-friedman.github.io/packing/..."
+              class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
+            />
+          </div>
+        </section>
+
+        <!-- Problem & Conversion Controls -->
+        <section class="bg-surface border border-hairline rounded-lg p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-hairline pb-3">
+            <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider">2. Problem &amp; Format Conversion</h2>
+            <span class="text-[11px] font-mono text-slate-400">Auto-detects JSON &amp; tables</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-4 space-y-1">
+              <label for="submit-family-filter" class="block text-xs font-mono text-slate-300">Filter Families</label>
+              <input
+                id="submit-family-filter"
+                type="text"
+                placeholder="e.g. rhombus, circle..."
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
+              />
+            </div>
+            <div class="sm:col-span-6 space-y-1">
+              <label for="submit-family" class="block text-xs font-mono text-slate-300">Shape Family</label>
+              <select
+                id="submit-family"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
+              ></select>
+            </div>
+            <div class="sm:col-span-2 space-y-1">
+              <label for="submit-n" class="block text-xs font-mono text-slate-300">N</label>
+              <input
+                id="submit-n"
+                type="number"
+                min="1"
+                max="200"
+                value="3"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="space-y-1">
+              <label for="submit-angle-unit" class="block text-xs font-mono text-slate-300">Angle Unit</label>
+              <select
+                id="submit-angle-unit"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
+              >
+                <option value="rad" selected>Radians (native)</option>
+                <option value="deg">Degrees (auto-convert)</option>
+              </select>
+            </div>
+
+            <div class="space-y-1">
+              <label for="submit-scale-mode" class="block text-xs font-mono text-slate-300">Coordinate Convention</label>
+              <select
+                id="submit-scale-mode"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
+              >
+                <option value="native" selected>Unit Inner Shape (native)</option>
+                <option value="unit_container">Unit Container (S=1 / Packomania)</option>
+              </select>
+            </div>
+
+            <div class="space-y-1">
+              <label for="submit-metric-s" class="block text-xs font-mono text-slate-300">Container Metric (s)</label>
+              <div class="flex gap-1.5">
+                <input
+                  id="submit-metric-s"
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="Auto"
+                  class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
+                />
+                <button
+                  id="btn-auto-estimate"
+                  type="button"
+                  title="Estimate tightest enclosing container metric from coordinates"
+                  class="px-2.5 py-2 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-[11px] font-mono text-blueprint-light cursor-pointer shrink-0"
+                >
+                  Fit
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="submit-unit-r-wrap" class="hidden space-y-1">
+            <label for="submit-unit-r" class="block text-xs font-mono text-amber-300">
+              Inner Scale / Radius inside Unit Container (r)
+            </label>
+            <input
+              id="submit-unit-r"
+              type="number"
+              step="any"
+              min="0"
+              placeholder="e.g. 0.41421356237"
+              class="w-full bg-surface-elevated border border-amber-500/40 rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-amber-400"
+            />
+          </div>
+        </section>
+
+        <!-- Paste & Multi-File Drop -->
+        <section class="bg-surface border border-hairline rounded-lg p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+            <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider">3. Paste Coordinates or Drop Files</h2>
+            <button
+              id="btn-load-example"
+              type="button"
+              class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-[11px] font-mono text-slate-300 cursor-pointer"
+            >
+              Load Sample JSON
+            </button>
+          </div>
+
+          <textarea
+            id="submit-raw-input"
+            rows="7"
+            placeholder="Supports:&#10;- Shape Packing JSON ({ N, final_metric, values: [...] } or { positions: [...] })&#10;- JSON coordinate arrays ([[cx, cy, a], ...] or [cx0, cy0, a0, ...])&#10;- Plain text / CSV / TSV / Packomania rows (x y, x y a, or i x y a)"
+            class="w-full bg-canvas border border-hairline rounded-md p-3 text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blueprint"
+          ></textarea>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              id="btn-stage-pasted"
+              type="button"
+              class="px-4 py-2 rounded-md bg-blueprint hover:bg-blueprint-dark text-white text-xs font-mono font-semibold cursor-pointer transition-colors"
+            >
+              Parse &amp; Preview Input
+            </button>
+            <span class="text-[11px] text-slate-400 font-mono">or drag &amp; drop up to multiple .json / .txt / .csv files below</span>
+          </div>
+
+          <div
+            id="submit-dropzone"
+            class="border border-dashed border-hairline hover:border-blueprint/60 rounded-lg bg-canvas p-5 text-center cursor-pointer transition-colors"
+          >
+            <input
+              id="submit-file-input"
+              type="file"
+              multiple
+              accept=".json,.txt,.csv,.tsv"
+              class="hidden"
+            />
+            <div class="text-xs font-mono text-slate-300">Drop packing files here, or click to browse</div>
+            <div class="text-[11px] font-mono text-slate-500 mt-1">
+              Batch filenames like 10_CIRCLE_in_4.json or cno12.txt auto-detect problem IDs
+            </div>
+          </div>
+        </section>
+
+        <!-- Staged Batch Queue -->
+        <section class="bg-surface border border-hairline rounded-lg overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-hairline flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-mono font-semibold text-slate-200">
+              Staging Queue (<span id="submit-queue-count">0</span>)
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                id="btn-submit-all"
+                type="button"
+                disabled
+                class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-mono font-semibold cursor-pointer transition-colors"
+              >
+                Submit All Ready
+              </button>
+              <button
+                id="btn-clear-queue"
+                type="button"
+                disabled
+                class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed border border-hairline text-slate-300 text-xs font-mono cursor-pointer transition-colors"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-canvas text-[11px] font-mono uppercase text-slate-400 border-b border-hairline">
+                <tr>
+                  <th class="px-3 py-2.5">Problem</th>
+                  <th class="px-3 py-2.5">Source</th>
+                  <th class="px-3 py-2.5 text-right">Metric (s)</th>
+                  <th class="px-3 py-2.5 text-center">Status</th>
+                  <th class="px-3 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="submit-queue-body" class="divide-y divide-hairline"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Live SVG Preview, Receipt & Coordinator Settings -->
+      <div class="lg:col-span-5 space-y-5">
+        <section class="bg-surface border border-hairline rounded-lg p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-hairline pb-3">
+            <div class="min-w-0">
+              <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider">Live Packing Preview</h2>
+              <div id="preview-title" class="text-xs font-mono text-slate-400 truncate mt-0.5">No packing selected</div>
+            </div>
+            <div id="preview-badge-host" class="shrink-0"></div>
+          </div>
+
+          <div
+            id="preview-svg-host"
+            class="aspect-square w-full bg-canvas border border-hairline rounded-md p-3 flex items-center justify-center overflow-hidden"
+          ></div>
+
+          <div id="preview-metrics" class="space-y-1"></div>
+          <div id="preview-warnings" class="space-y-2"></div>
+
+          <button
+            id="btn-submit-selected"
+            type="button"
+            disabled
+            class="w-full py-2.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-mono font-bold cursor-pointer transition-colors"
+          >
+            Verify &amp; Submit Selected Packing
+          </button>
+        </section>
+
+        <!-- Verification Receipt Card -->
+        <section id="submit-receipt-card" class="hidden bg-surface border border-emerald-500/40 rounded-lg p-5 space-y-3">
+          <div class="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400">
+            Verified &amp; Archived Receipt
+          </div>
+          <p id="submit-receipt-summary" class="text-xs font-mono text-slate-200"></p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              id="btn-receipt-svg"
+              type="button"
+              class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-blueprint-light cursor-pointer"
+            >
+              Download SVG
+            </button>
+            <button
+              id="btn-receipt-json"
+              type="button"
+              class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-slate-200 cursor-pointer"
+            >
+              Download JSON
+            </button>
+            <button
+              id="btn-receipt-copy"
+              type="button"
+              class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-slate-200 cursor-pointer"
+            >
+              Copy cx cy a Table
+            </button>
+          </div>
+        </section>
+
+        <!-- Activity Log -->
+        <section class="bg-surface border border-hairline rounded-lg p-4 space-y-2">
+          <div class="text-xs font-mono uppercase tracking-wider text-slate-400">Submission Activity</div>
+          <div
+            id="submit-status-log"
+            class="bg-canvas border border-hairline rounded-md p-3 h-36 overflow-y-auto font-mono text-[11px] text-slate-300 space-y-1"
+          >
+            <div>Ready to parse, preview, and verify packing coordinates.</div>
+          </div>
+        </section>
+
+        <!-- Advanced Coordinator Accordion -->
+        <details class="bg-surface border border-hairline rounded-lg p-4 text-xs">
+          <summary class="font-mono text-slate-300 cursor-pointer select-none">
+            Coordinator &amp; Session Settings
+          </summary>
+          <div class="mt-3 space-y-3 pt-3 border-t border-hairline">
+            <div class="space-y-1">
+              <label for="submit-server-url" class="block font-mono text-slate-400">Coordinator Endpoint</label>
+              <input
+                id="submit-server-url"
+                type="url"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-blueprint"
+              />
+            </div>
+            <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-slate-400">
+              <span>Session ID: <code id="submit-worker-id-badge" class="text-slate-200"></code></span>
+              <button
+                id="btn-reset-auth"
+                type="button"
+                class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-slate-300 cursor-pointer"
+              >
+                Reset Session
+              </button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="submit-catalog-data" set:html={catalogJson} />
+  <script>
+    import { initSubmitPage } from '../lib/ui/submit_page';
+    initSubmitPage();
+  </script>
+</BaseLayout>

@@ -23,6 +23,7 @@ import tempfile
 import uuid
 from contextlib import asynccontextmanager
 from typing import Any, Dict, Generator, List, Literal, Optional
+from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,9 +31,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from .database import (
+    BACKFILL_METRIC_TOLERANCE,
     RECORD_MIN_IMPROVEMENT,
     SUPPORTED_SHAPES,
+    commit_backfill_solution,
     get_problem,
+    has_active_solution_geometry,
     init_db,
     register_worker,
     sync_problem_catalog,
@@ -60,7 +64,7 @@ logger = logging.getLogger(__name__)
 
 class WorkerRegisterRequest(BaseModel):
     username: str = Field(..., min_length=1, max_length=64)
-    client_type: Literal["native", "wasm", "python"] = "native"
+    client_type: Literal["native", "wasm", "python", "web"] = "native"
     worker_id: Optional[str] = Field(default=None, max_length=64)
 
     @field_validator("username")
@@ -82,6 +86,33 @@ class SolutionSubmitRequest(BaseModel):
     problem: str = Field(..., min_length=1, max_length=80)
     s: float = Field(..., gt=0.0, le=1e12)
     coordinates: List[float] = Field(..., min_length=3, max_length=600)
+    source_note: Optional[str] = Field(default=None, max_length=240)
+    source_url: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("source_note")
+    @classmethod
+    def _clean_source_note(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = "".join(ch for ch in v.strip() if ord(ch) >= 32 and ch != "\x7f")
+        return cleaned[:240] if cleaned else None
+
+    @field_validator("source_url")
+    @classmethod
+    def _validate_source_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        trimmed = v.strip()
+        if not trimmed:
+            return None
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in trimmed):
+            raise ValueError("source_url contains invalid control characters")
+        parsed = urlsplit(trimmed)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            raise ValueError("source_url must use http:// or https://")
+        if parsed.username or parsed.password:
+            raise ValueError("source_url must not include embedded credentials")
+        return trimmed[:500]
 
 
 class HeartbeatRequest(BaseModel):
@@ -345,7 +376,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             )
 
         prob_status = str(prob.get("status") or "").lower()
-        if prob_status in ("proved_optimal", "unsupported"):
+        if prob_status == "unsupported":
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 content={"status": "rejected", "verified": False, "message": f"Problem is closed ({prob_status})."},
@@ -374,17 +405,25 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
                 content={"status": "rejected", "verified": False, "message": "Shape problem is disabled or unsupported."},
             )
 
-        # Cheap pre-SAT rejection: do not burn F1 CPU verifying non-improving candidates
+        # Cheap pre-SAT rejection: only verify candidates that improve on best_s
+        # or backfill missing verified geometry for an existing bound.
         current_best = prob.get("best_s")
-        if current_best is not None and req.s >= (float(current_best) - RECORD_MIN_IMPROVEMENT):
-            return {
-                "status": "duplicate",
-                "verified": False,
-                "is_new_record": False,
-                "metric_s": req.s,
-                "previous_best_s": current_best,
-                "message": "Not lower than current best record.",
-            }
+        can_backfill_pre = False
+        if current_best is not None:
+            best_f = float(current_best)
+            if req.s >= (best_f - RECORD_MIN_IMPROVEMENT):
+                is_tie = abs(req.s - best_f) <= BACKFILL_METRIC_TOLERANCE
+                can_backfill_pre = is_tie and not has_active_solution_geometry(conn, req.problem)
+                if not can_backfill_pre:
+                    return {
+                        "status": "duplicate",
+                        "verified": False,
+                        "is_new_record": False,
+                        "backfilled_geometry": False,
+                        "metric_s": req.s,
+                        "previous_best_s": current_best,
+                        "message": "Not lower than current best record.",
+                    }
 
         try:
             solver_s = inverse_friedman_metric(req.s, inner_token, container_token)
@@ -422,17 +461,43 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             username=username,
             metric_s=res.metric,
             coordinates=req.coordinates,
+            source_note=req.source_note,
+            source_url=req.source_url,
         )
-        if improved:
+        backfilled = False
+        if not improved and can_backfill_pre:
+            backfilled = commit_backfill_solution(
+                conn=conn,
+                problem_id=req.problem,
+                worker_id=clean_worker_id,
+                username=username,
+                metric_s=res.metric,
+                coordinates=req.coordinates,
+                source_note=req.source_note,
+                source_url=req.source_url,
+            )
+
+        accepted = improved or backfilled
+        if accepted:
             read_cache.clear()
 
+        if improved:
+            msg = "New improved bound registered and verified."
+        elif backfilled:
+            msg = "Verified reference geometry archived for existing bound."
+        else:
+            msg = "Valid packing, but not lower than current best."
+
         return {
-            "status": "accepted" if improved else "duplicate",
+            "status": "accepted" if accepted else "duplicate",
             "verified": True,
             "is_new_record": improved,
+            "backfilled_geometry": backfilled,
             "metric_s": res.metric,
             "previous_best_s": prob["best_s"],
-            "message": "New world record registered! Rank updated." if improved else "Valid packing, but not lower than current best",
+            "source_note": req.source_note,
+            "source_url": req.source_url,
+            "message": msg,
         }
 
     @app.post("/api/v1/heartbeat", status_code=status.HTTP_200_OK)
@@ -630,6 +695,8 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
                 s.worker_username,
                 s.verified_at,
                 s.is_current_record,
+                s.source_note,
+                s.source_url,
                 p.n,
                 p.inner_token,
                 p.container_token,
@@ -650,10 +717,12 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             worker_username = r["worker_username"] if hasattr(r, "keys") else r[3]
             verified_at = r["verified_at"] if hasattr(r, "keys") else r[4]
             is_record = bool(r["is_current_record"] if hasattr(r, "keys") else r[5])
-            n = r["n"] if hasattr(r, "keys") else r[6]
-            inner_token = r["inner_token"] if hasattr(r, "keys") else r[7]
-            container_token = r["container_token"] if hasattr(r, "keys") else r[8]
-            ref_s = r["reference_s"] if hasattr(r, "keys") else r[9]
+            source_note = r["source_note"] if hasattr(r, "keys") else r[6]
+            source_url = r["source_url"] if hasattr(r, "keys") else r[7]
+            n = r["n"] if hasattr(r, "keys") else r[8]
+            inner_token = r["inner_token"] if hasattr(r, "keys") else r[9]
+            container_token = r["container_token"] if hasattr(r, "keys") else r[10]
+            ref_s = r["reference_s"] if hasattr(r, "keys") else r[11]
             diff = (metric_s - float(ref_s)) if (ref_s is not None) else None
 
             results.append({
@@ -667,6 +736,8 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
                 "diff": round(diff, 6) if diff is not None else None,
                 "is_current_record": is_record,
                 "worker_username": worker_username,
+                "source_note": source_note,
+                "source_url": source_url,
                 "verified_at": str(verified_at),
             })
         read_cache.set(cache_key, results)
@@ -687,7 +758,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
 
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT coordinates_json FROM solutions WHERE problem_id = ? AND is_current_record = 1",
+            "SELECT coordinates_json, source_note, source_url FROM solutions WHERE problem_id = ? AND is_current_record = 1",
             (problem_id,),
         )
         sol_row = cursor.fetchone()
@@ -697,8 +768,12 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
                 prob["coordinates"] = json.loads(raw_coords) if raw_coords else None
             except Exception:
                 prob["coordinates"] = None
+            prob["source_note"] = sol_row["source_note"] if hasattr(sol_row, "keys") else sol_row[1]
+            prob["source_url"] = sol_row["source_url"] if hasattr(sol_row, "keys") else sol_row[2]
         else:
             prob["coordinates"] = None
+            prob["source_note"] = None
+            prob["source_url"] = None
 
         return prob
 

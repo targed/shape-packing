@@ -119,7 +119,7 @@ const newBestCount = newBestPoints.length;
         <span>Benchmark Curve (N vs. s)</span>
       </h3>
       <p class="text-xs text-slate-400 mt-0.5">
-        Comparing Erich Friedman reference metrics against active solver best bounds.
+        Comparing previous best reference metrics against verified solver best bounds.
       </p>
     </div>
 
@@ -233,7 +233,7 @@ const newBestCount = newBestPoints.length;
         Metric (s)
       </text>
 
-      <!-- Erich Friedman Reference Series -->
+      <!-- Previous Best Reference Series -->
       {refPathD && (
         <path
           d={refPathD}
@@ -246,7 +246,7 @@ const newBestCount = newBestPoints.length;
         />
       )}
 
-      <!-- Solver Best Series -->
+      <!-- Verified Best Series -->
       {solverPathD && (
         <path
           d={solverPathD}
@@ -258,7 +258,7 @@ const newBestCount = newBestPoints.length;
         />
       )}
 
-      <!-- Erich Friedman Reference Points -->
+      <!-- Previous Best Reference Points -->
       {refPoints.map((p) => {
         const cx = getX(p.N);
         const cy = getY(p.known_value!);
@@ -272,7 +272,7 @@ const newBestCount = newBestPoints.length;
             stroke-width="1"
             class="cursor-pointer"
           >
-            <title>{`N=${p.N} | Erich Friedman Reference: s = ${p.known_value!.toFixed(6)}`}</title>
+            <title>{`N=${p.N} | Previous Best: s = ${p.known_value!.toFixed(6)}`}</title>
           </circle>
         );
       })}
@@ -305,7 +305,7 @@ const newBestCount = newBestPoints.length;
                 stroke="#ffffff"
                 stroke-width="1.5"
               >
-                <title>{`N=${p.N} | NEW RECORD BROKEN! Solver: s = ${p.our_best_metric!.toFixed(6)} (Ref: ${p.known_value?.toFixed(6) ?? 'None'})`}</title>
+                <title>{`N=${p.N} | IMPROVED BOUND! Verified Best: s = ${p.our_best_metric!.toFixed(6)} (Previous Best: ${p.known_value?.toFixed(6) ?? 'None'})`}</title>
               </circle>
             </g>
           );
@@ -321,7 +321,7 @@ const newBestCount = newBestPoints.length;
             stroke-width="1"
             class="cursor-pointer"
           >
-            <title>{`N=${p.N} | Solver Best: s = ${p.our_best_metric!.toFixed(6)}`}</title>
+            <title>{`N=${p.N} | Verified Best: s = ${p.our_best_metric!.toFixed(6)}`}</title>
           </circle>
         );
       })}
@@ -337,16 +337,16 @@ const newBestCount = newBestPoints.length;
           <line x1="0" y1="4" x2="20" y2="4" stroke="#64748b" stroke-width="2" stroke-dasharray="3,2" />
           <circle cx="10" cy="4" r="2.5" fill="#334155" stroke="#64748b" stroke-width="1" />
         </svg>
-        <span>Erich Friedman Reference</span>
+        <span>Previous Best</span>
       </div>
 
-      <!-- Solver Best Legend -->
+      <!-- Verified Best Legend -->
       <div class="flex items-center gap-2">
         <svg class="w-5 h-2" viewBox="0 0 20 8">
           <line x1="0" y1="4" x2="20" y2="4" stroke="#0284c7" stroke-width="2" />
           <circle cx="10" cy="4" r="2.5" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
         </svg>
-        <span>Solver Best Bound</span>
+        <span>Verified Best Bound</span>
       </div>
 
       <!-- New Record Legend -->

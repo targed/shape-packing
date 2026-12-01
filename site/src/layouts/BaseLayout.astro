@@ -6,7 +6,7 @@ interface Props {
 
 const {
   title = "Shape Packing Geometric Benchmark & Solver",
-  description = "Scientific benchmark and volunteer distributed computing grid for 2D geometric packing optimization against Erich Friedman reference records."
+  description = "Collaborative benchmark, verification archive, and volunteer distributed computing grid for 2D geometric packing optimization."
 } = Astro.props;
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -68,6 +68,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           <a href={`${base}/contribute`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold text-verify-light bg-verify/10 hover:bg-verify/20 border border-verify/30 transition-colors">
             Volunteer Grid
           </a>
+          <a href={`${base}/submit`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold text-blueprint-light bg-blueprint/10 hover:bg-blueprint/20 border border-blueprint/30 transition-colors">
+            Submit
+          </a>
           <a href={`${base}/docs`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-surface-elevated transition-colors">Docs</a>
           <a href={`${base}/about`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-surface-elevated transition-colors">About</a>
         </nav>
@@ -86,10 +89,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           <span class="w-2 h-2 rounded-full bg-verify"></span>
           <span>Shape Packing Research Platform &bull; Static Astro Build</span>
         </div>
-        <div class="flex items-center gap-6 text-slate-400">
-          <a href="https://github.com/erich-friedman/packing" target="_blank" rel="noopener noreferrer" class="hover:text-blueprint-light transition-colors">Erich Friedman Benchmark</a>
+        <div class="flex flex-wrap items-center gap-4 sm:gap-6 text-slate-400">
+          <a href="https://erich-friedman.github.io/packing/" target="_blank" rel="noopener noreferrer" class="hover:text-blueprint-light transition-colors">Erich Friedman's Packing Center</a>
+          <a href="https://www.packomania.com/" target="_blank" rel="noopener noreferrer" class="hover:text-blueprint-light transition-colors">Packomania</a>
+          <a href={`${base}/submit`} class="hover:text-blueprint-light transition-colors">Submit Packing</a>
           <a href={`${base}/docs`} class="hover:text-blueprint-light transition-colors">Technical Architecture</a>
-          <a href={`${base}/contribute`} class="hover:text-blueprint-light transition-colors">Contribute Compute</a>
+          <a href={`${base}/about`} class="hover:text-blueprint-light transition-colors">References &amp; About</a>
         </div>
       </div>
     </footer>

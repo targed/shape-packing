@@ -17,7 +17,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         Volunteer Compute
       </h1>
       <p class="text-sm sm:text-base text-slate-300 max-w-3xl leading-relaxed">
-        Help explore unknown mathematical packings and break Erich Friedman benchmark bounds. Donate processing power directly in your browser or run the high-performance standalone binary. Both options submit verified solutions to the same shared coordinator grid.
+        Help explore open mathematical packings and discover tighter verified bounds. Donate processing power directly in your browser or run the high-performance standalone binary. Both options submit verified solutions to the same shared coordinator grid.
       </p>
 
       <!-- Worker Choice Cards: Standalone vs In-Browser (Equal-Standing Architecture) -->
@@ -117,7 +117,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         <div class="space-y-1">
           <span class="font-bold text-slate-100 uppercase tracking-wider text-[11px] font-mono">Grid Architecture Note</span>
           <p class="text-slate-300 leading-relaxed text-xs">
-            Both clients connect to the exact same coordinator grid, lease from the same problem queue, and contribute verified solutions to the public benchmark. They are complementary options.
+            Both clients connect to the exact same coordinator grid, lease from the same problem queue, and contribute verified solutions to the public benchmark. They are complementary options. Already found packings independently or on another site? <a href={`${base}/submit`} class="text-blueprint-light hover:underline font-semibold">Upload coordinates directly &rarr;</a>
           </p>
         </div>
       </div>

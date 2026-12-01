@@ -13,7 +13,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       </div>
       <h1 class="text-3xl font-bold font-display text-slate-100 tracking-tight">About Shape Packing Auto-Researcher</h1>
       <p class="text-sm text-slate-400 max-w-2xl leading-relaxed">
-        Background, scientific objectives, internal use guidelines, and computational architecture.
+        Background, scientific objectives, acknowledgments, and collaborative research architecture.
       </p>
     </div>
 
@@ -23,7 +23,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <div class="bg-surface border border-hairline rounded-lg p-6 space-y-4">
         <h2 class="text-xl font-bold font-display text-slate-100 tracking-tight">Project Purpose</h2>
         <p class="text-sm text-slate-300 leading-relaxed">
-          The Shape Packing Auto-Researcher project automates the exploration, verification, and benchmark tracking of 2D polygon packing problems. It is designed to act as an internal workbench for algorithmic development, log analysis, and continuous performance evaluation against Erich Friedman's historical packing benchmarks.
+          The Shape Packing project is an open-source collaborative archive and distributed optimization platform for 2D geometric packing problems. It is built to verify candidate coordinates consistently, publish reproducible SVG/JSON geometries alongside existing mathematical literature, and let both distributed workers and independent researchers contribute verified packings on the <a href={`${base}/submit`} class="text-blueprint-light hover:underline">Submit Packing</a> page.
         </p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
           <div class="bg-surface-elevated border border-hairline rounded-md p-4 space-y-1.5">
@@ -48,15 +48,28 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <div class="bg-surface border border-blueprint/30 rounded-lg p-6 space-y-4">
         <div class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-md bg-blueprint-light"></span>
-          <h2 class="text-xl font-bold font-display text-blueprint-light tracking-tight">Scientific Reference &amp; Use Notice</h2>
+          <h2 class="text-xl font-bold font-display text-blueprint-light tracking-tight">References &amp; Acknowledgments</h2>
         </div>
         <p class="text-sm text-slate-300 leading-relaxed">
-          This platform serves as an operational dashboard for ongoing algorithm experiments and research tasks. Results displayed on this dashboard reflect automated solver runs and historical reference figures. They are intended for internal system debugging, performance tuning, and geometric visualization, and should not be cited as definitive mathematical proofs without explicit secondary verification.
+          This platform complements rather than replaces longstanding community packing archives. "Previous Best" values in our dataset draw from published mathematical literature, active packing maintainers, and verified community uploads. Automated solver results and reference entries should be treated as reproducible computational artifacts rather than formal mathematical proofs unless independently proved optimal.
         </p>
         <div class="bg-surface-elevated border border-hairline rounded-md p-4 font-mono text-xs text-slate-300 space-y-2">
-          <div class="text-slate-400 uppercase tracking-wider text-[10px]">Reference Citation:</div>
-          <div>Erich Friedman, "Packing Center", Math Magic, Stetson University.</div>
-          <div class="text-slate-400 text-[11px]">Historical record comparisons reflect published Friedman benchmark bounds as catalogued in the benchmark dataset.</div>
+          <div class="text-slate-400 uppercase tracking-wider text-[10px]">Upstream Sources &amp; Inspiration:</div>
+          <div>
+            <a href="https://erich-friedman.github.io/packing/" target="_blank" rel="noopener noreferrer" class="text-blueprint-light hover:underline">
+              Erich Friedman, "Packing Center"
+            </a>
+            <span class="text-slate-400"> (Stetson University / active archive of congruent 2D shape packings)</span>
+          </div>
+          <div>
+            <a href="https://www.packomania.com/" target="_blank" rel="noopener noreferrer" class="text-blueprint-light hover:underline">
+              Eckard Specht, Packomania
+            </a>
+            <span class="text-slate-400"> (high-precision circle packing bounds in regular and curved containers)</span>
+          </div>
+          <div class="text-slate-400 text-[11px]">
+            Already maintaining packings elsewhere? <a href={`${base}/submit`} class="text-blueprint-light hover:underline">Upload and verify external coordinates here</a> with full author credit and optional source links.
+          </div>
         </div>
       </div>
 
@@ -77,7 +90,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             <p class="text-slate-300 leading-relaxed">
               Access detailed requirement specifications and family-level packing metrics via <code class="font-mono text-blueprint-light bg-surface px-1 py-0.5 rounded-sm">/family/&lt;slug&gt;</code> with interactive vector benchmark curves.
             </p>
-            <a href={`${base}/family`} class="text-blueprint-light hover:underline font-mono inline-block pt-1">Browse 80 Families &rarr;</a>
+            <a href={`${base}/family`} class="text-blueprint-light hover:underline font-mono inline-block pt-1">Browse All Shape Families &rarr;</a>
           </div>
 
           <div class="bg-surface-elevated border border-hairline rounded-md p-4 space-y-2">

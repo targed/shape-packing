@@ -26,6 +26,8 @@ export interface RecentSolution {
   diff?: number;
   is_current_record: boolean;
   worker_username: string;
+  source_note?: string | null;
+  source_url?: string | null;
   verified_at: string;
 }
 
@@ -176,6 +178,8 @@ export async function fetchRecentSolutions(
       diff: entry.diff !== null && entry.diff !== undefined ? Number(entry.diff) : undefined,
       is_current_record: Boolean(entry.is_current_record),
       worker_username: String(entry.worker_username || 'anonymous'),
+      source_note: typeof entry.source_note === 'string' && entry.source_note.trim() ? entry.source_note.trim() : null,
+      source_url: typeof entry.source_url === 'string' && entry.source_url.trim() ? entry.source_url.trim() : null,
       verified_at: String(entry.verified_at || ''),
     }));
     return { ok: true, data };

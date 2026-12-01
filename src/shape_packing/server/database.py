@@ -34,6 +34,9 @@ logger = logging.getLogger(__name__)
 # Consistent with shape_packing.packing_config.RECORD_MIN_IMPROVEMENT.
 RECORD_MIN_IMPROVEMENT: float = 1e-5
 
+# Metric tolerance allowed when backfilling missing coordinates for an existing bound.
+BACKFILL_METRIC_TOLERANCE: float = 1e-4
+
 # Set of shape tokens supported by geometry kernels and solver engines.
 SUPPORTED_SHAPES: Set[str] = get_canonical_tokens()
 
@@ -104,6 +107,8 @@ CREATE TABLE IF NOT EXISTS solutions (
     worker_id TEXT NOT NULL,
     coordinates_json TEXT NOT NULL,
     is_current_record BOOLEAN DEFAULT 1,
+    source_note TEXT,
+    source_url TEXT,
     verified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -180,6 +185,18 @@ def init_db(db_path: str = "data/distributed.db") -> sqlite3.Connection:
         wcols = {row[1] for row in conn.execute("PRAGMA table_info(workers)").fetchall()}
         if "secret_hash" not in wcols:
             conn.execute("ALTER TABLE workers ADD COLUMN secret_hash TEXT")
+            conn.commit()
+
+    existing_solutions = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='solutions'"
+    ).fetchone()
+    if existing_solutions:
+        scols = {row[1] for row in conn.execute("PRAGMA table_info(solutions)").fetchall()}
+        if "source_note" not in scols:
+            conn.execute("ALTER TABLE solutions ADD COLUMN source_note TEXT")
+            conn.commit()
+        if "source_url" not in scols:
+            conn.execute("ALTER TABLE solutions ADD COLUMN source_url TEXT")
             conn.commit()
 
     conn.executescript(SCHEMA)
@@ -283,6 +300,58 @@ def get_problem(conn: sqlite3.Connection, problem_id: str) -> Optional[Dict[str,
     return dict(zip(col_names, row))
 
 
+def has_active_solution_geometry(conn: sqlite3.Connection, problem_id: str) -> bool:
+    """Return True if an active verified solution with coordinates exists for problem_id."""
+    if not problem_id or not isinstance(problem_id, str):
+        return False
+    row = conn.execute(
+        """
+        SELECT 1 FROM solutions
+        WHERE problem_id = ? AND is_current_record = 1
+          AND coordinates_json IS NOT NULL AND length(trim(coordinates_json)) > 2
+        LIMIT 1
+        """,
+        (problem_id,),
+    ).fetchone()
+    return row is not None
+
+
+def _validate_solution_inputs(
+    conn: sqlite3.Connection,
+    problem_id: str,
+    worker_id: str,
+    username: str,
+    metric_s: float,
+    coordinates: List[float],
+) -> Optional[List[float]]:
+    """Validate database connection, identifiers, positive finite metric_s, and coordinate array."""
+    if not isinstance(conn, sqlite3.Connection):
+        return None
+    if not isinstance(problem_id, str) or not problem_id.strip():
+        return None
+    if not isinstance(worker_id, str) or not worker_id.strip():
+        return None
+    if not isinstance(username, str) or not username.strip():
+        return None
+    if isinstance(metric_s, bool) or not isinstance(metric_s, (int, float)):
+        return None
+    if math.isnan(metric_s) or math.isinf(metric_s) or metric_s <= 0.0:
+        return None
+    if not isinstance(coordinates, (list, tuple)) or len(coordinates) == 0:
+        return None
+    for c in coordinates:
+        if isinstance(c, bool) or not isinstance(c, (int, float)) or math.isnan(c) or math.isinf(c):
+            return None
+    return [float(c) for c in coordinates]
+
+
+def _normalize_optional_text(value: Optional[str], max_len: int) -> Optional[str]:
+    if not value or not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    return cleaned[:max_len] if cleaned else None
+
+
 def update_solution_record(
     conn: sqlite3.Connection,
     problem_id: str,
@@ -290,6 +359,8 @@ def update_solution_record(
     username: str,
     metric_s: float,
     coordinates: List[float],
+    source_note: Optional[str] = None,
+    source_url: Optional[str] = None,
 ) -> bool:
     """
     Atomically verify improvement and commit new solution record.
@@ -298,32 +369,12 @@ def update_solution_record(
     Requires metric_s < current_best - RECORD_MIN_IMPROVEMENT (1e-5) to qualify.
     Updates solutions.is_current_record, problems.best_s, and workers.records_broken.
     """
-    # 1. Validate connection and identifiers
-    if not isinstance(conn, sqlite3.Connection):
-        return False
-    if not isinstance(problem_id, str) or not problem_id.strip():
-        return False
-    if not isinstance(worker_id, str) or not worker_id.strip():
-        return False
-    if not isinstance(username, str) or not username.strip():
+    coords_list = _validate_solution_inputs(conn, problem_id, worker_id, username, metric_s, coordinates)
+    if coords_list is None:
         return False
 
-    # 2. Validate metric_s: must be finite positive real number (reject bool, non-numeric, <= 0)
-    if isinstance(metric_s, bool) or not isinstance(metric_s, (int, float)):
-        return False
-    if math.isnan(metric_s) or math.isinf(metric_s) or metric_s <= 0.0:
-        return False
-
-    # 3. Validate coordinates: must be non-empty sequence of finite real numbers (reject bool, NaN, Inf)
-    if not isinstance(coordinates, (list, tuple)):
-        return False
-    if len(coordinates) == 0:
-        return False
-    for c in coordinates:
-        if isinstance(c, bool) or not isinstance(c, (int, float)) or math.isnan(c) or math.isinf(c):
-            return False
-
-    coords_list = [float(c) for c in coordinates]
+    clean_note = _normalize_optional_text(source_note, 240)
+    clean_url = _normalize_optional_text(source_url, 500)
 
     if conn.in_transaction:
         conn.commit()
@@ -351,20 +402,31 @@ def update_solution_record(
         cursor.execute(
             """
             INSERT INTO solutions (
-                problem_id, metric_s, worker_username, worker_id, coordinates_json, is_current_record
+                problem_id, metric_s, worker_username, worker_id, coordinates_json,
+                is_current_record, source_note, source_url
             )
-            VALUES (?, ?, ?, ?, ?, 1)
+            VALUES (?, ?, ?, ?, ?, 1, ?, ?)
             """,
-            (problem_id, float(metric_s), username, worker_id, json.dumps(coords_list, allow_nan=False)),
+            (
+                problem_id,
+                float(metric_s),
+                username,
+                worker_id,
+                json.dumps(coords_list, allow_nan=False),
+                clean_note,
+                clean_url,
+            ),
         )
-        # Update problem's current best metric and timestamp
+        # Update problem's current best metric, timestamp, and empty source_attribution
         cursor.execute(
             """
             UPDATE problems
-            SET best_s = ?, updated_at = CURRENT_TIMESTAMP
+            SET best_s = ?,
+                source_attribution = COALESCE(NULLIF(trim(source_attribution), ''), ?),
+                updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
             """,
-            (float(metric_s), problem_id),
+            (float(metric_s), clean_note, problem_id),
         )
         # Update worker record break count and last seen
         cursor.execute(
@@ -377,6 +439,93 @@ def update_solution_record(
                 username = excluded.username
             """,
             (worker_id, username),
+        )
+        conn.commit()
+        return True
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def commit_backfill_solution(
+    conn: sqlite3.Connection,
+    problem_id: str,
+    worker_id: str,
+    username: str,
+    metric_s: float,
+    coordinates: List[float],
+    source_note: Optional[str] = None,
+    source_url: Optional[str] = None,
+) -> bool:
+    """
+    Atomically backfill verified geometry for a problem whose best_s is seeded without active coordinates.
+
+    Requires abs(metric_s - best_s) <= BACKFILL_METRIC_TOLERANCE and no active solutions row.
+    Does not increment workers.records_broken or change problems.best_s.
+    """
+    coords_list = _validate_solution_inputs(conn, problem_id, worker_id, username, metric_s, coordinates)
+    if coords_list is None:
+        return False
+
+    clean_note = _normalize_optional_text(source_note, 240)
+    clean_url = _normalize_optional_text(source_url, 500)
+
+    if conn.in_transaction:
+        conn.commit()
+
+    cursor = conn.cursor()
+    cursor.execute("BEGIN IMMEDIATE")
+    try:
+        cursor.execute("SELECT best_s FROM problems WHERE id = ?", (problem_id,))
+        row = cursor.fetchone()
+        if not row or row["best_s"] is None:
+            conn.rollback()
+            return False
+
+        current_best = float(row["best_s"])
+        if abs(float(metric_s) - current_best) > BACKFILL_METRIC_TOLERANCE:
+            conn.rollback()
+            return False
+
+        existing = cursor.execute(
+            """
+            SELECT 1 FROM solutions
+            WHERE problem_id = ? AND is_current_record = 1
+              AND coordinates_json IS NOT NULL AND length(trim(coordinates_json)) > 2
+            LIMIT 1
+            """,
+            (problem_id,),
+        ).fetchone()
+        if existing:
+            conn.rollback()
+            return False
+
+        cursor.execute(
+            """
+            INSERT INTO solutions (
+                problem_id, metric_s, worker_username, worker_id, coordinates_json,
+                is_current_record, source_note, source_url
+            )
+            VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+            """,
+            (
+                problem_id,
+                float(metric_s),
+                username,
+                worker_id,
+                json.dumps(coords_list, allow_nan=False),
+                clean_note,
+                clean_url,
+            ),
+        )
+        cursor.execute(
+            """
+            UPDATE problems
+            SET source_attribution = COALESCE(NULLIF(trim(source_attribution), ''), ?),
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (clean_note, problem_id),
         )
         conn.commit()
         return True

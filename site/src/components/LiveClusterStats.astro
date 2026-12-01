@@ -52,9 +52,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
     <!-- Benchmark Records -->
     <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 flex flex-col min-w-0">
-      <span class="text-[10px] uppercase tracking-wider font-mono text-slate-400">Benchmark Records</span>
+      <span class="text-[10px] uppercase tracking-wider font-mono text-slate-400">Benchmark Entries</span>
       <span class="text-xl sm:text-2xl font-bold text-blueprint-light mt-1 font-mono break-words">{problemsCount.toLocaleString()}</span>
-      <span class="text-[10px] text-slate-400 mt-1">Friedman Bound Entries</span>
+      <span class="text-[10px] text-slate-400 mt-1">Reference Bound Entries</span>
     </div>
 
     <!-- Tighter Bounds Found -->
@@ -63,7 +63,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <span id="stat-records-broken" class="text-xl sm:text-2xl font-bold text-cadmium mt-1 font-mono break-words">
         {initialRecords}
       </span>
-      <span class="text-[10px] text-cadmium-light/80 mt-1">Tighter than reference</span>
+      <span class="text-[10px] text-cadmium-light/80 mt-1">Tighter than previous best</span>
     </div>
 
     <!-- Compute Attempts -->

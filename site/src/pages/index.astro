@@ -40,7 +40,7 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
           </h1>
 
           <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Open-source benchmark and volunteer distributed computing grid tracking optimal 2D geometric packing bounds, record-beating solutions, optimization gaps, and priority queue targets across 80 shape families against Erich Friedman reference records.
+            Open-source benchmark, verification archive, and volunteer distributed computing grid tracking 2D geometric packing bounds, newly improved solutions, optimization gaps, and priority queue targets across {summary.total_families} shape families alongside published reference bounds.
           </p>
 
           <div class="flex flex-wrap items-center gap-3 pt-2">
@@ -138,17 +138,17 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
     <!-- Live Stream: Recently Updated Problems & Verified Records -->
     <RecentlyUpdated initialRecent={recent_solutions} />
 
-    <!-- Record-Beating Results -->
+    <!-- Newly Improved Bounds -->
     {new_bests.length > 0 && (
       <div class="bg-surface border border-cadmium/40 rounded-lg p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-hairline pb-4">
           <div class="flex items-center gap-3">
             <div class="w-8 h-8 rounded-md bg-surface-elevated border border-cadmium/40 flex items-center justify-center text-cadmium font-mono text-xs font-bold">
-              REC
+              IMP
             </div>
             <div>
-              <h2 class="font-display text-lg font-bold text-white tracking-tight">Record-Beating Results ({summary.total_new_bests} Problems)</h2>
-              <p class="text-xs text-slate-400">Configurations where the solver achieved tighter scale metrics than Erich Friedman reference records</p>
+              <h2 class="font-display text-lg font-bold text-white tracking-tight">Newly Improved Bounds ({summary.total_new_bests} Problems)</h2>
+              <p class="text-xs text-slate-400">Configurations with verified tighter scale metrics than previous best reference bounds</p>
             </div>
           </div>
           <a href={`${base}/results`} class="text-xs font-mono font-medium text-cadmium hover:text-cadmium-light flex items-center gap-1 transition-colors">
@@ -168,11 +168,11 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
               </div>
               <div class="text-xs space-y-1.5 text-slate-400 font-mono">
                 <div class="flex justify-between">
-                  <span>Known Ref:</span>
+                  <span>Previous Best:</span>
                   <span class="text-slate-300">{nb.known_value ? nb.known_value.toFixed(5) : '-'}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Our Solver:</span>
+                  <span class="text-slate-400">Verified Best:</span>
                   <span class="text-cadmium font-bold">{nb.our_best_metric ? nb.our_best_metric.toFixed(5) : '-'}</span>
                 </div>
                 <div class="flex justify-between text-verify-light font-semibold border-t border-hairline pt-1.5">

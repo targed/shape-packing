@@ -47,7 +47,7 @@ function formatDelta(diff: number | null | undefined): string {
           <th class="px-4 py-2.5 font-semibold">Problem</th>
           <th class="px-3 py-2.5 text-center font-semibold">N</th>
           <th class="px-4 py-2.5 text-right font-semibold">Solved Metric (s)</th>
-          <th class="px-4 py-2.5 text-right font-semibold">Friedman Bound</th>
+          <th class="px-4 py-2.5 text-right font-semibold">Previous Best</th>
           <th class="px-4 py-2.5 text-right font-semibold">Improvement (Delta)</th>
           <th class="px-4 py-2.5 text-center font-semibold">Contributor</th>
           <th class="px-4 py-2.5 text-center font-semibold">Verified At</th>
@@ -178,6 +178,9 @@ function formatDelta(diff: number | null | undefined): string {
           const userBadge = document.createElement('span');
           userBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-medium bg-surface-elevated text-slate-300 border border-hairline';
           userBadge.textContent = String(r.worker_username || 'volunteer');
+          if (r.source_note) {
+            userBadge.title = String(r.source_note);
+          }
           userTd.appendChild(userBadge);
 
           const timeTd = document.createElement('td');

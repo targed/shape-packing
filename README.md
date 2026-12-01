@@ -6,14 +6,15 @@ A distributed 2D geometric packing solver, verification pipeline, and benchmark 
 - **Live Coordinator API:** `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net`
 - **Issue Tracker and Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
-The project searches for tighter packings of congruent polygons, circles, polyforms, and curved containers, verifies every candidate in-process with Separating Axis Theorem (SAT) collision and containment checks, and tracks progress against Erich Friedman's Packing Center, Packomania bounds, and open frontier families.
+The project searches for tighter packings of congruent polygons, circles, polyforms, and curved containers, verifies every candidate in-process with Separating Axis Theorem (SAT) collision and containment checks, and tracks progress alongside published bounds from [Erich Friedman's Packing Center](https://erich-friedman.github.io/packing/), [Packomania](https://www.packomania.com/), independent researchers, and open frontier families.
 
-## Contributing Compute
+## Contributing Compute & Submitting Packings
 
-You do not need to clone this repository, install Python, or compile Rust to contribute compute:
+You do not need to clone this repository, install Python, or compile Rust to contribute:
 
-1. **In-Browser WebAssembly Worker:** Open the [Contribute page](https://targed.github.io/shape-packing/contribute), enter a username, select thread count, and start crunching directly in your browser.
-2. **Standalone Desktop Worker (`shape-packing-worker`):** Download the prebuilt archive for your platform from [GitHub Releases](https://github.com/targed/shape-packing/releases):
+1. **Submit External Packings (`/submit`):** Already computed or maintained packings externally? Paste JSON, CSV, or plain coordinate tables on the [Submit page](https://targed.github.io/shape-packing/submit) to preview, verify, and archive them with attribution.
+2. **In-Browser WebAssembly Worker:** Open the [Contribute page](https://targed.github.io/shape-packing/contribute), enter a username, select thread count, and start crunching directly in your browser.
+3. **Standalone Desktop Worker (`shape-packing-worker`):** Download the prebuilt archive for your platform from [GitHub Releases](https://github.com/targed/shape-packing/releases):
    - Windows: `shape-packing-worker-windows-x86_64.zip`
    - Linux: `shape-packing-worker-linux-x86_64.tar.gz`
    - macOS: `shape-packing-worker-macos-universal.tar.gz`

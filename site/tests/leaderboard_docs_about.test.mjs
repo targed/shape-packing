@@ -100,13 +100,15 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
     );
     assert.ok(content.includes('Project Purpose'), 'Includes Project Purpose heading');
 
-    // Scientific Reference & Use Notice plate
+    // References & Acknowledgments plate
     assert.ok(
       content.includes('bg-surface border border-blueprint/30 rounded-lg p-6'),
       'Notice plate uses bg-surface border border-blueprint/30 rounded-lg p-6'
     );
-    assert.ok(content.includes('Scientific Reference &amp; Use Notice') || content.includes('Scientific Reference & Use Notice'), 'Includes Scientific Reference notice heading');
+    assert.ok(content.includes('References &amp; Acknowledgments') || content.includes('References & Acknowledgments'), 'Includes References & Acknowledgments heading');
     assert.ok(content.includes('Erich Friedman'), 'Cites Erich Friedman');
+    assert.ok(content.includes('Packomania'), 'Cites Packomania');
+    assert.ok(!content.includes('internal workbench'), 'Removes stale internal workbench copy');
 
     // How to Use This Platform plate
     assert.ok(content.includes('How to Use This Platform'), 'Includes How to Use This Platform heading');
