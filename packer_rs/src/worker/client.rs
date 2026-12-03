@@ -265,13 +265,33 @@ impl CoordinatorClient {
         cores: usize,
         lease_seconds: u64,
     ) -> Result<Option<WorkAssignment>, String> {
-        let url = format!(
+        self.lease_work_filtered(worker_id, cores, lease_seconds, None, None)
+    }
+
+    /// Lease a work unit with optional `tier` and `family` filters.
+    pub fn lease_work_filtered(
+        &self,
+        worker_id: &str,
+        cores: usize,
+        lease_seconds: u64,
+        tier: Option<&str>,
+        family: Option<&str>,
+    ) -> Result<Option<WorkAssignment>, String> {
+        let mut url = format!(
             "{}/api/v1/work?worker_id={}&cores={}&lease_seconds={}",
             self.server_url,
             url_encode(worker_id),
             cores,
             lease_seconds
         );
+        if let Some(t) = tier.map(str::trim).filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("all")) {
+            url.push_str("&tier=");
+            url.push_str(&url_encode(t));
+        }
+        if let Some(f) = family.map(str::trim).filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("all")) {
+            url.push_str("&family=");
+            url.push_str(&url_encode(f));
+        }
 
         match self.apply_auth(self.agent.get(&url)).call() {
             Ok(resp) => {

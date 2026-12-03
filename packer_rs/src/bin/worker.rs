@@ -33,6 +33,14 @@ pub struct Cli {
     #[arg(long = "thread-mode", value_parser = config::ThreadMode::parse_str)]
     pub thread_mode: Option<config::ThreadMode>,
 
+    /// Optional problem tier filter ('all', 'benchmark', or 'frontier')
+    #[arg(long = "tier")]
+    pub tier: Option<String>,
+
+    /// Optional shape family filter (e.g. '8_in_9', 'circle_in_semicircle')
+    #[arg(long = "family")]
+    pub family: Option<String>,
+
     /// Path to custom worker configuration file
     #[arg(long = "config")]
     pub config: Option<PathBuf>,
@@ -312,11 +320,38 @@ pub fn run_worker_cycle_with_durations(
     idle_duration: Duration,
     heartbeat_interval: Duration,
 ) -> Result<bool, String> {
+    run_worker_cycle_with_options(
+        client,
+        worker_id,
+        cores,
+        running,
+        backoff,
+        idle_duration,
+        heartbeat_interval,
+        None,
+        None,
+        None,
+    )
+}
+
+/// Unified lease-solve-submit cycle supporting optional Rayon pool and tier/family filters.
+pub fn run_worker_cycle_with_options(
+    client: &CoordinatorClient,
+    worker_id: &str,
+    cores: usize,
+    running: &AtomicBool,
+    backoff: &mut Duration,
+    idle_duration: Duration,
+    heartbeat_interval: Duration,
+    pool: Option<&rayon::ThreadPool>,
+    tier: Option<&str>,
+    family: Option<&str>,
+) -> Result<bool, String> {
     if !running.load(Ordering::SeqCst) {
         return Ok(false);
     }
 
-    match client.lease_work(worker_id, cores, 300) {
+    match client.lease_work_filtered(worker_id, cores, 300, tier, family) {
         Ok(Some(assignment)) => {
             *backoff = Duration::from_secs(2);
             println!(
@@ -334,7 +369,7 @@ pub fn run_worker_cycle_with_durations(
             );
 
             let solve_config = assignment_to_solve_config(&assignment);
-            let result = solve_with_optional_pool(&solve_config, None);
+            let result = solve_with_optional_pool(&solve_config, pool);
 
             hb_stop.store(true, Ordering::SeqCst);
             let _ = hb_handle.join();
@@ -474,136 +509,18 @@ pub fn run_worker_cycle_with_pool(
     backoff: &mut Duration,
     pool: Option<&rayon::ThreadPool>,
 ) -> Result<bool, String> {
-    if !running.load(Ordering::SeqCst) {
-        return Ok(false);
-    }
-
-    if pool.is_none() {
-        return run_worker_cycle_with_durations(
-            client,
-            worker_id,
-            cores,
-            running,
-            backoff,
-            Duration::from_secs(10),
-            Duration::from_secs(30),
-        );
-    }
-
-    match client.lease_work(worker_id, cores, 300) {
-        Ok(Some(assignment)) => {
-            *backoff = Duration::from_secs(2);
-            println!(
-                "[WORK] [{}] Leased {} (N={}, shape={}, attempts={})",
-                worker_id, assignment.problem, assignment.n, assignment.shape, assignment.attempts
-            );
-
-            let hb_stop = Arc::new(AtomicBool::new(false));
-            let hb_handle = spawn_heartbeat_thread(
-                client.clone(),
-                worker_id.to_string(),
-                assignment.work_id.clone(),
-                Arc::clone(&hb_stop),
-                Duration::from_secs(30),
-            );
-
-            let solve_config = assignment_to_solve_config(&assignment);
-            let result = solve_with_optional_pool(&solve_config, pool);
-
-            hb_stop.store(true, Ordering::SeqCst);
-            let _ = hb_handle.join();
-
-            let has_valid_packing = !result.values.is_empty()
-                && result.best_s.is_finite()
-                && result.final_metric.is_finite()
-                && result.best_s > 0.0;
-
-            let best_s_opt = if has_valid_packing {
-                Some(result.final_metric)
-            } else {
-                None
-            };
-            if let Err(e) = client.send_completion_heartbeat(
-                worker_id,
-                &assignment.work_id,
-                assignment.attempts,
-                best_s_opt,
-            ) {
-                eprintln!(
-                    "[HEARTBEAT WARNING] Failed to report completed attempts to coordinator: {}",
-                    e
-                );
-            }
-
-            let is_improvement = match assignment.target_s {
-                Some(target) => has_valid_packing && result.final_metric < target,
-                None => has_valid_packing,
-            };
-
-            if is_improvement {
-                println!(
-                    "[RECORD] [{}] Found improved metric s={:.8}!",
-                    worker_id, result.final_metric
-                );
-                match client.submit_solution(
-                    worker_id,
-                    Some(&assignment.work_id),
-                    &assignment.problem,
-                    result.final_metric,
-                    &result.values,
-                ) {
-                    Ok(resp) => {
-                        if resp.record_broken {
-                            println!(
-                                "[RECORD ACCEPTED] Coordinator confirmed new record for {}! (status: {})",
-                                assignment.problem, resp.status
-                            );
-                        } else if resp.verified {
-                            println!(
-                                "[SOLUTION ACCEPTED] Coordinator verified solution for {}. (status: {})",
-                                assignment.problem, resp.status
-                            );
-                        } else {
-                            println!(
-                                "[SOLUTION REJECTED] Coordinator response: status={}, message={}",
-                                resp.status,
-                                resp.message.as_deref().unwrap_or("no details")
-                            );
-                        }
-                    }
-                    Err(e) => {
-                        eprintln!(
-                            "[SUBMIT ERROR] Failed to submit solution for {}: {}",
-                            assignment.problem, e
-                        );
-                    }
-                }
-            }
-
-            Ok(true)
-        }
-        Ok(None) => {
-            let sleep_end = Instant::now() + Duration::from_secs(10);
-            while Instant::now() < sleep_end && running.load(Ordering::SeqCst) {
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            Ok(false)
-        }
-        Err(e) => {
-            eprintln!(
-                "[NETWORK WARNING] [{}] Error contacting coordinator: {}. Backing off for {}s...",
-                worker_id,
-                e,
-                backoff.as_secs()
-            );
-            let sleep_end = Instant::now() + *backoff;
-            while Instant::now() < sleep_end && running.load(Ordering::SeqCst) {
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            *backoff = next_backoff(*backoff);
-            Err(e)
-        }
-    }
+    run_worker_cycle_with_options(
+        client,
+        worker_id,
+        cores,
+        running,
+        backoff,
+        Duration::from_secs(10),
+        Duration::from_secs(30),
+        pool,
+        None,
+        None,
+    )
 }
 
 fn main() {
@@ -665,6 +582,22 @@ fn main() {
 
     if let Some(tm) = cli.thread_mode {
         config.thread_mode = tm;
+    }
+    if let Some(t) = cli.tier {
+        let trimmed = t.trim().to_string();
+        config.tier = if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("all") {
+            None
+        } else {
+            Some(trimmed)
+        };
+    }
+    if let Some(f) = cli.family {
+        let trimmed = f.trim().to_string();
+        config.family = if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("all") {
+            None
+        } else {
+            Some(trimmed)
+        };
     }
 
     // 4. Configure Rayon global thread pool when running all cores on one problem
@@ -770,20 +703,28 @@ fn main() {
             }
         }
 
+        let tier_cfg = config.tier.clone();
+        let family_cfg = config.family.clone();
         let handles: Vec<_> = thread_clients
             .into_iter()
             .map(|(tid, t_client)| {
+                let t_tier = tier_cfg.clone();
+                let t_family = family_cfg.clone();
                 std::thread::spawn(move || {
                     let local_pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().ok();
                     let mut t_backoff = Duration::from_secs(2);
                     while RUNNING.load(Ordering::SeqCst) {
-                        let _ = run_worker_cycle_with_pool(
+                        let _ = run_worker_cycle_with_options(
                             &t_client,
                             &tid,
                             1,
                             &RUNNING,
                             &mut t_backoff,
+                            Duration::from_secs(10),
+                            Duration::from_secs(30),
                             local_pool.as_ref(),
+                            t_tier.as_deref(),
+                            t_family.as_deref(),
                         );
                     }
                     let _ = t_client.deregister(&tid);
@@ -804,7 +745,18 @@ fn main() {
 
         let mut backoff = Duration::from_secs(2);
         while RUNNING.load(Ordering::SeqCst) {
-            let _ = run_worker_cycle(&client, &worker_id, config.cores, &RUNNING, &mut backoff);
+            let _ = run_worker_cycle_with_options(
+                &client,
+                &worker_id,
+                config.cores,
+                &RUNNING,
+                &mut backoff,
+                Duration::from_secs(10),
+                Duration::from_secs(30),
+                None,
+                config.tier.as_deref(),
+                config.family.as_deref(),
+            );
         }
 
         // 7. Graceful shutdown
@@ -1257,6 +1209,16 @@ mod tests {
 
         let cli2 = Cli::parse_from(["shape-packing-worker", "--thread-mode", "per-problem"]);
         assert_eq!(cli2.thread_mode, Some(config::ThreadMode::PerProblem));
+
+        let cli3 = Cli::parse_from([
+            "shape-packing-worker",
+            "--tier",
+            "frontier",
+            "--family",
+            "8_in_9",
+        ]);
+        assert_eq!(cli3.tier.as_deref(), Some("frontier"));
+        assert_eq!(cli3.family.as_deref(), Some("8_in_9"));
     }
 
     #[test]

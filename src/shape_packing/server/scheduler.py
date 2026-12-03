@@ -11,9 +11,29 @@ import math
 import random
 import sqlite3
 import uuid
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
+
+from ..catalog import normalize_token
 
 logger = logging.getLogger(__name__)
+
+
+def parse_family_filter(raw: Optional[str]) -> Optional[Tuple[str, str]]:
+    """Parse a family slug like '8_in_9' or 'circle_in_semicircle' into canonical (inner, container) tokens."""
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    if not cleaned:
+        return None
+    lower = cleaned.lower()
+    if "_in_" not in lower:
+        return None
+    idx = lower.find("_in_")
+    raw_inner = cleaned[:idx].strip()
+    raw_container = cleaned[idx + 4 :].strip()
+    if not raw_inner or not raw_container:
+        return None
+    return normalize_token(raw_inner), normalize_token(raw_container)
 
 
 def expire_stale_leases(conn: sqlite3.Connection) -> int:
@@ -46,6 +66,7 @@ def assign_work(
     cores: int = 1,
     lease_seconds: int = 300,
     tier_filter: Optional[str] = None,
+    family_filter: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Lease a problem to a worker using a multi-armed bandit allocation policy.
@@ -116,16 +137,30 @@ def assign_work(
             return None
 
         tier_clause = ""
-        tier_params: tuple = ()
+        tier_params: list = []
         if isinstance(tier_filter, str) and tier_filter.strip().lower() in ("benchmark", "frontier"):
             tier_clause = " AND COALESCE(LOWER(p.tier), 'benchmark') = ?"
-            tier_params = (tier_filter.strip().lower(),)
+            tier_params.append(tier_filter.strip().lower())
+
+        parsed_family = parse_family_filter(family_filter)
+        if parsed_family:
+            tier_clause += " AND UPPER(p.inner_token) = ? AND UPPER(p.container_token) = ?"
+            tier_params.extend([parsed_family[0].upper(), parsed_family[1].upper()])
+        filter_params = tuple(tier_params)
 
         prob = None
         # 10% Probability exploration stage over unattempted shape configurations
         if random.random() < 0.10:
-            # Explore unattempted benchmark problems unless caller explicitly requested frontier tier
-            explore_tier_clause = tier_clause if tier_clause else " AND COALESCE(LOWER(p.tier), 'benchmark') = 'benchmark'"
+            # Explore unattempted benchmark problems unless caller explicitly requested frontier tier or a specific family
+            if isinstance(tier_filter, str) and tier_filter.strip().lower() in ("benchmark", "frontier"):
+                explore_clause = tier_clause
+                explore_params = filter_params
+            elif parsed_family:
+                explore_clause = tier_clause
+                explore_params = filter_params
+            else:
+                explore_clause = " AND COALESCE(LOWER(p.tier), 'benchmark') = 'benchmark'"
+                explore_params = ()
             cursor.execute(
                 f"""
                 SELECT p.*
@@ -135,11 +170,11 @@ def assign_work(
                   AND COALESCE(LOWER(p.status), '') != 'unsupported'
                   AND (p.status = 'unattempted' OR p.total_attempts = 0)
                   AND l.work_id IS NULL
-                  {explore_tier_clause}
+                  {explore_clause}
                 ORDER BY RANDOM()
                 LIMIT 1
                 """,
-                tier_params,
+                explore_params,
             )
             prob = cursor.fetchone()
 
@@ -178,7 +213,7 @@ def assign_work(
                     RANDOM()
                 LIMIT 1
                 """,
-                tier_params,
+                filter_params,
             )
             prob = cursor.fetchone()
 
@@ -208,7 +243,7 @@ def assign_work(
                         RANDOM()
                     LIMIT 1
                     """,
-                    tier_params,
+                    filter_params,
                 )
                 prob = cursor.fetchone()
 

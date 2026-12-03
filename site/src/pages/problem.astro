@@ -1,0 +1,118 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<BaseLayout
+  title="Problem Inspector | Shape Packing Grid"
+  description="Dynamic problem and verified packing solution inspector backed by the live coordinator API."
+>
+  <div id="problem-viewer-root" data-base={base} class="max-w-5xl mx-auto space-y-6">
+    <!-- Breadcrumb -->
+    <div class="flex items-center gap-2 text-xs font-mono text-slate-400 border-b border-hairline pb-4">
+      <a href={`${base}/results`} class="hover:text-blueprint-light transition-colors text-slate-300">Results</a>
+      <span>/</span>
+      <a id="pv-family-link" href={`${base}/family`} class="hover:text-blueprint-light transition-colors text-slate-300">Family</a>
+      <span>/</span>
+      <span id="pv-fetch-status" class="text-slate-400">Initializing...</span>
+    </div>
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h1 id="pv-title" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-mono">
+          Problem Inspector
+        </h1>
+        <p id="pv-subtitle" class="text-xs sm:text-sm text-slate-400 mt-1 font-mono">
+          Loading problem metadata...
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs font-mono">
+        <span id="pv-tier" class="px-2.5 py-1 rounded-md bg-surface-elevated border border-hairline text-slate-300 uppercase">--</span>
+        <span id="pv-status" class="px-2.5 py-1 rounded-md bg-surface-elevated border border-hairline text-blueprint-light uppercase">--</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Packing Plate -->
+      <div class="lg:col-span-7 packing-plate bg-surface border border-hairline rounded-lg p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-hairline pb-3">
+          <span class="text-xs font-mono font-semibold uppercase tracking-wider text-slate-300">
+            Verified Geometry Plate
+          </span>
+          <div class="flex items-center gap-2">
+            <button
+              id="pv-export-svg"
+              type="button"
+              disabled
+              class="export-svg-btn px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover text-slate-200 border border-hairline text-xs font-mono disabled:opacity-40 cursor-pointer"
+            >
+              Export SVG
+            </button>
+            <button
+              id="pv-export-json"
+              type="button"
+              disabled
+              class="export-json-btn px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover text-slate-200 border border-hairline text-xs font-mono disabled:opacity-40 cursor-pointer"
+            >
+              Export JSON
+            </button>
+          </div>
+        </div>
+
+        <div id="pv-svg-stage" class="min-h-[320px] flex items-center justify-center bg-canvas rounded-md border border-hairline p-4">
+          <span class="text-xs font-mono text-slate-500">Fetching coordinates...</span>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-1">
+          <span>Bounding Span: <strong id="pv-span" class="text-slate-200">--</strong></span>
+          <span>Live Coordinator Lookup</span>
+        </div>
+      </div>
+
+      <!-- Metrics Panel -->
+      <div class="lg:col-span-5 bg-surface border border-hairline rounded-lg p-5 space-y-4">
+        <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider border-b border-hairline pb-3">
+          Problem Telemetry
+        </h2>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="bg-surface-elevated border border-hairline rounded-md p-3">
+            <span class="block text-[10px] font-mono uppercase text-slate-400">Count (N)</span>
+            <span id="pv-n" class="font-mono text-lg font-bold text-white mt-1 block">--</span>
+          </div>
+          <div class="bg-surface-elevated border border-hairline rounded-md p-3">
+            <span class="block text-[10px] font-mono uppercase text-slate-400">Total Attempts</span>
+            <span id="pv-attempts" class="font-mono text-lg font-bold text-slate-200 mt-1 block">--</span>
+          </div>
+          <div class="bg-surface-elevated border border-hairline rounded-md p-3">
+            <span class="block text-[10px] font-mono uppercase text-slate-400">Best Metric (s)</span>
+            <span id="pv-best-s" class="font-mono text-sm font-bold text-cadmium-light mt-1 block">--</span>
+          </div>
+          <div class="bg-surface-elevated border border-hairline rounded-md p-3">
+            <span class="block text-[10px] font-mono uppercase text-slate-400">Friedman Ref (s)</span>
+            <span id="pv-ref-s" class="font-mono text-sm font-semibold text-slate-300 mt-1 block">--</span>
+          </div>
+        </div>
+
+        <div class="bg-surface-elevated border border-hairline rounded-md p-3 flex items-center justify-between">
+          <span class="text-[11px] font-mono uppercase text-slate-400">Delta vs. Reference</span>
+          <span id="pv-delta" class="font-mono text-sm font-semibold text-slate-300">--</span>
+        </div>
+
+        <div class="pt-2 flex flex-wrap gap-2">
+          <a href={`${base}/contribute`} class="px-3 py-2 rounded-md bg-verify/15 hover:bg-verify/25 border border-verify/30 text-verify-light text-xs font-mono font-semibold">
+            Run Browser Cruncher
+          </a>
+          <a href={`${base}/submit`} class="px-3 py-2 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-slate-200 text-xs font-mono">
+            Submit Coordinates
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import '../lib/ui/problem_viewer';
+</script>

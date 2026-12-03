@@ -455,6 +455,8 @@ shape-packing-worker --config /path/to/custom_worker_config.json
 | `--username` | `-u` | System username | Volunteer handle for leaderboards |
 | `--cores` | `-c` | System CPU count | CPU threads allocated to solver work |
 | `--thread-mode` | | `per_problem` | `per_problem` (all cores on one problem) or `per_thread` (one problem per thread) |
+| `--tier` | | `all` | Optional tier filter (`all`, `benchmark`, or `frontier`) |
+| `--family` | | `all` | Optional shape family filter (e.g., `8_in_9`, `circle_in_semicircle`) |
 | `--config` | | `~/.shape_packing_worker.json` | Path to persistent configuration file (see [Configuration Schema](08_distributed_system.md#5-configuration-schema-shape_packing_workerjson)) |
 | `--no-interactive` | | `false` | Use config, environment variables, or defaults without prompting |
 | `--help` | `-h` | | Print help message |

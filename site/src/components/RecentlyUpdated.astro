@@ -64,7 +64,7 @@ function formatDelta(diff: number | null | undefined): string {
           initialRecent.slice(0, 10).map((r) => (
               <tr class="hover:bg-surface-elevated/50 transition-colors">
                 <td class="px-4 py-2.5 font-semibold text-slate-200">
-                  <a href={`${base}/results?q=${r.problem_id}`} class="hover:text-blueprint-light transition-colors underline underline-offset-2">
+                  <a href={`${base}/problem?id=${encodeURIComponent(r.problem_id)}`} class="hover:text-blueprint-light transition-colors underline underline-offset-2">
                     {r.problem_id}
                   </a>
                 </td>
@@ -152,7 +152,7 @@ function formatDelta(diff: number | null | undefined): string {
           const probTd = document.createElement('td');
           probTd.className = 'px-4 py-2.5 font-semibold text-slate-200';
           const probLink = document.createElement('a');
-          probLink.href = base + '/results?q=' + encodeURIComponent(r.problem_id || '');
+          probLink.href = base + '/problem?id=' + encodeURIComponent(r.problem_id || '');
           probLink.className = 'hover:text-blueprint-light transition-colors underline underline-offset-2';
           probLink.textContent = String(r.problem_id || '');
           probTd.appendChild(probLink);

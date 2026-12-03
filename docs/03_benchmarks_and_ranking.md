@@ -62,6 +62,21 @@ When `agent_loop.choose_problem()` selects the next problem for solver execution
 3. **Density Rank**: Selects targets ranked highest by density gap in `priority_queue.json`.
 4. **Radical Diversification**: Every 20–30 attempts, randomly selects a problem from a completely different shape family to prevent local trap stagnation.
 
+### Distributed Coordinator Scheduler (`scheduler.assign_work()`)
+
+For distributed volunteer workers (`shape-packing-worker` and the browser WASM worker), the coordinator server does not read `data/priority_queue.json` directly. Instead, `src/shape_packing/server/scheduler.py` (`assign_work()`) queries the `problems` table in `shape_packing.db` using a two-stage policy:
+
+1. **10% Exploration (`random.random() < 0.10`)**: Picks one unleased, unattempted problem (`status = 'unattempted'` or `total_attempts = 0`) at random (`ORDER BY RANDOM()`), restricted to the `benchmark` tier unless the worker requested `--tier frontier` or `--family <slug>`.
+2. **90% Exploitation**: Ranks all eligible unleased problems (excluding `proved_optimal` and `unsupported`) by five ordered tiers:
+   - **Tier 0 (`tier`)**: `benchmark` before `frontier`.
+   - **Tier 1 (Stuck backoff)**: Problems with `total_attempts > 50,000` and no update in the last 24 hours are pushed to the back.
+   - **Tier 2 (Closeness boost)**: Problems whose `best_s` is within 1% of `reference_s` are promoted to the front.
+   - **Tier 3 (`total_attempts ASC`)**: Least-attempted problems come first.
+   - **Tier 4 (`density_rank DESC`)**: Higher `density_rank` breaks ties when populated.
+   - **Tier 5 (`RANDOM()`)**: Random tie-breaker.
+
+Because `seed_catalog_problems()` seeds `N=1..100` across all 197 enabled shape pairs with `tier = 'benchmark'`, `total_attempts = 0`, and `density_rank = 0.0`, all unattempted catalog problems tie across Tiers 0–4 and are sampled randomly by Tier 5 (and by the 10% exploration pass). Workers can narrow this pool without changing global priorities by passing `--tier` (`benchmark` or `frontier`) or `--family` (e.g. `8_in_9`). To re-weight global priority later, adjust the `ORDER BY` clauses in `assign_work()` (for example, ordering problems with a known `reference_s` or smaller `n` ahead of unverified high-`N` pairs, or populating `density_rank` from `priority_queue.json`).
+
 ---
 
 ## 3. Comparison Metrics & Closeness Calculation

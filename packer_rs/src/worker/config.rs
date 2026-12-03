@@ -70,6 +70,12 @@ pub struct WorkerConfig {
 
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub thread_credentials: HashMap<String, String>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier: Option<String>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
 }
 
 impl Default for WorkerConfig {
@@ -82,6 +88,8 @@ impl Default for WorkerConfig {
             cores: default_cores(),
             thread_mode: ThreadMode::PerProblem,
             thread_credentials: HashMap::new(),
+            tier: None,
+            family: None,
         }
     }
 }
@@ -204,6 +212,16 @@ pub fn save(path: Option<&Path>, config: &WorkerConfig) -> Result<(), String> {
             }
             map.insert("thread_credentials".to_string(), serde_json::Value::Object(creds));
         }
+        if let Some(ref tier) = config.tier {
+            map.insert("tier".to_string(), serde_json::Value::String(tier.clone()));
+        } else {
+            map.remove("tier");
+        }
+        if let Some(ref family) = config.family {
+            map.insert("family".to_string(), serde_json::Value::String(family.clone()));
+        } else {
+            map.remove("family");
+        }
     }
 
     let formatted = serde_json::to_string_pretty(&root_val)
@@ -310,6 +328,16 @@ pub fn resolve_interactive_internal<R: BufRead, W: Write>(
             .and_then(|s| ThreadMode::parse_str(&s).ok())
             .unwrap_or(ThreadMode::PerProblem);
 
+        let tier = std::env::var("SHAPE_PACKING_TIER")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("all"));
+
+        let family = std::env::var("SHAPE_PACKING_FAMILY")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("all"));
+
         let config = WorkerConfig {
             server_url,
             username,
@@ -318,6 +346,8 @@ pub fn resolve_interactive_internal<R: BufRead, W: Write>(
             cores,
             thread_mode,
             thread_credentials: HashMap::new(),
+            tier,
+            family,
         };
         return Ok(config);
     }
@@ -416,6 +446,8 @@ pub fn resolve_interactive_internal<R: BufRead, W: Write>(
         cores,
         thread_mode,
         thread_credentials: HashMap::new(),
+        tier: None,
+        family: None,
     };
 
     save(Some(&target_path), &config)?;

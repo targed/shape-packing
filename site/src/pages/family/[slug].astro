@@ -170,5 +170,53 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
       </div>
       <ResultsTable problems={familyProblems} limit={500} />
     </section>
+
+    <!-- Live Coordinator N=1..100 Instances -->
+    <section
+      id="family-live-root"
+      data-inner={String(innerToken).toUpperCase()}
+      data-container={String(containerToken).toUpperCase()}
+      data-slug={family.slug}
+      data-base={base}
+      class="space-y-4"
+    >
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-slate-100 tracking-tight">Live Coordinator Instances (N=1..100)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Dynamically fetched from the coordinator database. Click any instance to inspect its live bounds and geometry.
+          </p>
+        </div>
+        <span id="family-live-status" class="font-mono text-xs text-slate-400">
+          Connecting to coordinator...
+        </span>
+      </div>
+
+      <div class="overflow-x-auto rounded-lg border border-hairline bg-surface">
+        <table class="w-full text-left text-xs text-slate-300">
+          <thead class="bg-surface-elevated uppercase text-slate-400 font-mono text-[11px] border-b border-hairline">
+            <tr>
+              <th class="px-4 py-2.5">Problem</th>
+              <th class="px-3 py-2.5 text-center">Status</th>
+              <th class="px-4 py-2.5 text-right">Reference (s)</th>
+              <th class="px-4 py-2.5 text-right">Best (s)</th>
+              <th class="px-4 py-2.5 text-right">Attempts</th>
+              <th class="px-4 py-2.5 text-center">Inspector</th>
+            </tr>
+          </thead>
+          <tbody id="family-live-tbody" class="divide-y divide-hairline">
+            <tr>
+              <td colspan="6" class="px-4 py-6 text-center text-xs font-mono text-slate-400">
+                Loading live instances from coordinator...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </BaseLayout>
+
+<script>
+  import '../../lib/ui/family_live';
+</script>

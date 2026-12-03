@@ -11,7 +11,7 @@ function fetchWithTimeout(url: string, initObj: RequestInit = {}, timeoutMs = 15
 }
 
 self.onmessage = async (e: MessageEvent) => {
-  const { command, serverUrl, username, workerId, workerSecret, wasmUrl, batchSize, pacingDelay } = e.data;
+  const { command, serverUrl, username, workerId, workerSecret, wasmUrl, batchSize, pacingDelay, tier, family } = e.data;
 
   if (command === 'set_secret' && typeof workerSecret === 'string') {
     currentSecret = workerSecret;
@@ -28,7 +28,15 @@ self.onmessage = async (e: MessageEvent) => {
         await init();
       }
       self.postMessage({ type: 'ready' });
-      runLoop(serverUrl, username, workerId, batchSize || 500, typeof pacingDelay === 'number' ? pacingDelay : 800);
+      runLoop(
+        serverUrl,
+        username,
+        workerId,
+        batchSize || 500,
+        typeof pacingDelay === 'number' ? pacingDelay : 800,
+        typeof tier === 'string' ? tier : '',
+        typeof family === 'string' ? family : ''
+      );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       self.postMessage({ type: 'error', error: msg });
@@ -44,7 +52,9 @@ async function runLoop(
   username: string,
   workerId: string,
   batchSize: number,
-  pacingDelay: number
+  pacingDelay: number,
+  tier: string = '',
+  family: string = ''
 ) {
   while (isRunning) {
     try {
@@ -54,10 +64,14 @@ async function runLoop(
       }
 
       // 1. Fetch work
-      const workRes = await fetchWithTimeout(
-        `${serverUrl}/api/v1/work?worker_id=${encodeURIComponent(workerId)}&cores=1`,
-        { headers: authHeaders }
-      );
+      let workUrl = `${serverUrl}/api/v1/work?worker_id=${encodeURIComponent(workerId)}&cores=1`;
+      if (tier && tier !== 'all') {
+        workUrl += `&tier=${encodeURIComponent(tier)}`;
+      }
+      if (family && family !== 'all') {
+        workUrl += `&family=${encodeURIComponent(family)}`;
+      }
+      const workRes = await fetchWithTimeout(workUrl, { headers: authHeaders });
       if (workRes.status === 204) {
         self.postMessage({ type: 'idle', message: 'No pending work from coordinator' });
         await new Promise((r) => setTimeout(r, 5000));

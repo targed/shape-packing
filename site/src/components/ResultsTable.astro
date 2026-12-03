@@ -1,5 +1,6 @@
 ---
 import { parseFamilySlug, generateShapeBadgeSvg } from '../lib/visualization/shape_badge';
+import { parseShapeToken } from '../lib/visualization/render_packing';
 
 interface Problem {
   id: string;
@@ -85,7 +86,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               </td>
 
               <!-- N -->
-              <td class="px-3 py-3 text-center font-mono font-semibold text-slate-200 tabular-nums">{p.N}</td>
+              <td class="px-3 py-3 text-center font-mono font-semibold text-slate-200 tabular-nums">
+                <a
+                  href={`${base}/problem?id=${encodeURIComponent(`${p.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`)}`}
+                  class="hover:text-blueprint-light underline underline-offset-2"
+                  title="Inspect problem geometry and live status"
+                >
+                  {p.N}
+                </a>
+              </td>
 
               <!-- Benchmark Status -->
               <td class="px-4 py-3 text-center font-sans">
@@ -269,6 +278,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 <script>
   import { renderSolutionSvgHtml } from '../lib/visualization/render_packing';
   import { parseFamilySlug, generateShapeBadgeSvg } from '../lib/visualization/shape_badge';
+import { parseShapeToken } from '../lib/visualization/render_packing';
 
   const popover = document.getElementById('solution-hover-popover');
   const popoverTitle = document.getElementById('popover-title');

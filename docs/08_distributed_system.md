@@ -126,6 +126,8 @@ shape-packing-worker --no-interactive
 | `-u, --username <NAME>` | System username | Volunteer handle for rankings |
 | `-c, --cores <N>` | System CPU count | CPU threads allocated to solver work |
 | `--thread-mode <MODE>` | `per_problem` | `per_problem` (all cores collaborate on one problem) or `per_thread` (each thread leases its own problem, matching the browser WASM worker) |
+| `--tier <TIER>` | `all` | Optional problem tier filter (`all`, `benchmark`, or `frontier`) |
+| `--family <SLUG>` | `all` | Optional shape family filter (e.g., `8_in_9`, `circle_in_semicircle`) |
 | `--config <PATH>` | `~/.shape_packing_worker.json` | Path to JSON config file |
 | `--no-interactive` | Disabled | Use config, environment variables, or defaults without prompting |
 | `-h, --help` | | Print usage information |
@@ -221,6 +223,8 @@ All native worker clients share `~/.shape_packing_worker.json` (or the path pass
 | `cores` | integer | `1` (config default) / detected CPU count (wizard) | Rust CLI, Python GUI | Number of CPU threads to allocate. Values `< 1` clamp to `1`. |
 | `thread_mode` | string | `"per_problem"` | Rust CLI | `"per_problem"` splits attempts for one leased problem across all `cores` threads. `"per_thread"` spawns `cores` independent worker threads, each leasing its own problem. |
 | `thread_credentials` | object | `{}` | Rust CLI | Map of `"{worker_id}-t{i}"` to per-thread `worker_secret`, populated automatically in `"per_thread"` mode when `cores > 1`. |
+| `tier` | string or omitted | omitted (`all`) | Rust CLI | Optional tier filter (`"benchmark"` or `"frontier"`) sent to `/api/v1/work`. |
+| `family` | string or omitted | omitted (`all`) | Rust CLI | Optional shape family filter (e.g. `"8_in_9"`) sent to `/api/v1/work`. |
 | `autostart` | boolean | `false` | Python GUI | Whether login autostart is enabled for the tray app. |
 | `start_minimized` | boolean | `false` | Python GUI | Start the tray app hidden in the system tray instead of opening the window. |
 | `minimize_on_close` | boolean | `true` | Python GUI | Closing the window minimizes to the tray instead of exiting. |
@@ -237,6 +241,8 @@ When `~/.shape_packing_worker.json` does not exist and `--no-interactive` is pas
 - `SHAPE_PACKING_CORES`: overrides `cores`
 - `SHAPE_PACKING_WORKER_ID`: sets initial `worker_id`
 - `SHAPE_PACKING_THREAD_MODE`: sets `thread_mode` (`per_problem` or `per_thread`)
+- `SHAPE_PACKING_TIER`: sets `tier` (`benchmark` or `frontier`)
+- `SHAPE_PACKING_FAMILY`: sets `family` (e.g., `8_in_9`)
 
 ---
 

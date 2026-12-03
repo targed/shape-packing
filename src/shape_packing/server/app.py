@@ -311,6 +311,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         cores: int = Query(1, ge=1, le=128),
         lease_seconds: int = Query(300, ge=1, le=1800),
         tier: Optional[str] = Query(None),
+        family: Optional[str] = Query(None, max_length=64),
         authorization: Optional[str] = Header(None),
         conn: sqlite3.Connection = Depends(get_db),
     ) -> Any:
@@ -334,6 +335,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             cores=cores,
             lease_seconds=lease_seconds,
             tier_filter=tier,
+            family_filter=family,
         )
         if assignment is None:
             return Response(status_code=status.HTTP_204_NO_CONTENT)

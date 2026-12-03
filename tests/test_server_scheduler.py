@@ -988,3 +988,23 @@ def test_assign_work_tier_filter_opt_in(conn: sqlite3.Connection):
 
     w = assign_work(conn, worker_id="w_frontier_only", tier_filter="frontier")
     assert w is not None and w["problem"] == "1_TRAPEZOID_in_6"
+
+
+def test_assign_work_family_filter(conn: sqlite3.Connection):
+    """Workers specifying family_filter only lease problems from that shape pair."""
+    conn.execute(
+        "INSERT INTO problems (id, inner_token, container_token, n, reference_s, status, total_attempts, tier) "
+        "VALUES ('2_8_in_9', '8', '9', 2, NULL, 'unattempted', 0, 'benchmark')"
+    )
+    conn.execute(
+        "INSERT INTO problems (id, inner_token, container_token, n, reference_s, status, total_attempts, tier) "
+        "VALUES ('5_3_in_4', '3', '4', 5, 2.5, 'best_known', 0, 'benchmark')"
+    )
+    conn.commit()
+
+    with patch("random.random", return_value=0.01):
+        w = assign_work(conn, worker_id="w_fam_only", family_filter="8_in_9")
+        assert w is not None and w["problem"] == "2_8_in_9"
+
+    w_none = assign_work(conn, worker_id="w_fam_missing", family_filter="circle_in_ellipse")
+    assert w_none is None

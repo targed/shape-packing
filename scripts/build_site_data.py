@@ -28,7 +28,9 @@ if str(ROOT_DIR / "src") not in sys.path:
 from shape_packing.catalog import (
     compute_friedman_metric,
     get_pair_tier,
+    get_shape_spec,
     inverse_friedman_metric,
+    iter_catalog_problems,
     list_frontier_families,
     load_catalog,
     normalize_token,
@@ -706,6 +708,33 @@ def main():
             problems_list.append(f_item)
             if attempted:
                 attempted_list.append(f_item)
+
+    # Ensure every enabled catalog family (all 197 pairs, including unverified benchmark pairs like 8_in_9)
+    # is present in site_data.json families for /submit dropdowns and /family/<slug> pages.
+    for _pid, c_inner, c_container, c_n, c_tier in iter_catalog_problems():
+        if c_n != 1:
+            continue
+        inner_spec = get_shape_spec(c_inner)
+        container_spec = get_shape_spec(c_container)
+        f_slug = f"{inner_spec['slug']}_in_{container_spec['slug']}"
+        if f_slug not in family_stats:
+            display_name = FAMILY_DISPLAY_NAMES.get(
+                f_slug,
+                f"{inner_spec['display_plural']} in {container_spec['display_singular']}",
+            )
+            family_stats[f_slug] = {
+                "slug": f_slug,
+                "name": display_name,
+                "inner_shape": inner_spec["slug"],
+                "container_shape": container_spec["slug"],
+                "tier": c_tier,
+                "total_problems": 0,
+                "proved_optimal_count": 0,
+                "best_known_count": 0,
+                "trivial_count": 0,
+                "attempted_count": 0,
+                "new_best_count": 0,
+            }
 
     problems_list.sort(key=lambda p: (p["problem_family"], p["N"]))
     families_list = list(family_stats.values())
