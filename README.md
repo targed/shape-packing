@@ -5,6 +5,7 @@ A distributed 2D geometric packing solver, verification pipeline, and benchmark 
 - **Web Dashboard and Browser Worker:** [https://targed.github.io/shape-packing/](https://targed.github.io/shape-packing/)
 - **Live Coordinator API:** `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net`
 - **Issue Tracker and Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Join the Community:** [Discord](https://discord.gg/P92KaYmfYp)
 
 The project searches for tighter packings of congruent polygons, circles, polyforms, and curved containers, verifies every candidate in-process with Separating Axis Theorem (SAT) collision and containment checks, and tracks progress alongside published bounds from [Erich Friedman's Packing Center](https://erich-friedman.github.io/packing/), [Packomania](https://www.packomania.com/), independent researchers, and open frontier families.
 
