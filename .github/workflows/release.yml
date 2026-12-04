@@ -78,6 +78,66 @@ jobs:
           path: shape-packing-worker-windows-x86_64.zip
           if-no-files-found: error
 
+  build-windows-arm64:
+    name: Build Windows (ARM64)
+    runs-on: windows-11-arm
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+
+      - name: Build Windows ARM64 binary
+        run: cargo build --locked --bin shape-packing-worker --release --no-default-features --manifest-path packer_rs/Cargo.toml
+
+      - name: Create Package Readme
+        shell: pwsh
+        run: |
+          @"
+          Distributed Shape Packing Volunteer Worker
+          ===========================================
+          Thank you for contributing compute to distributed shape packing research!
+
+          Quick Start:
+          1. Double-click shape-packing-worker.exe or run it from PowerShell/CMD.
+          2. Follow the one-time interactive prompt (server URL, username, CPU cores).
+          3. The worker will automatically lease packing tasks, compute solutions,
+             and submit candidate records to the coordinator.
+
+          Autostart on boot (zero admin elevation required):
+            shape-packing-worker.exe autostart enable
+            shape-packing-worker.exe autostart disable
+            shape-packing-worker.exe autostart status
+
+          Thread modes:
+            shape-packing-worker.exe --thread-mode per-problem   (default: all cores on one problem)
+            shape-packing-worker.exe --thread-mode per-thread    (one independent problem per thread)
+
+          Configuration (~/.shape_packing_worker.json):
+            server_url, username, worker_id, worker_secret, cores,
+            thread_mode ("per_problem" | "per_thread"), thread_credentials
+            Run `shape-packing-worker.exe edit` or `reconfigure` to update.
+
+          Options & flags:
+            shape-packing-worker.exe --help
+          "@ | Out-File -FilePath target/release/README.txt -Encoding utf8
+
+      - name: Package Windows ARM64 Archive
+        shell: pwsh
+        run: Compress-Archive -Path target/release/shape-packing-worker.exe, target/release/README.txt -DestinationPath shape-packing-worker-windows-arm64.zip -Force
+
+      - name: Upload Windows ARM64 Archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: shape-packing-worker-windows-arm64
+          path: shape-packing-worker-windows-arm64.zip
+          if-no-files-found: error
+
   build-linux:
     name: Build Linux (x86_64)
     runs-on: ubuntu-latest
@@ -137,6 +197,67 @@ jobs:
         with:
           name: shape-packing-worker-linux-x86_64
           path: shape-packing-worker-linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  build-linux-arm64:
+    name: Build Linux (ARM64)
+    runs-on: ubuntu-22.04-arm
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-gnu
+
+      - name: Build Linux ARM64 binary
+        run: cargo build --locked --bin shape-packing-worker --release --no-default-features --manifest-path packer_rs/Cargo.toml
+
+      - name: Strip Linux ARM64 binary
+        run: strip target/release/shape-packing-worker
+
+      - name: Create Package Readme
+        run: |
+          cat << 'EOF' > target/release/README.txt
+          Distributed Shape Packing Volunteer Worker
+          ===========================================
+          Thank you for contributing compute to distributed shape packing research!
+
+          Quick Start:
+          1. Run ./shape-packing-worker from terminal.
+          2. Follow the one-time interactive prompt (server URL, username, CPU cores).
+          3. The worker will automatically lease packing tasks, compute solutions,
+             and submit candidate records to the coordinator.
+
+          Autostart on login:
+            ./shape-packing-worker autostart enable
+            ./shape-packing-worker autostart disable
+            ./shape-packing-worker autostart status
+
+          Thread modes:
+            ./shape-packing-worker --thread-mode per-problem   (default: all cores on one problem)
+            ./shape-packing-worker --thread-mode per-thread    (one independent problem per thread)
+
+          Configuration (~/.shape_packing_worker.json):
+            server_url, username, worker_id, worker_secret, cores,
+            thread_mode ("per_problem" | "per_thread"), thread_credentials
+            Run `./shape-packing-worker edit` or `reconfigure` to update.
+
+          Options & flags:
+            ./shape-packing-worker --help
+          EOF
+
+      - name: Package Linux ARM64 Archive
+        run: tar -czvf shape-packing-worker-linux-arm64.tar.gz -C target/release shape-packing-worker README.txt
+
+      - name: Upload Linux ARM64 Archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: shape-packing-worker-linux-arm64
+          path: shape-packing-worker-linux-arm64.tar.gz
           if-no-files-found: error
 
   build-macos:
@@ -208,7 +329,7 @@ jobs:
 
   release:
     name: Publish Release
-    needs: [build-windows, build-linux, build-macos]
+    needs: [build-windows, build-windows-arm64, build-linux, build-linux-arm64, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -234,7 +355,9 @@ jobs:
         working-directory: release-assets
         run: |
           sha256sum shape-packing-worker-windows-x86_64.zip \
+                    shape-packing-worker-windows-arm64.zip \
                     shape-packing-worker-linux-x86_64.tar.gz \
+                    shape-packing-worker-linux-arm64.tar.gz \
                     shape-packing-worker-macos-universal.tar.gz > checksums.sha256
           cat checksums.sha256
 
@@ -243,7 +366,9 @@ jobs:
         with:
           subject-path: |
             release-assets/shape-packing-worker-windows-x86_64.zip
+            release-assets/shape-packing-worker-windows-arm64.zip
             release-assets/shape-packing-worker-linux-x86_64.tar.gz
+            release-assets/shape-packing-worker-linux-arm64.tar.gz
             release-assets/shape-packing-worker-macos-universal.tar.gz
 
       - name: Publish GitHub Release
@@ -252,6 +377,8 @@ jobs:
           tag_name: ${{ inputs.tag_name || github.ref_name }}
           files: |
             release-assets/shape-packing-worker-windows-x86_64.zip
+            release-assets/shape-packing-worker-windows-arm64.zip
             release-assets/shape-packing-worker-linux-x86_64.tar.gz
+            release-assets/shape-packing-worker-linux-arm64.tar.gz
             release-assets/shape-packing-worker-macos-universal.tar.gz
             release-assets/checksums.sha256

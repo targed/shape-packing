@@ -90,7 +90,9 @@ The standalone binary is a self-contained executable (~4 MB) compiled with zero 
 #### Downloading Pre-Built Releases
 Download the archive for your operating system from the repository's GitHub Releases page:
 - Windows (x86_64): `shape-packing-worker-windows-x86_64.zip`
+- Windows (ARM64): `shape-packing-worker-windows-arm64.zip`
 - Linux (x86_64): `shape-packing-worker-linux-x86_64.tar.gz`
+- Linux (ARM64): `shape-packing-worker-linux-arm64.tar.gz`
 - macOS (Universal binary for Intel and Apple Silicon): `shape-packing-worker-macos-universal.tar.gz`
 
 Extract the archive and run the executable directly.

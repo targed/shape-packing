@@ -16,9 +16,11 @@ You do not need to clone this repository, install Python, or compile Rust to con
 1. **Submit External Packings (`/submit`):** Already computed or maintained packings externally? Paste JSON, CSV, or plain coordinate tables on the [Submit page](https://targed.github.io/shape-packing/submit) to preview, verify, and archive them with attribution.
 2. **In-Browser WebAssembly Worker:** Open the [Contribute page](https://targed.github.io/shape-packing/contribute), enter a username, select thread count, and start crunching directly in your browser.
 3. **Standalone Desktop Worker (`shape-packing-worker`):** Download the prebuilt archive for your platform from [GitHub Releases](https://github.com/targed/shape-packing/releases):
-   - Windows: `shape-packing-worker-windows-x86_64.zip`
-   - Linux: `shape-packing-worker-linux-x86_64.tar.gz`
-   - macOS: `shape-packing-worker-macos-universal.tar.gz`
+   - Windows (x86_64): `shape-packing-worker-windows-x86_64.zip`
+   - Windows (ARM64): `shape-packing-worker-windows-arm64.zip`
+   - Linux (x86_64): `shape-packing-worker-linux-x86_64.tar.gz`
+   - Linux (ARM64): `shape-packing-worker-linux-arm64.tar.gz`
+   - macOS (Universal): `shape-packing-worker-macos-universal.tar.gz`
 
 Extract and run the binary. On first launch, a setup wizard asks for the coordinator URL, your username, and CPU thread count, then saves credentials (`worker_id` and `worker_secret`) to `~/.shape_packing_worker.json`. To run on login without administrator privileges:
 
