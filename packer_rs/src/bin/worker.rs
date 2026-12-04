@@ -1183,6 +1183,57 @@ mod tests {
     }
 
     #[test]
+    fn test_run_worker_cycle_null_target_submits_large_s() {
+        let submit_called = Arc::new(AtomicBool::new(false));
+        let submit_called_clone = Arc::clone(&submit_called);
+
+        let client = mock_client(move |method, url| {
+            if method == "GET" && url.contains("/api/v1/work") {
+                (
+                    200,
+                    "OK",
+                    r#"{
+                        "work_id": "test-work-null-target",
+                        "problem": "25_3_in_CIRCLE",
+                        "inner_token": "3",
+                        "container_token": "CIRCLE",
+                        "n": 25,
+                        "target_s": null,
+                        "recommended_attempts": 1,
+                        "timeout_seconds": 300
+                    }"#
+                    .to_string(),
+                )
+            } else if method == "POST" && url.contains("/api/v1/solutions") {
+                submit_called_clone.store(true, Ordering::SeqCst);
+                (200, "OK", r#"{"status":"accepted","verified":true,"record_broken":true}"#.to_string())
+            } else if method == "POST" && url.contains("/heartbeat") {
+                (200, "OK", r#"{"status":"ack"}"#.to_string())
+            } else {
+                (404, "Not Found", String::new())
+            }
+        });
+
+        let running = AtomicBool::new(true);
+        let mut backoff = Duration::from_secs(2);
+        let result = run_worker_cycle_with_durations(
+            &client,
+            "wid-null-target",
+            1,
+            &running,
+            &mut backoff,
+            Duration::from_millis(10),
+            Duration::from_secs(30),
+        );
+
+        assert_eq!(result, Ok(true));
+        assert!(
+            submit_called.load(Ordering::SeqCst),
+            "Solution with null target_s must be submitted even if s > 10"
+        );
+    }
+
+    #[test]
     fn test_worker_graceful_shutdown_on_stop_flag() {
         let client = mock_client(|_, _| (200, "OK", String::new()));
 

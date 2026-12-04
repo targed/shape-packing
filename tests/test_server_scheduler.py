@@ -198,7 +198,7 @@ def test_assign_work_recommended_attempts_bounds(
 
 
 def test_assign_work_target_s_fallback(conn: sqlite3.Connection):
-    """Verify target_s falls back from best_s to reference_s to default 10.0."""
+    """Verify target_s falls back from best_s to reference_s to None."""
     # Problem 1: has best_s
     _insert_problem(conn, "p_best", best_s=3.14, reference_s=3.20, total_attempts=10)
     # Problem 2: has only reference_s
@@ -218,7 +218,7 @@ def test_assign_work_target_s_fallback(conn: sqlite3.Connection):
 
         w3 = assign_work(conn, worker_id="w3")
         assert w3 is not None and w3["problem"] == "p_none"
-        assert w3["target_s"] == pytest.approx(10.0)
+        assert w3["target_s"] is None
 
 
 def test_assign_work_custom_lease_seconds(conn: sqlite3.Connection):
@@ -971,7 +971,7 @@ def test_assign_work_prioritizes_benchmark_over_frontier(conn: sqlite3.Connectio
     with patch("random.random", return_value=0.5):
         w2 = assign_work(conn, worker_id="w_frontier_fallback")
         assert w2 is not None and w2["problem"] == "1_RHOMBUS_in_4"
-        assert w2["target_s"] == pytest.approx(10.0)
+        assert w2["target_s"] is None
 
 
 def test_assign_work_tier_filter_opt_in(conn: sqlite3.Connection):

@@ -396,3 +396,70 @@ def test_fast_worker_releasing_completed_leases_and_hoarding_cap(tmp_path, monke
         assert st_h == 200
     st_cap, _, _ = asyncio.run(_asgi_call(app, "GET", f"/api/v1/work?worker_id={wid2}", headers=auth2))
     assert st_cap == 204
+
+
+def test_unattempted_problem_with_null_target_accepts_s_greater_than_10(tmp_path):
+    """Regression: problems without reference_s/best_s return target_s=None and accept valid s > 10.0."""
+    from src.shape_packing.server.app import create_app
+    from src.shape_packing.server.database import init_db
+
+    db_file = str(tmp_path / "null_target.db")
+    conn = init_db(db_file)
+    conn.execute(
+        "INSERT INTO problems (id, inner_token, container_token, n, best_s, reference_s, status, tier) "
+        "VALUES ('3_3_in_CIRCLE', '3', 'CIRCLE', 3, NULL, NULL, 'unattempted', 'benchmark')"
+    )
+    conn.commit()
+    conn.close()
+
+    app = create_app(db_path=db_file, auto_seed=False)
+    st, _, reg_raw = asyncio.run(
+        _asgi_call(
+            app,
+            "POST",
+            "/api/v1/workers/register",
+            body={"username": "large_n_tester", "client_type": "wasm"},
+        )
+    )
+    assert st == 200
+    reg = json.loads(reg_raw)
+    wid = reg["worker_id"]
+    headers = {"authorization": f"Bearer {reg['worker_secret']}"}
+
+    st_w, _, work_raw = asyncio.run(
+        _asgi_call(app, "GET", f"/api/v1/work?worker_id={wid}", headers=headers)
+    )
+    assert st_w == 200
+    work = json.loads(work_raw)
+    assert work["problem"] == "3_3_in_CIRCLE"
+    assert work["target_s"] is None
+
+    # Submit a valid packing with s = 12.0 (> 10.0)
+    st_s, _, sol_raw = asyncio.run(
+        _asgi_call(
+            app,
+            "POST",
+            "/api/v1/solutions",
+            headers=headers,
+            body={
+                "work_id": work["work_id"],
+                "worker_id": wid,
+                "problem": "3_3_in_CIRCLE",
+                "s": 12.0,
+                "coordinates": [-4.0, -2.0, 0.0, 0.0, 3.0, 0.0, 4.0, -2.0, 0.0],
+            },
+        )
+    )
+    assert st_s == 200
+    sol_resp = json.loads(sol_raw)
+    assert sol_resp["verified"] is True
+    assert sol_resp["is_new_record"] is True
+    assert sol_resp["metric_s"] == pytest.approx(12.0)
+
+    # Next lease must now advertise target_s = 12.0
+    st_w2, _, work2_raw = asyncio.run(
+        _asgi_call(app, "GET", f"/api/v1/work?worker_id={wid}", headers=headers)
+    )
+    assert st_w2 == 200
+    work2 = json.loads(work2_raw)
+    assert work2["target_s"] == pytest.approx(12.0)

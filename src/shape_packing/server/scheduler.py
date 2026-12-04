@@ -261,11 +261,11 @@ def assign_work(
         best_s = prob_dict.get("best_s")
         ref_s = prob_dict.get("reference_s")
         if best_s is not None:
-            target_s = float(best_s)
+            target_s: Optional[float] = float(best_s)
         elif ref_s is not None:
             target_s = float(ref_s)
         else:
-            target_s = 10.0
+            target_s = None
 
         work_id = f"wu_{uuid.uuid4().hex[:12]}"
         now_utc = datetime.datetime.now(datetime.timezone.utc)
@@ -287,7 +287,7 @@ def assign_work(
             "inner_token": prob_dict["inner_token"],
             "container_token": prob_dict["container_token"],
             "n": int(prob_dict["n"]),
-            "target_s": float(target_s),
+            "target_s": float(target_s) if target_s is not None else None,
             "recommended_attempts": int(recommended_attempts),
             "lease_seconds": int(ls),
         }

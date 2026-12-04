@@ -235,11 +235,11 @@ def test_boundary_only_proved_optimal_in_catalog(conn: sqlite3.Connection):
 
 
 def test_boundary_target_s_defaults(conn: sqlite3.Connection):
-    """When best_s and reference_s are None, target_s defaults to 10.0."""
+    """When best_s and reference_s are None, target_s is None so solutions with s > 10 are accepted."""
     _insert_problem(conn, "p_no_metric", best_s=None, reference_s=None)
     work = assign_work(conn, worker_id="w1")
     assert work is not None
-    assert work["target_s"] == 10.0
+    assert work["target_s"] is None
 
 
 # ===========================================================================
