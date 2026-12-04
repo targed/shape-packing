@@ -14,6 +14,8 @@ on:
       - 'site/**'
       - 'docs/**'
       - 'shape_packing.db'
+      - 'README.md'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 jobs:
