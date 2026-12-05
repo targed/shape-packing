@@ -1,0 +1,1 @@
+function r(){const e=document.getElementById("curve-point-readout");if(!e)return;document.querySelectorAll(".curve-hit-target").forEach(t=>{const n=()=>{const o=t.getAttribute("data-point-label");o&&(e.textContent=o)};t.addEventListener("mouseenter",n),t.addEventListener("focus",n)})}r();document.addEventListener("astro:page-load",r);

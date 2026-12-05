@@ -133,9 +133,9 @@ function makeBadge(text: string, tone: 'neutral' | 'sky' | 'amber' | 'emerald' |
   const span = document.createElement('span');
   const toneMap: Record<string, string> = {
     neutral: 'bg-surface-elevated text-slate-300 border-hairline',
-    sky: 'bg-sky-500/10 text-sky-300 border-sky-500/30',
-    amber: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
-    emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+    sky: 'bg-blueprint/10 text-blueprint-light border-blueprint/30',
+    amber: 'bg-cadmium/15 text-cadmium-light border-cadmium/40',
+    emerald: 'bg-verify/15 text-verify-light border-verify/40',
     rose: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
   };
   span.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${toneMap[tone]}`;
@@ -192,6 +192,8 @@ export function initSubmitPage(): void {
   const queueBody = document.getElementById('submit-queue-body');
   const queueCount = document.getElementById('submit-queue-count');
   const submitAllBtn = document.getElementById('btn-submit-all') as HTMLButtonElement | null;
+  const cancelBatchBtn = document.getElementById('btn-cancel-batch') as HTMLButtonElement | null;
+  const batchProgressEl = document.getElementById('submit-batch-progress');
   const clearQueueBtn = document.getElementById('btn-clear-queue') as HTMLButtonElement | null;
   const statusLog = document.getElementById('submit-status-log');
 
@@ -205,7 +207,9 @@ export function initSubmitPage(): void {
   const stagedItems: StagedItem[] = [];
   let selectedId: string | null = null;
   let latestReceiptItem: StagedItem | null = null;
+  let latestReceiptSvg: SVGSVGElement | null = null;
   let lastRenderedSvg: SVGSVGElement | null = null;
+  let batchCancelled = false;
 
   // Restore saved preferences
   if (usernameInput) {
@@ -417,7 +421,7 @@ export function initSubmitPage(): void {
     if (!item) {
       previewTitle.textContent = 'No packing selected';
       const empty = document.createElement('div');
-      empty.className = 'text-xs font-mono text-slate-500 text-center px-4';
+      empty.className = 'text-xs font-mono text-slate-400 text-center px-4';
       empty.textContent = 'Paste coordinates or drop files on the left to inspect and verify geometry.';
       previewSvgHost.replaceChildren(empty);
       if (submitSelectedBtn) submitSelectedBtn.disabled = true;
@@ -481,7 +485,7 @@ export function initSubmitPage(): void {
     }
     for (const w of warnList) {
       const wp = document.createElement('div');
-      wp.className = 'text-[11px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-md px-2.5 py-1.5';
+      wp.className = 'text-[11px] font-mono text-cadmium-light bg-cadmium/10 border border-cadmium/30 rounded-md px-2.5 py-1.5';
       wp.textContent = w;
       previewWarnings.appendChild(wp);
     }
@@ -501,7 +505,7 @@ export function initSubmitPage(): void {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = 5;
-      td.className = 'px-4 py-6 text-center text-xs font-mono text-slate-500';
+      td.className = 'px-4 py-6 text-center text-xs font-mono text-slate-400';
       td.textContent = 'Queue empty. Stage pasted coordinates or drop files above.';
       tr.appendChild(td);
       queueBody.replaceChildren(tr);
@@ -514,11 +518,21 @@ export function initSubmitPage(): void {
       const tr = document.createElement('tr');
       const isSelected = item.id === selectedId;
       tr.className = `cursor-pointer transition-colors ${isSelected ? 'bg-blueprint/10' : 'hover:bg-surface-elevated/60'}`;
-      tr.addEventListener('click', () => {
+      tr.tabIndex = 0;
+      tr.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      const selectRow = () => {
         selectedId = item.id;
         syncFormFromItem(item);
         renderQueue();
         renderPreview(item);
+      };
+      tr.addEventListener('click', selectRow);
+      tr.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (e.target instanceof HTMLElement && e.target.closest('button')) return;
+          e.preventDefault();
+          selectRow();
+        }
       });
 
       const tdProblem = document.createElement('td');
@@ -554,7 +568,7 @@ export function initSubmitPage(): void {
       tdAct.className = 'px-3 py-2.5 text-right';
       const rmBtn = document.createElement('button');
       rmBtn.type = 'button';
-      rmBtn.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono bg-surface-elevated hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-hairline cursor-pointer';
+      rmBtn.className = 'compact-btn min-h-[28px] px-2.5 py-1 rounded-md text-[10px] font-mono bg-surface-elevated hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-hairline cursor-pointer';
       rmBtn.textContent = 'Remove';
       rmBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -719,6 +733,7 @@ export function initSubmitPage(): void {
 
   function showReceipt(item: StagedItem): void {
     latestReceiptItem = item;
+    latestReceiptSvg = lastRenderedSvg ? (lastRenderedSvg.cloneNode(true) as SVGSVGElement) : null;
     if (!receiptCard || !receiptSummary) return;
     receiptCard.classList.remove('hidden');
     receiptSummary.textContent =
@@ -826,7 +841,21 @@ export function initSubmitPage(): void {
   }
 
   // Event bindings
-  populateFamilyOptions('');
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialFamilyParam = urlParams.get('family')?.trim() || '';
+  const initialNParam = urlParams.get('n')?.trim() || '';
+  const hasInitialFamily = Boolean(initialFamilyParam && familyBySlug.has(initialFamilyParam));
+
+  populateFamilyOptions('', hasInitialFamily ? initialFamilyParam : undefined);
+  if (hasInitialFamily && familySelect) {
+    familySelect.value = initialFamilyParam;
+  }
+  if (initialNParam && nInput) {
+    const parsedN = parseInt(initialNParam, 10);
+    if (Number.isFinite(parsedN) && parsedN >= 1) {
+      nInput.value = String(parsedN);
+    }
+  }
   familyFilterInput?.addEventListener('input', () => {
     populateFamilyOptions(familyFilterInput.value);
   });
@@ -882,9 +911,26 @@ export function initSubmitPage(): void {
 
   stageBtn?.addEventListener('click', () => {
     const text = rawInput?.value || '';
-    const item = buildItemFromSource(text, 'pasted_input', true);
+    const angleUnit = (angleSelect?.value === 'deg' ? 'deg' : 'rad') as AngleUnit;
+    const scaleMode = (scaleSelect?.value === 'unit_container' ? 'unit_container' : 'native') as ScaleMode;
+    const unitInnerScale = unitRInput?.value ? Number(unitRInput.value) : null;
+    const selectedFam = getSelectedFamily();
+    const parsed = parsePackingSubmission(text, {
+      angleUnit,
+      scaleMode,
+      unitInnerScale,
+      innerToken: selectedFam.inner,
+      containerToken: selectedFam.container,
+    });
+    const hasProblemHint = Boolean(
+      parsed.problemHint || (parsed.innerTokenHint && parsed.containerTokenHint)
+    );
+    const item = buildItemFromSource(text, 'pasted_input', !hasProblemHint);
     stagedItems.unshift(item);
     selectedId = item.id;
+    if (hasProblemHint) {
+      syncFormFromItem(item);
+    }
     appendStatus(`Staged ${item.problemId} (${item.n} shapes).`);
     renderQueue();
   });
@@ -913,6 +959,12 @@ export function initSubmitPage(): void {
   });
 
   dropzone?.addEventListener('click', () => fileInput?.click());
+  dropzone?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInput?.click();
+    }
+  });
   dropzone?.addEventListener('dragover', (e) => {
     e.preventDefault();
     dropzone.classList.add('border-blueprint');
@@ -931,13 +983,65 @@ export function initSubmitPage(): void {
     if (active) void submitSingleItem(active);
   });
 
+  cancelBatchBtn?.addEventListener('click', () => {
+    batchCancelled = true;
+    cancelBatchBtn.disabled = true;
+    if (batchProgressEl) {
+      batchProgressEl.textContent = 'Cancelling batch after current step...';
+    }
+  });
+
   submitAllBtn?.addEventListener('click', () => {
     void (async () => {
-      for (const item of stagedItems) {
-        if (item.parseError || item.submitState === 'accepted' || item.submitState === 'backfill') continue;
-        await submitSingleItem(item);
-        // Gentle pace within 10/min worker solution rate limit
-        await new Promise((r) => window.setTimeout(r, 6500));
+      const pending = stagedItems.filter(
+        (item) => !item.parseError && item.submitState !== 'accepted' && item.submitState !== 'backfill'
+      );
+      if (pending.length === 0) return;
+
+      batchCancelled = false;
+      submitAllBtn.disabled = true;
+      if (cancelBatchBtn) {
+        cancelBatchBtn.disabled = false;
+        cancelBatchBtn.classList.remove('hidden');
+      }
+      if (batchProgressEl) {
+        batchProgressEl.classList.remove('hidden');
+      }
+
+      try {
+        for (let i = 0; i < pending.length; i++) {
+          if (batchCancelled) break;
+          const item = pending[i];
+          if (batchProgressEl) {
+            batchProgressEl.textContent = `Submitting ${i + 1} of ${pending.length} (${item.problemId})...`;
+          }
+          await submitSingleItem(item);
+          if (batchCancelled) break;
+
+          if (i < pending.length - 1) {
+            if (batchProgressEl) {
+              batchProgressEl.textContent = `Submitting ${i + 1} of ${pending.length} (pausing 6.5s for rate limit)...`;
+            }
+            // Gentle pace within 10/min worker solution rate limit
+            for (let elapsed = 0; elapsed < 6500; elapsed += 250) {
+              if (batchCancelled) break;
+              await new Promise((r) => window.setTimeout(r, 250));
+            }
+          }
+        }
+        if (batchCancelled) {
+          appendStatus('Batch submission cancelled.');
+        }
+      } finally {
+        if (cancelBatchBtn) {
+          cancelBatchBtn.classList.add('hidden');
+          cancelBatchBtn.disabled = false;
+        }
+        if (batchProgressEl) {
+          batchProgressEl.classList.add('hidden');
+          batchProgressEl.textContent = '';
+        }
+        submitAllBtn.disabled = stagedItems.length === 0;
       }
     })();
   });
@@ -956,8 +1060,9 @@ export function initSubmitPage(): void {
   });
 
   dlSvgBtn?.addEventListener('click', () => {
-    if (!lastRenderedSvg || !latestReceiptItem) return;
-    const clone = lastRenderedSvg.cloneNode(true) as SVGSVGElement;
+    const svgSource = latestReceiptSvg || lastRenderedSvg;
+    if (!svgSource || !latestReceiptItem) return;
+    const clone = svgSource.cloneNode(true) as SVGSVGElement;
     clone.setAttribute('xmlns', SVG_NS);
     const vb = (clone.getAttribute('viewBox') || '0 0 100 100').trim().split(/[\s,]+/).map(Number);
     const bg = document.createElementNS(SVG_NS, 'rect');

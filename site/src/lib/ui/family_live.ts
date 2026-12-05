@@ -16,10 +16,8 @@ export async function initFamilyLiveIndex(): Promise<void> {
 
   const inner = root.getAttribute('data-inner') || '';
   const container = root.getAttribute('data-container') || '';
-  const base = root.getAttribute('data-base') || '';
-  const tbody = document.getElementById('family-live-tbody');
   const statusEl = document.getElementById('family-live-status');
-  if (!inner || !container || !tbody) return;
+  if (!inner || !container) return;
 
   const baseUrl = getDefaultCoordinatorUrl();
   try {
@@ -36,53 +34,46 @@ export async function initFamilyLiveIndex(): Promise<void> {
     }
     const payload = await res.json();
     const rows: LiveProblemRow[] = Array.isArray(payload.problems) ? payload.problems : [];
-    rows.sort((a, b) => a.n - b.n);
 
-    if (statusEl) {
-      statusEl.textContent = `${rows.length} live coordinator instances (N=1..${rows.length ? rows[rows.length - 1].n : 0})`;
+    let updatedCount = 0;
+    for (const p of rows) {
+      const tr = root.querySelector<HTMLTableRowElement>(`tr[data-problem-id="${CSS.escape(p.id)}"]`);
+      if (!tr) continue;
+
+      if (typeof p.best_s === 'number') {
+        const bestCell = tr.querySelector<HTMLElement>('[data-live-cell="best_s"]');
+        if (bestCell) {
+          const wrap = document.createElement('div');
+          wrap.className = 'flex flex-col items-end';
+          const mainSpan = document.createElement('span');
+          mainSpan.className = 'text-blueprint-light font-semibold';
+          mainSpan.textContent = `s = ${p.best_s.toFixed(5)}`;
+          const liveNote = document.createElement('span');
+          liveNote.className = 'text-[10px] text-slate-400 font-normal';
+          liveNote.textContent = `Live (${(p.total_attempts ?? 0).toLocaleString()} att)`;
+          wrap.append(mainSpan, liveNote);
+          bestCell.replaceChildren(wrap);
+          updatedCount += 1;
+        }
+      }
+
+      if (p.status) {
+        const statusCell = tr.querySelector<HTMLElement>('[data-live-cell="status"]');
+        if (statusCell && (p.total_attempts ?? 0) > 0) {
+          const badge = document.createElement('span');
+          badge.className =
+            'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30';
+          badge.textContent = p.status;
+          statusCell.replaceChildren(badge);
+        }
+      }
     }
 
-    if (rows.length === 0) return;
-
-    tbody.replaceChildren();
-    for (const p of rows) {
-      const tr = document.createElement('tr');
-      tr.className = 'hover:bg-surface-elevated/50 transition-colors';
-
-      const nTd = document.createElement('td');
-      nTd.className = 'px-4 py-2 font-mono font-bold text-slate-200';
-      const link = document.createElement('a');
-      link.href = `${base}/problem?id=${encodeURIComponent(p.id)}`;
-      link.className = 'hover:text-blueprint-light underline underline-offset-2';
-      link.textContent = `N=${p.n} (${p.id})`;
-      nTd.appendChild(link);
-
-      const statusTd = document.createElement('td');
-      statusTd.className = 'px-3 py-2 text-center font-mono text-[11px] text-slate-300';
-      statusTd.textContent = p.status || 'unattempted';
-
-      const refTd = document.createElement('td');
-      refTd.className = 'px-4 py-2 text-right font-mono text-slate-400';
-      refTd.textContent = typeof p.reference_s === 'number' ? p.reference_s.toFixed(6) : '-';
-
-      const bestTd = document.createElement('td');
-      bestTd.className = 'px-4 py-2 text-right font-mono font-semibold text-cadmium-light';
-      bestTd.textContent = typeof p.best_s === 'number' ? p.best_s.toFixed(6) : '-';
-
-      const attTd = document.createElement('td');
-      attTd.className = 'px-4 py-2 text-right font-mono text-slate-400';
-      attTd.textContent = (p.total_attempts ?? 0).toLocaleString();
-
-      const viewTd = document.createElement('td');
-      viewTd.className = 'px-4 py-2 text-center font-mono';
-      const viewLink = document.createElement('a');
-      viewLink.href = `${base}/problem?id=${encodeURIComponent(p.id)}`;
-      viewLink.className = 'text-blueprint-light hover:underline text-[11px]';
-      viewLink.textContent = 'Inspect';
-      viewTd.appendChild(viewLink);
-
-      tr.append(nTd, statusTd, refTd, bestTd, attTd, viewTd);
-      tbody.appendChild(tr);
+    if (statusEl) {
+      statusEl.textContent =
+        rows.length > 0
+          ? `Live coordinator synced (${rows.length} instances, ${updatedCount} with live best)`
+          : 'Live coordinator synced (no live rows)';
     }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);

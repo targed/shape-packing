@@ -34,15 +34,39 @@ describe('Results Explorer & Geometric Badges Table (Task 4)', () => {
     assert.ok(content.includes('badgeSvg'), 'Generates badgeSvg for each row');
   });
 
-  it('ResultsTable.astro includes instant solution preview hover popover and trigger', () => {
+  it('ResultsTable.astro includes accessible solution preview modal and trigger without data-solution bloat', () => {
     const content = fs.readFileSync(resultsTablePath, 'utf-8');
 
-    assert.ok(content.includes('solution-hover-popover'), 'Includes popover container id');
+    assert.ok(content.includes('id="solution-preview-modal"'), 'Includes accessible modal container id');
+    assert.ok(content.includes('role="dialog"'), 'Includes dialog role');
+    assert.ok(content.includes('aria-modal="true"'), 'Includes aria-modal="true"');
+    assert.ok(content.includes('id="modal-close-preview"'), 'Includes modal close button');
+    assert.ok(content.includes('id="modal-inspect-link"'), 'Includes modal inspect link');
     assert.ok(content.includes('solution-popover-trigger'), 'Includes solution trigger class');
-    assert.ok(content.includes('data-solution'), 'Includes data-solution attribute');
+    assert.ok(content.includes('data-has-solution'), 'Includes data-has-solution attribute');
+    assert.ok(!content.includes('data-solution='), 'Does not embed data-solution JSON attributes');
     assert.ok(content.includes('data-priority'), 'Includes data-priority attribute');
     assert.ok(content.includes('(0, 0)'), 'Displays coordinate origin');
     assert.ok(content.includes('popover-dimensions'), 'Includes dimensions container');
+  });
+
+  it('ResultsTable.astro includes sortable header buttons with aria-sort', () => {
+    const content = fs.readFileSync(resultsTablePath, 'utf-8');
+
+    assert.ok(content.includes('data-sort-key="N"'), 'Includes sortable N column');
+    assert.ok(content.includes('data-sort-key="known"'), 'Includes sortable Previous Best column');
+    assert.ok(content.includes('data-sort-key="best"'), 'Includes sortable Verified Best column');
+    assert.ok(content.includes('data-sort-key="diff"'), 'Includes sortable Gap column');
+    assert.ok(content.includes('aria-sort'), 'Includes aria-sort attribute on sortable headers');
+  });
+
+  it('ResultsTable.astro supports clientPaginated mode with compact JSON index and results.astro enables it', () => {
+    const tableContent = fs.readFileSync(resultsTablePath, 'utf-8');
+    const resultsContent = fs.readFileSync(resultsPagePath, 'utf-8');
+
+    assert.ok(tableContent.includes('clientPaginated'), 'ResultsTable.astro accepts clientPaginated prop');
+    assert.ok(tableContent.includes('id="results-compact-index"'), 'ResultsTable.astro emits #results-compact-index');
+    assert.ok(resultsContent.includes('clientPaginated={true}'), 'results.astro passes clientPaginated={true} to ResultsTable');
   });
 
   it('ResultsTable.astro and results.astro adhere to zero emoji constraint', () => {
@@ -79,5 +103,24 @@ describe('Results Explorer & Geometric Badges Table (Task 4)', () => {
   it('removes animate-pulse from ResultsTable.astro', () => {
     const tableContent = fs.readFileSync(resultsTablePath, 'utf-8');
     assert.ok(!tableContent.includes('animate-pulse'), 'ResultsTable.astro must not contain animate-pulse');
+  });
+
+  it('ResultsTable.astro includes empty state and reset button; results.astro consolidates tables above live drawer', () => {
+    const resultsContent = fs.readFileSync(resultsPagePath, 'utf-8');
+    const tableContent = fs.readFileSync(resultsTablePath, 'utf-8');
+
+    assert.ok(tableContent.includes('id="results-empty-state"'), 'ResultsTable includes #results-empty-state');
+    assert.ok(tableContent.includes('id="empty-reset-filters"'), 'ResultsTable includes #empty-reset-filters');
+
+    const mainTableIdx = resultsContent.indexOf('All Benchmark &amp; Attempted Results');
+    const altMainTableIdx = resultsContent.indexOf('All Benchmark & Attempted Results');
+    const resolvedMainIdx = mainTableIdx !== -1 ? mainTableIdx : altMainTableIdx;
+    const drawerIdx = resultsContent.indexOf('<details id="recent-live-drawer"');
+
+    assert.ok(resolvedMainIdx !== -1, 'results.astro includes All Benchmark & Attempted Results');
+    assert.ok(drawerIdx !== -1, 'results.astro includes <details id="recent-live-drawer"');
+    assert.ok(resolvedMainIdx < drawerIdx, 'All Benchmark & Attempted Results appears before <details id="recent-live-drawer"');
+    assert.ok(!resultsContent.includes('Newly Improved Bounds'), 'Removes redundant Newly Improved Bounds table');
+    assert.ok(!resultsContent.includes('Most Promising Target Shapes'), 'Removes redundant Priority Queue card grid');
   });
 });

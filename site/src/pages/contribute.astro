@@ -26,112 +26,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <p class="text-sm sm:text-base text-slate-300 max-w-3xl leading-relaxed">
         Help explore open mathematical packings and discover tighter verified bounds. Donate processing power directly in your browser or run the high-performance standalone binary. Both options submit verified solutions to the same shared coordinator grid.
       </p>
-
-      <!-- Worker Choice Cards: Standalone vs In-Browser (Equal-Standing Architecture) -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-        <!-- Option 1: Standalone Worker (Fastest) -->
-        <div class="bg-surface border border-hairline rounded-lg p-5 space-y-3.5 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-elevated text-blueprint-light border border-hairline text-xs font-mono font-bold uppercase tracking-wider">
-                <svg class="w-3.5 h-3.5 text-blueprint-light flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-                Option 1: Standalone Worker (Fastest)
-              </div>
-              <span class="text-[11px] font-mono font-semibold text-slate-300 bg-surface-elevated px-2 py-0.5 rounded-md border border-hairline">
-                Multi-Threaded
-              </span>
-            </div>
-
-            <div>
-              <h3 class="text-base font-bold text-white font-display">Pure Rust Standalone Binary</h3>
-              <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                Native multi-threaded Rayon engine (4+ CPU cores) with background daemon capability. Executes at peak hardware throughput with zero browser overhead.
-              </p>
-            </div>
-
-            <div class="bg-canvas rounded-md p-3 border border-hairline font-mono text-xs text-slate-300 space-y-1">
-              <div class="text-slate-500 text-[11px]"># CLI operations & daemon config:</div>
-              <div><span class="text-blueprint-light">./shape-packing-worker</span></div>
-              <div><span class="text-blueprint-light">./shape-packing-worker</span> edit <span class="text-slate-500"># open config in text editor</span></div>
-              <div><span class="text-blueprint-light">./shape-packing-worker</span> reconfigure <span class="text-slate-500"># reset config & rerun wizard</span></div>
-              <div><span class="text-blueprint-light">./shape-packing-worker</span> autostart enable</div>
-            </div>
-          </div>
-
-          <div class="pt-2 flex flex-wrap items-center gap-3">
-            <a
-              href="https://github.com/targed/shape-packing/releases"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="px-4 py-2 bg-blueprint hover:bg-blueprint-dark text-white rounded-md font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer font-mono"
-            >
-              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              Download Releases &rarr;
-            </a>
-            <span class="text-[11px] text-slate-400 font-mono">Windows (.exe), Linux, macOS</span>
-          </div>
-        </div>
-
-        <!-- Option 2: In-Browser Web Cruncher (Zero Install) -->
-        <div class="bg-surface border border-hairline rounded-lg p-5 space-y-3.5 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-elevated text-verify-light border border-hairline text-xs font-mono font-bold uppercase tracking-wider">
-                <svg class="w-3.5 h-3.5 text-verify-light flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                </svg>
-                Option 2: In-Browser Web Cruncher (Zero Install)
-              </div>
-              <span class="text-[11px] font-mono font-semibold text-verify-light bg-surface-elevated px-2 py-0.5 rounded-md border border-hairline">
-                Zero Install
-              </span>
-            </div>
-
-            <div>
-              <h3 class="text-base font-bold text-white font-display">Browser WebAssembly Engine</h3>
-              <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                Zero install Wasm engine running in dedicated background web workers. Solve packing problems in real time with continuous visual oscilloscope feedback in this tab.
-              </p>
-            </div>
-
-            <div class="bg-canvas rounded-md p-3 border border-hairline font-mono text-xs text-slate-300 space-y-1">
-              <div class="text-slate-500 text-[11px]"># In-browser execution features:</div>
-              <div class="text-slate-300">Wasm SIMD-accelerated geometric shrinkage engine.</div>
-              <div class="text-slate-400 text-[11px]">Configurable Web Worker thread pools for parallel crunching.</div>
-              <div class="text-slate-400 text-[11px]">Real-time state streaming to architectural oscilloscope canvas.</div>
-            </div>
-          </div>
-
-          <div class="pt-2">
-            <a
-              href="#web-cruncher"
-              class="px-4 py-2 bg-surface-elevated hover:bg-surface-hover text-verify-light border border-hairline rounded-md font-semibold text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer font-mono"
-            >
-              <span>Use In-Browser Cruncher Below</span>
-              <span>&darr;</span>
-            </a>
-          </div>
-        </div>
-      </div>
-
-      <!-- Unifying Architectural Banner -->
-      <div class="p-4 rounded-lg bg-surface border border-hairline text-xs text-slate-300 flex items-start gap-3">
-        <div class="w-2 h-2 rounded-sm bg-blueprint-light mt-1 flex-shrink-0"></div>
-        <div class="space-y-1">
-          <span class="font-bold text-slate-100 uppercase tracking-wider text-[11px] font-mono">Grid Architecture Note</span>
-          <p class="text-slate-300 leading-relaxed text-xs">
-            Both clients connect to the exact same coordinator grid, lease from the same problem queue, and contribute verified solutions to the public benchmark. They are complementary options. Already found packings independently or on another site? <a href={`${base}/submit`} class="text-blueprint-light hover:underline font-semibold">Upload coordinates directly &rarr;</a>
-          </p>
-        </div>
-      </div>
     </div>
 
     <!-- Main Grid: Visualizer & Controls -->
-    <div id="web-cruncher" class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <div id="web-cruncher" data-base={base} class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       <!-- Live Canvas Stage -->
       <div class="space-y-2.5">
         <LivePackingCanvas />
@@ -141,40 +39,27 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <div class="bg-surface border border-hairline rounded-lg p-5 space-y-5">
         <!-- Form Inputs -->
         <div class="space-y-3.5">
-          <div>
-            <label for="worker-username" class="block text-xs font-mono font-semibold uppercase tracking-wider text-slate-300 mb-1">
-              Volunteer Username
-            </label>
-            <input
-              id="worker-username"
-              type="text"
-              class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
-              placeholder="e.g. web_volunteer"
-              value="web_volunteer"
-            />
-          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="worker-username" class="block text-xs font-mono font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                Volunteer Username
+              </label>
+              <input
+                id="worker-username"
+                type="text"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                placeholder="e.g. web_volunteer"
+                value="web_volunteer"
+              />
+            </div>
 
-          <div>
-            <label for="worker-server-url" class="block text-xs font-mono font-semibold uppercase tracking-wider text-slate-300 mb-1">
-              Coordinator URL
-            </label>
-            <input
-              id="worker-server-url"
-              type="text"
-              class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint"
-              placeholder="https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net"
-              value="https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net"
-            />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label for="worker-cores" class="block text-xs font-mono font-semibold uppercase tracking-wider text-slate-300 mb-1">
                 Threads
               </label>
               <select
                 id="worker-cores"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint cursor-pointer"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas cursor-pointer"
               >
                 <option value="1">1 Thread</option>
                 <option value="2">2 Threads</option>
@@ -182,36 +67,6 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                 <option value="8">8 Threads</option>
                 <option value="12">12 Threads</option>
                 <option value="16">16 Threads</option>
-              </select>
-            </div>
-
-            <div>
-              <label for="worker-batch-size" class="block text-xs font-mono font-semibold uppercase tracking-wider text-slate-300 mb-1">
-                Max Attempts
-              </label>
-              <select
-                id="worker-batch-size"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint cursor-pointer"
-              >
-                <option value="100">100 att.</option>
-                <option value="250">250 att.</option>
-                <option value="500" selected>500 att.</option>
-                <option value="1000">1,000 att.</option>
-                <option value="2000">2,000 att.</option>
-              </select>
-            </div>
-
-            <div>
-              <label for="worker-pacing" class="block text-xs font-mono font-semibold uppercase tracking-wider text-slate-300 mb-1">
-                Display Pacing
-              </label>
-              <select
-                id="worker-pacing"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint cursor-pointer"
-              >
-                <option value="150">Fast (150ms)</option>
-                <option value="800" selected>Balanced (0.8s)</option>
-                <option value="1800">Showcase (1.8s)</option>
               </select>
             </div>
           </div>
@@ -223,7 +78,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               </label>
               <select
                 id="worker-tier"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint cursor-pointer"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas cursor-pointer"
               >
                 <option value="all" selected>All Tiers (Bandit Default)</option>
                 <option value="benchmark">Benchmark Only</option>
@@ -237,7 +92,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               </label>
               <select
                 id="worker-family"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-blueprint cursor-pointer"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas cursor-pointer"
               >
                 <option value="all" selected>All Families ({targetFamilies.length})</option>
                 {targetFamilies.map((f: any) => (
@@ -247,11 +102,69 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             </div>
           </div>
 
+          <details id="contribute-advanced-settings" class="border border-hairline rounded-md bg-canvas/60 p-3">
+            <summary class="cursor-pointer text-xs font-mono font-semibold text-slate-300">
+              Advanced Worker Settings (Coordinator URL, Batch Size, Pacing)
+            </summary>
+            <div class="space-y-3 pt-3 mt-3 border-t border-hairline">
+              <div>
+                <label for="worker-server-url" class="block text-xs font-mono font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  Coordinator URL
+                </label>
+                <input
+                  id="worker-server-url"
+                  type="text"
+                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                  placeholder="https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net"
+                  value="https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net"
+                />
+                <p id="worker-server-url-error" role="alert" class="hidden text-xs font-mono text-cadmium-light mt-1"></p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="worker-batch-size" class="block text-xs font-mono font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                    Max Attempts
+                  </label>
+                  <select
+                    id="worker-batch-size"
+                    class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas cursor-pointer"
+                  >
+                    <option value="100">100 att.</option>
+                    <option value="250">250 att.</option>
+                    <option value="500" selected>500 att.</option>
+                    <option value="1000">1,000 att.</option>
+                    <option value="2000">2,000 att.</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="worker-pacing" class="block text-xs font-mono font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                    Display Pacing
+                  </label>
+                  <select
+                    id="worker-pacing"
+                    class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas cursor-pointer"
+                  >
+                    <option value="150">Fast (150ms)</option>
+                    <option value="800" selected>Balanced (0.8s)</option>
+                    <option value="1800">Showcase (1.8s)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <p class="text-[11px] font-mono text-slate-400">
+            Runs in local Web Workers. Click Stop anytime; completed batches submit automatically.
+          </p>
+        </div>
+
         <!-- Start / Stop Actions -->
         <div class="flex gap-3">
           <button
             id="btn-start"
-            class="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-md transition-colors flex items-center justify-center gap-2 cursor-pointer font-mono"
+            class="flex-1 py-2.5 px-4 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-md transition-colors flex items-center justify-center gap-2 cursor-pointer font-mono"
           >
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
@@ -263,7 +176,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           <button
             id="btn-stop"
             disabled
-            class="flex-1 py-2.5 px-4 bg-surface-elevated text-slate-500 border border-hairline font-bold text-xs rounded-md transition-colors flex items-center justify-center gap-2 cursor-not-allowed font-mono"
+            class="flex-1 py-2.5 px-4 bg-surface-elevated text-slate-400 border border-hairline font-bold text-xs rounded-md transition-colors flex items-center justify-center gap-2 cursor-not-allowed font-mono"
           >
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -293,7 +206,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             </div>
 
             <div class="bg-canvas border border-hairline rounded-md p-3 flex flex-col">
-              <span class="text-[10px] uppercase font-semibold text-slate-400 font-mono">Solutions</span>
+              <span class="text-[10px] uppercase font-semibold text-slate-400 font-mono">New Records</span>
               <span id="metric-records" class="text-base font-bold font-mono text-cadmium-light mt-1">0</span>
             </div>
 
@@ -311,7 +224,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <span class="text-xs uppercase font-semibold text-slate-300">Session Activity Log</span>
               <span class="text-[10px] text-slate-400 hidden sm:inline">(Click entry to inspect state)</span>
             </div>
-            <button id="btn-clear-log" class="text-[11px] text-slate-400 hover:text-slate-200 font-mono px-2 py-0.5 rounded-md border border-hairline bg-surface-elevated cursor-pointer transition">
+            <button id="btn-clear-log" class="compact-btn min-h-[28px] text-[11px] text-slate-400 hover:text-slate-200 font-mono px-2.5 py-1 rounded-md border border-hairline bg-surface-elevated cursor-pointer transition">
               Clear
             </button>
           </div>
@@ -324,6 +237,110 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         </div>
       </div>
     </div>
+
+    <!-- Worker Choice Cards: Standalone vs In-Browser (Equal-Standing Architecture) -->
+    <div class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Option 1: Standalone Worker (Fastest) -->
+        <div class="bg-surface border border-hairline rounded-lg p-5 space-y-3.5 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-elevated text-blueprint-light border border-hairline text-xs font-mono font-bold uppercase tracking-wider">
+                <svg class="w-3.5 h-3.5 text-blueprint-light flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Option 1: Standalone Worker (Fastest)
+              </div>
+              <span class="text-[11px] font-mono font-semibold text-slate-300 bg-surface-elevated px-2 py-0.5 rounded-md border border-hairline">
+                Multi-Threaded
+              </span>
+            </div>
+
+            <div>
+              <h2 class="text-base font-bold text-white font-display">Pure Rust Standalone Binary</h2>
+              <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                Native multi-threaded Rayon engine (4+ CPU cores) with background daemon capability. Executes at peak hardware throughput with zero browser overhead.
+              </p>
+            </div>
+
+            <div class="bg-canvas rounded-md p-3 border border-hairline font-mono text-xs text-slate-300 space-y-1">
+              <div class="text-slate-400 text-[11px]"># CLI operations & daemon config:</div>
+              <div><span class="text-blueprint-light">./shape-packing-worker</span></div>
+              <div><span class="text-blueprint-light">./shape-packing-worker</span> edit <span class="text-slate-400"># open config in text editor</span></div>
+              <div><span class="text-blueprint-light">./shape-packing-worker</span> reconfigure <span class="text-slate-400"># reset config & rerun wizard</span></div>
+              <div><span class="text-blueprint-light">./shape-packing-worker</span> autostart enable</div>
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap items-center gap-3">
+            <a
+              href="https://github.com/targed/shape-packing/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="px-4 py-2 bg-blueprint-dark hover:bg-blueprint text-white rounded-md font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer font-mono"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download Releases &rarr;
+            </a>
+            <span class="text-[11px] text-slate-400 font-mono">Windows (.exe), Linux, macOS</span>
+          </div>
+        </div>
+
+        <!-- Option 2: In-Browser Web Cruncher (Zero Install) -->
+        <div class="bg-surface border border-hairline rounded-lg p-5 space-y-3.5 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-elevated text-verify-light border border-hairline text-xs font-mono font-bold uppercase tracking-wider">
+                <svg class="w-3.5 h-3.5 text-verify-light flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                </svg>
+                Option 2: In-Browser Web Cruncher (Zero Install)
+              </div>
+              <span class="text-[11px] font-mono font-semibold text-verify-light bg-surface-elevated px-2 py-0.5 rounded-md border border-hairline">
+                Zero Install
+              </span>
+            </div>
+
+            <div>
+              <h2 class="text-base font-bold text-white font-display">Browser WebAssembly Engine</h2>
+              <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                Zero install Wasm engine running in dedicated background web workers. Solve packing problems in real time with continuous visual oscilloscope feedback in this tab.
+              </p>
+            </div>
+
+            <div class="bg-canvas rounded-md p-3 border border-hairline font-mono text-xs text-slate-300 space-y-1">
+              <div class="text-slate-400 text-[11px]"># In-browser execution features:</div>
+              <div class="text-slate-300">Wasm SIMD-accelerated geometric shrinkage engine.</div>
+              <div class="text-slate-400 text-[11px]">Configurable Web Worker thread pools for parallel crunching.</div>
+              <div class="text-slate-400 text-[11px]">Real-time state streaming to architectural oscilloscope canvas.</div>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <a
+              href="#web-cruncher"
+              class="px-4 py-2 bg-surface-elevated hover:bg-surface-hover text-verify-light border border-hairline rounded-md font-semibold text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer font-mono"
+            >
+              <span>Use In-Browser Cruncher Above</span>
+              <span>&uarr;</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unifying Architectural Banner -->
+      <div class="p-4 rounded-lg bg-surface border border-hairline text-xs text-slate-300 flex items-start gap-3">
+        <div class="w-2 h-2 rounded-sm bg-blueprint-light mt-1 flex-shrink-0"></div>
+        <div class="space-y-1">
+          <span class="font-bold text-slate-100 uppercase tracking-wider text-[11px] font-mono">Grid Architecture Note</span>
+          <p class="text-slate-300 leading-relaxed text-xs">
+            Both clients connect to the exact same coordinator grid, lease from the same problem queue, and contribute verified solutions to the public benchmark. They are complementary options. Already found packings independently or on another site? <a href={`${base}/submit`} class="text-blueprint-light hover:underline font-semibold">Upload coordinates directly &rarr;</a>
+          </p>
+        </div>
+      </div>
+    </div>
   </div>
 </BaseLayout>
 
@@ -332,6 +349,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   const usernameInput = document.getElementById('worker-username') as HTMLInputElement;
   const serverUrlInput = document.getElementById('worker-server-url') as HTMLInputElement;
+  const serverUrlError = document.getElementById('worker-server-url-error') as HTMLParagraphElement | null;
   const coresSelect = document.getElementById('worker-cores') as HTMLSelectElement;
   const batchSizeSelect = document.getElementById('worker-batch-size') as HTMLSelectElement;
   const pacingSelect = document.getElementById('worker-pacing') as HTMLSelectElement;
@@ -372,6 +390,13 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   if (localStorage.getItem('shape_packing_family') && familySelect) {
     familySelect.value = localStorage.getItem('shape_packing_family') || 'all';
   }
+  const urlFamilyParam = new URLSearchParams(window.location.search).get('family');
+  if (urlFamilyParam && familySelect) {
+    const hasOption = Array.from(familySelect.options).some((opt) => opt.value === urlFamilyParam);
+    if (hasOption) {
+      familySelect.value = urlFamilyParam;
+    }
+  }
 
   let workers: Worker[] = [];
   let totalAttempts = 0;
@@ -411,7 +436,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     const time = new Date().toLocaleTimeString();
     const row = document.createElement('div');
     row.className =
-      'flex items-center justify-between p-1.5 rounded-md hover:bg-surface-hover cursor-pointer transition group border border-hairline';
+      'flex items-center justify-between p-1.5 rounded-md border border-hairline';
 
     const left = document.createElement('div');
     left.className = 'flex items-center gap-1.5 truncate text-[11px]';
@@ -420,7 +445,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     const targetStr = typeof data.target_s === 'number' && data.target_s > 0 ? data.target_s.toFixed(5) : '--';
 
     const timeSpan = document.createElement('span');
-    timeSpan.className = 'text-slate-500';
+    timeSpan.className = 'text-slate-400';
     timeSpan.textContent = `[${time}]`;
 
     const threadSpan = document.createElement('span');
@@ -444,21 +469,22 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     sStrong.textContent = sStr;
 
     const targetSpan = document.createElement('span');
-    targetSpan.className = 'text-slate-500';
+    targetSpan.className = 'text-slate-400';
     targetSpan.textContent = ` (target: ${targetStr})`;
 
     detailSpan.append(probStrong, ': s=', sStrong, targetSpan);
     left.append(timeSpan, threadSpan, detailSpan);
 
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className =
-      'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-surface-elevated group-hover:bg-blueprint text-slate-300 group-hover:text-white transition flex items-center gap-1 flex-shrink-0 cursor-pointer border border-hairline';
+      'compact-btn min-h-[28px] px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold bg-surface-elevated hover:bg-blueprint text-slate-300 hover:text-white transition flex items-center gap-1 flex-shrink-0 cursor-pointer border border-hairline';
     btn.textContent = 'Inspect';
 
     row.appendChild(left);
     row.appendChild(btn);
 
-    row.addEventListener('click', () => {
+    btn.addEventListener('click', () => {
       window.dispatchEvent(
         new CustomEvent('update-live-packing', {
           detail: {
@@ -486,14 +512,39 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     });
   }
 
+  function setServerUrlError(msg: string | null) {
+    if (!serverUrlInput || !serverUrlError) return;
+    if (msg) {
+      serverUrlError.textContent = msg;
+      serverUrlError.classList.remove('hidden');
+      serverUrlInput.setAttribute('aria-invalid', 'true');
+    } else {
+      serverUrlError.textContent = '';
+      serverUrlError.classList.add('hidden');
+      serverUrlInput.removeAttribute('aria-invalid');
+    }
+  }
+
+  serverUrlInput?.addEventListener('input', () => {
+    const raw = serverUrlInput.value.trim() || DEFAULT_COORDINATOR_URL;
+    if (validateCoordinatorUrl(raw, { allowCustomHttps: true })) {
+      setServerUrlError(null);
+    }
+  });
+
   async function startCrunching() {
     const username = usernameInput?.value.trim() || 'web_volunteer';
     const rawServerUrl = serverUrlInput?.value.trim() || DEFAULT_COORDINATOR_URL;
     const serverUrl = validateCoordinatorUrl(rawServerUrl, { allowCustomHttps: true });
     if (!serverUrl) {
-      appendLog('Invalid coordinator URL: must use https:// or http://localhost / 127.0.0.1.');
+      const errMsg = 'Invalid coordinator URL: must use https:// or http://localhost / 127.0.0.1.';
+      setServerUrlError(errMsg);
+      const advancedDetails = document.getElementById('contribute-advanced-settings') as HTMLDetailsElement | null;
+      if (advancedDetails) advancedDetails.open = true;
+      appendLog(errMsg);
       return;
     }
+    setServerUrlError(null);
     const cores = parseInt(coresSelect?.value || '4', 10);
     const batchSize = parseInt(batchSizeSelect?.value || '500', 10);
     const pacingDelay = parseInt(pacingSelect?.value || '800', 10);
@@ -510,7 +561,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
     appendLog(`Connecting to coordinator at ${serverUrl} as '${username}' with ${cores} worker thread(s)...`);
 
-    const wasmPath = `${window.location.origin}/shape-packing/wasm/packer_rs_bg.wasm`;
+    const siteBase = (document.getElementById('web-cruncher')?.getAttribute('data-base') || '').replace(/\/$/, '');
+    const wasmPath = `${window.location.origin}${siteBase}/wasm/packer_rs_bg.wasm`;
     workers = [];
     activeWorkerIds = [];
 
@@ -659,7 +711,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     if (startBtn) {
       startBtn.disabled = true;
       startBtn.className =
-        'flex-1 py-2.5 px-4 bg-surface-elevated text-slate-500 border border-hairline font-bold text-xs rounded-md cursor-not-allowed font-mono';
+        'flex-1 py-2.5 px-4 bg-surface-elevated text-slate-400 border border-hairline font-bold text-xs rounded-md cursor-not-allowed font-mono';
     }
     if (stopBtn) {
       stopBtn.disabled = false;
@@ -668,7 +720,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     }
   }
 
-  function stopCrunching() {
+  function stopCrunching(keepalive = false) {
     const serverUrl =
       validateCoordinatorUrl(serverUrlInput?.value, { allowCustomHttps: true }) ||
       DEFAULT_COORDINATOR_URL;
@@ -689,6 +741,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         method: 'POST',
         headers,
         body: JSON.stringify({ worker_id: id }),
+        ...(keepalive ? { keepalive: true } : {}),
       }).catch(() => {});
     });
     activeWorkerIds = [];
@@ -699,21 +752,21 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     if (startBtn) {
       startBtn.disabled = false;
       startBtn.className =
-        'flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-md transition-colors flex items-center justify-center gap-2 cursor-pointer font-mono';
+        'flex-1 py-2.5 px-4 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-md transition-colors flex items-center justify-center gap-2 cursor-pointer font-mono';
     }
     if (stopBtn) {
       stopBtn.disabled = true;
       stopBtn.className =
-        'flex-1 py-2.5 px-4 bg-surface-elevated text-slate-500 border border-hairline font-bold text-xs rounded-md cursor-not-allowed font-mono';
+        'flex-1 py-2.5 px-4 bg-surface-elevated text-slate-400 border border-hairline font-bold text-xs rounded-md cursor-not-allowed font-mono';
     }
   }
 
   startBtn?.addEventListener('click', startCrunching);
-  stopBtn?.addEventListener('click', stopCrunching);
+  stopBtn?.addEventListener('click', () => stopCrunching(false));
 
   window.addEventListener('beforeunload', () => {
     if (workers.length > 0) {
-      stopCrunching();
+      stopCrunching(true);
     }
   });
 </script>

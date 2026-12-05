@@ -23,7 +23,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <span id="cluster-status-text" class="font-semibold text-slate-300 uppercase tracking-wider">
         Coordinator: Checking...
       </span>
-      <span id="cluster-last-updated" class="text-slate-500 ml-2">Connecting</span>
+      <span id="cluster-last-updated" class="text-slate-400 ml-2">Connecting</span>
     </div>
     <div class="flex items-center gap-3 text-xs">
       <button
@@ -93,12 +93,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const activeWorkers = document.getElementById('stat-active-workers');
   const totalAttempts = document.getElementById('stat-total-attempts');
   const recordsBroken = document.getElementById('stat-records-broken');
-  const refreshBtn = document.getElementById('btn-refresh-stats');
+  const refreshBtn = document.getElementById('btn-refresh-stats') as HTMLButtonElement | null;
 
   let pollTimer: number | null = null;
   let consecutiveErrors = 0;
 
   async function updateStats(retryOnFirstColdStart = true) {
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.setAttribute('aria-busy', 'true');
+      refreshBtn.textContent = 'Refreshing...';
+    }
     try {
       let res = await fetchClusterStats();
       if (!res.ok && retryOnFirstColdStart && consecutiveErrors === 0) {
@@ -127,6 +132,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       }
     } catch {
       handleOffline();
+    } finally {
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.removeAttribute('aria-busy');
+        refreshBtn.textContent = 'Refresh';
+      }
     }
   }
 

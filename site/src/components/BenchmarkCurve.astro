@@ -115,9 +115,9 @@ const newBestCount = newBestPoints.length;
   <!-- Header & Controls -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-hairline pb-4">
     <div>
-      <h3 class="text-base font-bold text-slate-100 flex items-center gap-2">
+      <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
         <span>Benchmark Curve (N vs. s)</span>
-      </h3>
+      </h2>
       <p class="text-xs text-slate-400 mt-0.5">
         Comparing previous best reference metrics against verified solver best bounds.
       </p>
@@ -262,18 +262,31 @@ const newBestCount = newBestPoints.length;
       {refPoints.map((p) => {
         const cx = getX(p.N);
         const cy = getY(p.known_value!);
+        const label = `N=${p.N} | Previous Best: s = ${p.known_value!.toFixed(6)}`;
         return (
-          <circle
-            cx={cx}
-            cy={cy}
-            r="2.5"
-            fill="#334155"
-            stroke="#64748b"
-            stroke-width="1"
-            class="cursor-pointer"
-          >
-            <title>{`N=${p.N} | Previous Best: s = ${p.known_value!.toFixed(6)}`}</title>
-          </circle>
+          <g>
+            <circle
+              cx={cx}
+              cy={cy}
+              r="2.5"
+              fill="#334155"
+              stroke="#64748b"
+              stroke-width="1"
+              class="pointer-events-none"
+            />
+            <circle
+              cx={cx}
+              cy={cy}
+              r="10"
+              fill="transparent"
+              tabindex="0"
+              class="cursor-pointer curve-hit-target"
+              data-point-label={label}
+              aria-label={label}
+            >
+              <title>{label}</title>
+            </circle>
+          </g>
         );
       })}
 
@@ -284,8 +297,9 @@ const newBestCount = newBestPoints.length;
         const isNewBest = p.comparison_status === 'NEW_BEST';
 
         if (isNewBest) {
+          const label = `N=${p.N} | IMPROVED BOUND! Verified Best: s = ${p.our_best_metric!.toFixed(6)} (Previous Best: ${p.known_value?.toFixed(6) ?? 'None'})`;
           return (
-            <g class="new-best-marker cursor-pointer">
+            <g class="new-best-marker">
               <!-- Cadmium halo -->
               <circle
                 cx={cx}
@@ -295,6 +309,7 @@ const newBestCount = newBestPoints.length;
                 stroke="#f59e0b"
                 stroke-width="1.25"
                 stroke-opacity="0.45"
+                class="pointer-events-none"
               />
               <!-- Solid cadmium marker -->
               <circle
@@ -304,25 +319,49 @@ const newBestCount = newBestPoints.length;
                 fill="#f59e0b"
                 stroke="#ffffff"
                 stroke-width="1.5"
+                class="pointer-events-none"
+              />
+              <circle
+                cx={cx}
+                cy={cy}
+                r="10"
+                fill="transparent"
+                tabindex="0"
+                class="cursor-pointer curve-hit-target"
+                data-point-label={label}
+                aria-label={label}
               >
-                <title>{`N=${p.N} | IMPROVED BOUND! Verified Best: s = ${p.our_best_metric!.toFixed(6)} (Previous Best: ${p.known_value?.toFixed(6) ?? 'None'})`}</title>
+                <title>{label}</title>
               </circle>
             </g>
           );
         }
 
+        const label = `N=${p.N} | Verified Best: s = ${p.our_best_metric!.toFixed(6)}`;
         return (
-          <circle
-            cx={cx}
-            cy={cy}
-            r="2.5"
-            fill="#0284c7"
-            stroke="#38bdf8"
-            stroke-width="1"
-            class="cursor-pointer"
-          >
-            <title>{`N=${p.N} | Verified Best: s = ${p.our_best_metric!.toFixed(6)}`}</title>
-          </circle>
+          <g>
+            <circle
+              cx={cx}
+              cy={cy}
+              r="2.5"
+              fill="#0284c7"
+              stroke="#38bdf8"
+              stroke-width="1"
+              class="pointer-events-none"
+            />
+            <circle
+              cx={cx}
+              cy={cy}
+              r="10"
+              fill="transparent"
+              tabindex="0"
+              class="cursor-pointer curve-hit-target"
+              data-point-label={label}
+              aria-label={label}
+            >
+              <title>{label}</title>
+            </circle>
+          </g>
         );
       })}
     </svg>
@@ -358,8 +397,27 @@ const newBestCount = newBestPoints.length;
       </div>
     </div>
 
-    <div class="text-[11px] text-slate-400">
-      Hover data points to inspect numerical metrics
+    <div id="curve-point-readout" class="text-[11px] text-slate-300 font-mono" aria-live="polite">
+      Hover or focus data points to inspect numerical metrics
     </div>
   </div>
 </div>
+
+<script>
+  function initBenchmarkCurveReadout() {
+    const readout = document.getElementById('curve-point-readout');
+    if (!readout) return;
+    const targets = document.querySelectorAll<SVGCircleElement>('.curve-hit-target');
+    targets.forEach((target) => {
+      const update = () => {
+        const label = target.getAttribute('data-point-label');
+        if (label) readout.textContent = label;
+      };
+      target.addEventListener('mouseenter', update);
+      target.addEventListener('focus', update);
+    });
+  }
+
+  initBenchmarkCurveReadout();
+  document.addEventListener('astro:page-load', initBenchmarkCurveReadout);
+</script>

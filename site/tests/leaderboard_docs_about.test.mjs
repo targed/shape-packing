@@ -34,6 +34,8 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
 
     // LiveClusterStats component
     assert.ok(content.includes('<LiveClusterStats'), 'Mounts LiveClusterStats component');
+    assert.ok(content.includes('familiesCount={summary.total_families}'), 'Passes dynamic familiesCount to LiveClusterStats');
+    assert.ok(content.includes('problemsCount={summary.total_problems}'), 'Passes dynamic problemsCount to LiveClusterStats');
     assert.ok(content.includes('<LeaderboardTable'), 'Mounts LeaderboardTable component');
 
     // No animate-pulse
@@ -87,6 +89,7 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
     assert.ok(slugContent.includes('prose-headings:font-display'), 'Prose headings use font-display');
     assert.ok(slugContent.includes('prose-code:font-mono'), 'Prose code uses font-mono');
     assert.ok(slugContent.includes('Back to Docs Hub'), 'Includes Back to Docs Hub link');
+    assert.ok(slugContent.includes('prevDoc') && slugContent.includes('nextDoc'), 'Includes Previous/Next guide navigation (prevDoc / nextDoc)');
     assert.ok(!slugContent.toLowerCase().includes('diataxis'), 'Zero mentions of Diataxis in slugContent');
   });
 

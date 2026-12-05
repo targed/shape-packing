@@ -147,10 +147,10 @@ const exportJsonPayload = JSON.stringify(
         <span class="text-slate-600">&bull;</span>
         <span>s = <strong class="text-verify-light font-semibold">{svgData.finalMetric.toFixed(4)}</strong></span>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-2">
         <button
           type="button"
-          class="export-svg-btn text-[10px] font-mono px-2 py-0.5 rounded-md bg-surface-elevated hover:bg-surface-hover text-slate-300 border border-hairline transition-colors flex items-center gap-1.5 cursor-pointer"
+          class="export-svg-btn compact-btn min-h-[28px] text-[10px] font-mono px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover text-slate-300 border border-hairline transition-colors flex items-center gap-1.5 cursor-pointer"
           data-filename={`packing-${fileStem}.svg`}
           title="Export SVG"
         >
@@ -163,7 +163,7 @@ const exportJsonPayload = JSON.stringify(
         </button>
         <button
           type="button"
-          class="export-json-btn text-[10px] font-mono px-2 py-0.5 rounded-md bg-surface-elevated hover:bg-surface-hover text-slate-300 border border-hairline transition-colors flex items-center gap-1.5 cursor-pointer"
+          class="export-json-btn compact-btn min-h-[28px] text-[10px] font-mono px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover text-slate-300 border border-hairline transition-colors flex items-center gap-1.5 cursor-pointer"
           data-filename={`packing-${fileStem}.json`}
           data-json={exportJsonPayload}
           title="Export JSON"

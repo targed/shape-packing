@@ -10,6 +10,15 @@ const {
 } = Astro.props;
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const pathname = Astro.url.pathname.replace(/\/$/, "") || "/";
+const normalizedBase = base.replace(/\/$/, "");
+const isActive = (pathSuffix: string) => {
+  const target = `${normalizedBase}${pathSuffix}`.replace(/\/$/, "") || "/";
+  if (target === (normalizedBase || "/")) {
+    return pathname === target;
+  }
+  return pathname === target || pathname.startsWith(`${target}/`);
+};
 ---
 
 <!DOCTYPE html>
@@ -38,9 +47,37 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         font-family: 'IBM Plex Mono', monospace;
         font-feature-settings: "tnum" on, "lnum" on;
       }
+      @media (pointer: coarse) {
+        button, [role="button"], .compact-btn {
+          min-height: 44px;
+          min-width: 44px;
+        }
+      }
+      :focus-visible {
+        outline: 2px solid #38bdf8;
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto !important;
+        }
+        .transition-colors,
+        .transition-opacity,
+        .transition-transform,
+        .transition-all {
+          transition-duration: 0ms !important;
+        }
+      }
     </style>
   </head>
   <body class="bg-canvas text-slate-100 min-h-screen flex flex-col antialiased selection:bg-blueprint selection:text-white">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-md focus:bg-blueprint-dark focus:text-white focus:text-sm focus:font-semibold focus:outline-none focus:ring-2 focus:ring-blueprint-light"
+    >
+      Skip to main content
+    </a>
+
     <!-- Header -->
     <header class="sticky top-0 z-50 backdrop-blur-md bg-canvas/90 border-b border-hairline">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -61,24 +98,126 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           </div>
         </a>
 
-        <nav class="flex items-center gap-1 sm:gap-2">
-          <a href={`${base}/`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-surface-elevated transition-colors">Home</a>
-          <a href={`${base}/results`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-surface-elevated transition-colors">Results</a>
-          <a href={`${base}/leaderboard`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-surface-elevated transition-colors">Leaderboard</a>
-          <a href={`${base}/contribute`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold text-verify-light bg-verify/10 hover:bg-verify/20 border border-verify/30 transition-colors">
-            Volunteer Grid
+        <nav aria-label="Primary" class="hidden md:flex items-center gap-1.5">
+          <a
+            href={`${base}/results`}
+            aria-current={isActive('/results') ? 'page' : undefined}
+            class={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${isActive('/results') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+          >
+            Results
           </a>
-          <a href={`${base}/submit`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold text-blueprint-light bg-blueprint/10 hover:bg-blueprint/20 border border-blueprint/30 transition-colors">
+          <a
+            href={`${base}/family`}
+            aria-current={isActive('/family') ? 'page' : undefined}
+            class={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${isActive('/family') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+          >
+            Families
+          </a>
+          <a
+            href={`${base}/contribute`}
+            aria-current={isActive('/contribute') ? 'page' : undefined}
+            class={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${isActive('/contribute') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+          >
+            Contribute
+          </a>
+          <a
+            href={`${base}/submit`}
+            aria-current={isActive('/submit') ? 'page' : undefined}
+            class={`px-3 py-1.5 rounded-md text-sm font-semibold bg-blueprint-dark hover:bg-blueprint text-white border transition-colors ${isActive('/submit') ? 'border-blueprint-light/60' : 'border-transparent'}`}
+          >
             Submit
           </a>
-          <a href={`${base}/docs`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-surface-elevated transition-colors">Docs</a>
-          <a href={`${base}/about`} class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-surface-elevated transition-colors">About</a>
+          <a
+            href={`${base}/docs`}
+            aria-current={isActive('/docs') ? 'page' : undefined}
+            class={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${isActive('/docs') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+          >
+            Docs
+          </a>
         </nav>
+
+        <button
+          id="mobile-nav-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+          aria-label="Toggle navigation menu"
+          class="md:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md border border-hairline bg-surface-elevated text-slate-200 hover:bg-surface-hover transition-colors cursor-pointer"
+        >
+          <svg id="mobile-nav-icon-open" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+          <svg id="mobile-nav-icon-close" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
+
+      <nav id="mobile-nav" aria-label="Mobile navigation" class="hidden md:hidden border-t border-hairline bg-canvas px-4 py-3 space-y-1">
+        <a
+          href={`${base}/`}
+          aria-current={isActive('/') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+        >
+          Home
+        </a>
+        <a
+          href={`${base}/results`}
+          aria-current={isActive('/results') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/results') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+        >
+          Results
+        </a>
+        <a
+          href={`${base}/family`}
+          aria-current={isActive('/family') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/family') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+        >
+          Families
+        </a>
+        <a
+          href={`${base}/leaderboard`}
+          aria-current={isActive('/leaderboard') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/leaderboard') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+        >
+          Leaderboard
+        </a>
+        <a
+          href={`${base}/contribute`}
+          aria-current={isActive('/contribute') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/contribute') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+        >
+          Volunteer Grid
+        </a>
+        <a
+          href={`${base}/submit`}
+          aria-current={isActive('/submit') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-semibold bg-blueprint-dark hover:bg-blueprint text-white border transition-colors ${isActive('/submit') ? 'border-blueprint-light/60' : 'border-transparent'}`}
+        >
+          Submit
+        </a>
+        <a
+          href={`${base}/docs`}
+          aria-current={isActive('/docs') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/docs') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+        >
+          Docs
+        </a>
+        <a
+          href={`${base}/about`}
+          aria-current={isActive('/about') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/about') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+        >
+          About
+        </a>
+      </nav>
     </header>
 
     <!-- Main Content -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main id="main-content" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <slot />
     </main>
 
@@ -86,17 +225,49 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     <footer class="border-t border-hairline bg-surface/50 py-8 text-xs text-slate-400 font-mono">
       <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-4">
         <div class="flex items-center gap-3">
-          <span class="w-2 h-2 rounded-full bg-verify"></span>
+          <span class="w-2 h-2 rounded-sm bg-verify"></span>
           <span>Shape Packing Research Platform &bull; Static Astro Build</span>
         </div>
         <div class="flex flex-wrap items-center gap-4 sm:gap-6 text-slate-400">
           <a href="https://erich-friedman.github.io/packing/" target="_blank" rel="noopener noreferrer" class="hover:text-blueprint-light transition-colors">Erich Friedman's Packing Center</a>
           <a href="https://www.packomania.com/" target="_blank" rel="noopener noreferrer" class="hover:text-blueprint-light transition-colors">Packomania</a>
+          <a href={`${base}/leaderboard`} class="hover:text-blueprint-light transition-colors">Leaderboard</a>
           <a href={`${base}/submit`} class="hover:text-blueprint-light transition-colors">Submit Packing</a>
           <a href={`${base}/docs`} class="hover:text-blueprint-light transition-colors">Technical Architecture</a>
           <a href={`${base}/about`} class="hover:text-blueprint-light transition-colors">References &amp; About</a>
         </div>
       </div>
     </footer>
+
+    <script>
+      const toggle = document.getElementById('mobile-nav-toggle');
+      const mobileNav = document.getElementById('mobile-nav');
+      const iconOpen = document.getElementById('mobile-nav-icon-open');
+      const iconClose = document.getElementById('mobile-nav-icon-close');
+
+      function setMenuOpen(open: boolean) {
+        if (!toggle || !mobileNav) return;
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        mobileNav.classList.toggle('hidden', !open);
+        iconOpen?.classList.toggle('hidden', open);
+        iconClose?.classList.toggle('hidden', !open);
+      }
+
+      toggle?.addEventListener('click', () => {
+        const isOpen = toggle.getAttribute('aria-expanded') === 'true';
+        setMenuOpen(!isOpen);
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && toggle?.getAttribute('aria-expanded') === 'true') {
+          setMenuOpen(false);
+          toggle.focus();
+        }
+      });
+
+      mobileNav?.querySelectorAll('a').forEach((link) => {
+        link.addEventListener('click', () => setMenuOpen(false));
+      });
+    </script>
   </body>
 </html>

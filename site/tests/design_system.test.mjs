@@ -66,4 +66,16 @@ describe('Design System Foundations', () => {
     const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
     assert.ok(!emojiRegex.test(content), 'LiveClusterStats.astro should not contain emojis');
   });
+
+  it('BaseLayout.astro includes responsive mobile nav, active route state, skip link, and family link', () => {
+    const baseLayoutPath = path.join(siteDir, 'src', 'layouts', 'BaseLayout.astro');
+    const content = fs.readFileSync(baseLayoutPath, 'utf-8');
+
+    assert.ok(content.includes('id="mobile-nav-toggle"'), 'BaseLayout.astro should include mobile-nav-toggle button');
+    assert.ok(content.includes('id="mobile-nav"'), 'BaseLayout.astro should include mobile-nav drawer');
+    assert.ok(content.includes('aria-current='), 'BaseLayout.astro should include aria-current on active route links');
+    assert.ok(content.includes('href="#main-content"'), 'BaseLayout.astro should include skip-to-content link');
+    assert.ok(content.includes('id="main-content"'), 'BaseLayout.astro should include id="main-content" on <main>');
+    assert.ok(content.includes('/family'), 'BaseLayout.astro should include /family link in navigation');
+  });
 });

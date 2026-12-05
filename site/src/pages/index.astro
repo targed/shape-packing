@@ -3,6 +3,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import PackingVisual from '../components/PackingVisual.astro';
 import LiveClusterStats from '../components/LiveClusterStats.astro';
 import RecentlyUpdated from '../components/RecentlyUpdated.astro';
+import { parseFamilySlug } from '../lib/visualization/shape_badge';
+import { parseShapeToken } from '../lib/visualization/render_packing';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -21,6 +23,12 @@ const showcaseList = [
 ].filter(Boolean);
 
 const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
+
+function buildProblemId(item: any): string {
+  const innerToken = item.inner_shape || parseFamilySlug(item.problem_family).inner;
+  const containerToken = item.container_shape || parseFamilySlug(item.problem_family).container;
+  return `${item.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`;
+}
 ---
 
 <BaseLayout title="Home | Shape Packing Geometric Benchmark">
@@ -46,7 +54,7 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
           <div class="flex flex-wrap items-center gap-3 pt-2">
             <a
               href={`${base}/results`}
-              class="px-5 py-2.5 rounded-md bg-blueprint hover:bg-blueprint-dark text-white font-semibold text-sm transition-colors flex items-center gap-2"
+              class="px-5 py-2.5 rounded-md bg-blueprint-dark hover:bg-blueprint text-white font-semibold text-sm transition-colors flex items-center gap-2"
             >
               <span>Explore Benchmark Results</span>
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -96,7 +104,7 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
                       aria-selected={idx === 0 ? "true" : "false"}
                       class={`px-2 py-1 rounded-md text-[11px] font-mono transition-colors border cursor-pointer ${
                         idx === 0
-                          ? 'bg-blueprint text-white border-blueprint font-semibold'
+                          ? 'bg-blueprint-dark text-white border-blueprint font-semibold'
                           : 'bg-surface-elevated text-slate-400 hover:text-slate-200 border-hairline'
                       } hero-showcase-tab-btn`}
                       data-target-idx={idx}
@@ -159,7 +167,10 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {new_bests.slice(0, 4).map((nb: any) => (
-            <div class="bg-canvas border border-cadmium/30 rounded-md p-4 space-y-2.5">
+            <a
+              href={`${base}/problem?id=${encodeURIComponent(buildProblemId(nb))}`}
+              class="block bg-canvas border border-cadmium/30 hover:border-cadmium/60 rounded-md p-4 space-y-2.5 transition-colors"
+            >
               <div class="flex items-center justify-between">
                 <span class="font-mono font-semibold text-sm text-slate-200">{nb.problem_family}</span>
                 <span class="text-xs font-mono font-bold text-cadmium bg-cadmium/10 border border-cadmium/20 px-2 py-0.5 rounded-sm">
@@ -180,7 +191,7 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
                   <span>{nb.diff ? nb.diff.toFixed(5) : '-'}</span>
                 </div>
               </div>
-            </div>
+            </a>
           ))}
         </div>
       </div>
@@ -201,7 +212,10 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {priority_targets.slice(0, 4).map((pt: any) => (
-            <div class="bg-surface border border-hairline rounded-lg p-4 space-y-2.5">
+            <a
+              href={`${base}/problem?id=${encodeURIComponent(buildProblemId(pt))}`}
+              class="block bg-surface border border-hairline hover:border-blueprint/50 rounded-lg p-4 space-y-2.5 transition-colors"
+            >
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-blueprint-light bg-blueprint/10 border border-blueprint/20 px-2 py-0.5 rounded-sm">
                   Rank #{pt.priority_rank}
@@ -213,7 +227,7 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
                 <span>Density:</span>
                 <span class="text-blueprint-light font-semibold">{pt.density ? pt.density.toFixed(4) : 'N/A'}</span>
               </div>
-            </div>
+            </a>
           ))}
         </div>
       </div>
@@ -247,9 +261,9 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
           <div class="w-10 h-10 rounded-md bg-surface-elevated border border-hairline text-blueprint-light flex items-center justify-center font-mono font-bold text-sm">
             01
           </div>
-          <h3 class="font-display text-lg font-bold text-white group-hover:text-blueprint-light transition-colors">Results &amp; Analytics Dashboard</h3>
+          <h2 class="font-display text-lg font-bold text-white group-hover:text-blueprint-light transition-colors">Results &amp; Analytics Dashboard</h2>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Filter attempted runs, explore {summary.total_new_bests || 33} record-beating metrics, and compare solver performance against literature references.
+            Filter attempted runs, explore {summary.total_new_bests ?? 0} record-beating metrics, and compare solver performance against literature references.
           </p>
         </div>
         <span class="text-xs font-mono font-semibold text-blueprint-light flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">Browse Results &rarr;</span>
@@ -260,7 +274,7 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
           <div class="w-10 h-10 rounded-md bg-surface-elevated border border-hairline text-blueprint-light flex items-center justify-center font-mono font-bold text-sm">
             02
           </div>
-          <h3 class="font-display text-lg font-bold text-white group-hover:text-blueprint-light transition-colors">System Architecture</h3>
+          <h2 class="font-display text-lg font-bold text-white group-hover:text-blueprint-light transition-colors">System Architecture</h2>
           <p class="text-xs text-slate-300 leading-relaxed">
             Deep dive into the Python auto-researcher orchestrator loop, Rust solver integration, and SAT polygon verification algorithms.
           </p>
@@ -273,9 +287,9 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
           <div class="w-10 h-10 rounded-md bg-surface-elevated border border-hairline text-blueprint-light flex items-center justify-center font-mono font-bold text-sm">
             03
           </div>
-          <h3 class="font-display text-lg font-bold text-white group-hover:text-blueprint-light transition-colors">Problem Family Catalog</h3>
+          <h2 class="font-display text-lg font-bold text-white group-hover:text-blueprint-light transition-colors">Problem Family Catalog</h2>
           <p class="text-xs text-slate-300 leading-relaxed">
-            Dedicated requirement specifications and target bounds for 80 distinct polygon families including Triangles, Squares, Tans, and Pentagons.
+            Dedicated requirement specifications and target bounds for {summary.total_families} distinct shape families including Triangles, Squares, Tans, and Pentagons.
           </p>
         </div>
         <span class="text-xs font-mono font-semibold text-blueprint-light flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">View Family Catalog &rarr;</span>
@@ -289,28 +303,46 @@ const showcaseItems = showcaseList.length > 0 ? showcaseList : solvedProblems;
     const tabs = document.querySelectorAll<HTMLButtonElement>('.hero-showcase-tab-btn');
     const panels = document.querySelectorAll<HTMLElement>('.hero-showcase-panel');
 
-    tabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const targetIdx = tab.getAttribute('data-target-idx');
-        if (targetIdx === null) return;
+    const tabList = Array.from(tabs);
 
-        tabs.forEach((t) => {
-          t.setAttribute('aria-selected', 'false');
-          t.className = 'px-2 py-1 rounded-md text-[11px] font-mono transition-colors border cursor-pointer bg-surface-elevated text-slate-400 hover:text-slate-200 border-hairline hero-showcase-tab-btn';
-        });
+    function activateTab(tab: HTMLButtonElement) {
+      const targetIdx = tab.getAttribute('data-target-idx');
+      if (targetIdx === null) return;
 
-        tab.setAttribute('aria-selected', 'true');
-        tab.className = 'px-2 py-1 rounded-md text-[11px] font-mono transition-colors border cursor-pointer bg-blueprint text-white border-blueprint font-semibold hero-showcase-tab-btn';
+      tabList.forEach((t) => {
+        t.setAttribute('aria-selected', 'false');
+        t.className = 'px-2 py-1 rounded-md text-[11px] font-mono transition-colors border cursor-pointer bg-surface-elevated text-slate-400 hover:text-slate-200 border-hairline hero-showcase-tab-btn';
+      });
 
-        panels.forEach((p, idx) => {
-          if (String(idx) === targetIdx) {
-            p.classList.remove('hidden');
-            p.classList.add('block');
-          } else {
-            p.classList.add('hidden');
-            p.classList.remove('block');
-          }
-        });
+      tab.setAttribute('aria-selected', 'true');
+      tab.className = 'px-2 py-1 rounded-md text-[11px] font-mono transition-colors border cursor-pointer bg-blueprint-dark text-white border-blueprint font-semibold hero-showcase-tab-btn';
+
+      panels.forEach((p, idx) => {
+        if (String(idx) === targetIdx) {
+          p.classList.remove('hidden');
+          p.classList.add('block');
+        } else {
+          p.classList.add('hidden');
+          p.classList.remove('block');
+        }
+      });
+    }
+
+    tabList.forEach((tab, idx) => {
+      tab.addEventListener('click', () => activateTab(tab));
+      tab.addEventListener('keydown', (e) => {
+        if (tabList.length === 0) return;
+        let nextIdx: number | null = null;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabList.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabList.length) % tabList.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabList.length - 1;
+        if (nextIdx !== null) {
+          e.preventDefault();
+          const targetTab = tabList[nextIdx];
+          activateTab(targetTab);
+          targetTab.focus();
+        }
       });
     });
   }

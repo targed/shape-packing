@@ -9,6 +9,20 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
 }
 
+function showExportFeedback(btn: HTMLButtonElement): void {
+  const originalLabel = btn.dataset.originalLabel || btn.textContent || '';
+  btn.dataset.originalLabel = originalLabel;
+  btn.setAttribute('aria-live', 'polite');
+  btn.textContent = 'Exported';
+  const prevTimer = Number(btn.dataset.feedbackTimer || '0');
+  if (prevTimer) window.clearTimeout(prevTimer);
+  const timer = window.setTimeout(() => {
+    btn.textContent = originalLabel;
+    delete btn.dataset.feedbackTimer;
+  }, 1500);
+  btn.dataset.feedbackTimer = String(timer);
+}
+
 export function setupPackingExportButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('.export-svg-btn').forEach((btn) => {
     if (btn.dataset.hasExportHandler === 'true') return;
@@ -46,6 +60,7 @@ export function setupPackingExportButtons(): void {
       const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
       const filename = btn.getAttribute('data-filename') || 'packing.svg';
       triggerBlobDownload(svgBlob, filename);
+      showExportFeedback(btn);
     });
   });
 
@@ -61,6 +76,7 @@ export function setupPackingExportButtons(): void {
       const jsonBlob = new Blob([jsonPayload], { type: 'application/json;charset=utf-8' });
       const filename = btn.getAttribute('data-filename') || 'packing.json';
       triggerBlobDownload(jsonBlob, filename);
+      showExportFeedback(btn);
     });
   });
 }

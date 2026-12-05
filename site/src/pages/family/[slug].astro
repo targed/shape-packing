@@ -38,7 +38,11 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
     <div class="border-b border-hairline pb-6 space-y-4">
       <!-- Breadcrumb -->
       <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
-        <a href={`${base}/results`} class="hover:text-blueprint transition-colors text-slate-300">Results</a>
+        <a href={`${base}/results`} class="hover:text-blueprint-light transition-colors text-slate-300">Results</a>
+        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+        </svg>
+        <a href={`${base}/family`} class="hover:text-blueprint-light transition-colors text-slate-300">Families</a>
         <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
         </svg>
@@ -74,12 +78,12 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
           <span class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-slate-300">
             <strong class="text-slate-100 font-semibold">{familyProblems.length}</strong> Problems
           </span>
-          <span class="px-3 py-1.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            <strong class="text-emerald-300 font-semibold">{family.proved_optimal_count}</strong> Proved Optimal
+          <span class="px-3 py-1.5 rounded-md bg-verify/10 text-verify-light border border-verify/30">
+            <strong class="text-verify-light font-semibold">{family.proved_optimal_count}</strong> Proved Optimal
           </span>
           {newBestCount > 0 ? (
-            <span class="px-3 py-1.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/30 font-semibold">
-              <strong class="text-amber-300 font-bold">{newBestCount}</strong> Improved Bounds
+            <span class="px-3 py-1.5 rounded-md bg-cadmium/10 text-cadmium-light border border-cadmium/30 font-semibold">
+              <strong class="text-cadmium-light font-bold">{newBestCount}</strong> Improved Bounds
             </span>
           ) : (
             <span class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-slate-400">
@@ -137,7 +141,7 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
         <details class="group bg-surface border border-hairline rounded-lg overflow-hidden transition-all">
           <summary class="flex items-center justify-between p-4 cursor-pointer select-none bg-surface hover:bg-surface-elevated transition-colors text-xs font-mono font-semibold text-slate-200">
             <div class="flex items-center gap-2.5">
-              <svg class="w-4 h-4 text-blueprint transition-transform group-open:rotate-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg class="w-4 h-4 text-blueprint-light transition-transform group-open:rotate-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
               </svg>
               <span>REQUIREMENT SPECIFICATION: {family.name.toUpperCase()} ({family.slug})</span>
@@ -156,22 +160,6 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
     )}
 
     <!-- Benchmark Results Table -->
-    <section class="space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-lg font-bold text-slate-100 tracking-tight">Benchmark Results Table</h2>
-          <p class="text-xs text-slate-400 mt-0.5">
-            Numerical comparison metrics, verification statuses, and reference links for all family instances.
-          </p>
-        </div>
-        <span class="font-mono text-xs text-slate-400">
-          Showing {familyProblems.length} Instances
-        </span>
-      </div>
-      <ResultsTable problems={familyProblems} limit={500} />
-    </section>
-
-    <!-- Live Coordinator N=1..100 Instances -->
     <section
       id="family-live-root"
       data-inner={String(innerToken).toUpperCase()}
@@ -180,39 +168,19 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
       data-base={base}
       class="space-y-4"
     >
-      <div class="flex items-center justify-between">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h2 class="text-lg font-bold text-slate-100 tracking-tight">Live Coordinator Instances (N=1..100)</h2>
+          <h2 class="text-lg font-bold text-slate-100 tracking-tight">Benchmark Results Table</h2>
           <p class="text-xs text-slate-400 mt-0.5">
-            Dynamically fetched from the coordinator database. Click any instance to inspect its live bounds and geometry.
+            Numerical comparison metrics, verification statuses, and live coordinator updates for all family instances.
           </p>
         </div>
-        <span id="family-live-status" class="font-mono text-xs text-slate-400">
-          Connecting to coordinator...
-        </span>
+        <div class="flex items-center gap-3 font-mono text-xs text-slate-400">
+          <span id="family-live-status">Connecting to coordinator...</span>
+          <span>Showing {familyProblems.length} Instances</span>
+        </div>
       </div>
-
-      <div class="overflow-x-auto rounded-lg border border-hairline bg-surface">
-        <table class="w-full text-left text-xs text-slate-300">
-          <thead class="bg-surface-elevated uppercase text-slate-400 font-mono text-[11px] border-b border-hairline">
-            <tr>
-              <th class="px-4 py-2.5">Problem</th>
-              <th class="px-3 py-2.5 text-center">Status</th>
-              <th class="px-4 py-2.5 text-right">Reference (s)</th>
-              <th class="px-4 py-2.5 text-right">Best (s)</th>
-              <th class="px-4 py-2.5 text-right">Attempts</th>
-              <th class="px-4 py-2.5 text-center">Inspector</th>
-            </tr>
-          </thead>
-          <tbody id="family-live-tbody" class="divide-y divide-hairline">
-            <tr>
-              <td colspan="6" class="px-4 py-6 text-center text-xs font-mono text-slate-400">
-                Loading live instances from coordinator...
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <ResultsTable problems={familyProblems} limit={500} />
     </section>
   </div>
 </BaseLayout>

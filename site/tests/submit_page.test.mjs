@@ -62,4 +62,23 @@ describe('Community Submission Page (/submit)', () => {
     assert.ok(controller.includes("Authorization: `Bearer ${creds.secret}`"), 'Sends Bearer worker token on submit');
     assert.ok(controller.includes('validateCoordinatorUrl'), 'Validates coordinator endpoint URL');
   });
+
+  it('snapshots latestReceiptSvg and auto-detects problem hints on pasted_input', () => {
+    const controller = fs.readFileSync(submitControllerPath, 'utf-8');
+    assert.ok(controller.includes('latestReceiptSvg'), 'submit_page.ts snapshots latestReceiptSvg for receipt download');
+    assert.ok(
+      !controller.includes("buildItemFromSource(text, 'pasted_input', true)"),
+      'submit_page.ts must not unconditionally pass true for useFormProblem on pasted_input'
+    );
+  });
+
+  it('places Paste Coordinates or Drop Files before Credit & attribution and includes batch progress + cancel controls', () => {
+    const content = fs.readFileSync(submitPagePath, 'utf-8');
+    const pasteIdx = content.indexOf('Paste Coordinates or Drop Files');
+    const creditIdx = content.indexOf('Credit &');
+    assert.ok(pasteIdx !== -1 && creditIdx !== -1, 'Both Paste Coordinates or Drop Files and Credit & sections exist');
+    assert.ok(pasteIdx < creditIdx, 'Paste Coordinates or Drop Files appears before Credit & attribution section');
+    assert.ok(content.includes('id="submit-batch-progress"'), 'submit.astro includes #submit-batch-progress');
+    assert.ok(content.includes('id="btn-cancel-batch"'), 'submit.astro includes #btn-cancel-batch');
+  });
 });

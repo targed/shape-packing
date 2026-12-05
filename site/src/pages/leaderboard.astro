@@ -6,15 +6,15 @@ import LiveClusterStats from '../components/LiveClusterStats.astro';
 import fs from 'node:fs';
 import path from 'node:path';
 
-let totalAttempts = 0;
-let totalRecords = 0;
+let summary: Record<string, any> = {};
 try {
   const siteData = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/data/site_data.json'), 'utf-8'));
-  totalAttempts = siteData.summary?.total_slurm_attempts || 0;
-  totalRecords = siteData.summary?.total_new_bests || 0;
+  summary = siteData.summary || {};
 } catch {
   // Graceful fallback if data file is absent
 }
+const totalAttempts = summary.total_attempts ?? summary.total_slurm_attempts ?? 0;
+const totalRecords = summary.total_new_bests ?? 0;
 ---
 
 <BaseLayout title="Volunteer Leaderboard | Shape Packing Grid">
@@ -30,7 +30,12 @@ try {
       </p>
     </div>
 
-    <LiveClusterStats initialAttempts={totalAttempts} initialRecords={totalRecords} />
+    <LiveClusterStats
+      familiesCount={summary.total_families}
+      problemsCount={summary.total_problems}
+      initialAttempts={totalAttempts}
+      initialRecords={totalRecords}
+    />
 
     <LeaderboardTable />
   </div>

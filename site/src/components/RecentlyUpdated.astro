@@ -81,7 +81,7 @@ function formatDelta(diff: number | null | undefined): string {
                       {formatDelta(r.diff)}
                     </span>
                   ) : (
-                    <span class="text-slate-500">-</span>
+                    <span class="text-slate-400">-</span>
                   )}
                 </td>
                 <td class="px-4 py-2.5 text-center font-mono">
@@ -108,15 +108,6 @@ function formatDelta(diff: number | null | undefined): string {
   const statusIndicator = document.getElementById('recent-status-indicator');
   const refreshBtn = document.getElementById('btn-refresh-recent');
 
-  function escapeHtml(str: string): string {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
-  }
-
   let pollTimer: number | null = null;
 
   function formatDeltaJs(diff: number | null | undefined): string {
@@ -127,6 +118,7 @@ function formatDelta(diff: number | null | undefined): string {
   }
 
   async function updateRecent() {
+    if (document.hidden) return;
     const res = await fetchRecentSolutions(10);
     const now = new Date().toLocaleTimeString();
 
@@ -191,9 +183,14 @@ function formatDelta(diff: number | null | undefined): string {
           tbody.appendChild(tr);
         }
       }
+    } else if (res.ok && Array.isArray(res.data) && res.data.length === 0) {
+      if (statusIndicator) {
+        statusIndicator.textContent = 'Live: 0 recent solutions';
+        statusIndicator.className = 'text-[11px] text-verify-light font-mono';
+      }
     } else {
       if (statusIndicator) {
-        statusIndicator.textContent = 'Snapshot Mode \u2022 ' + now;
+        statusIndicator.textContent = 'Offline: Snapshot Mode';
         statusIndicator.className = 'text-[11px] text-slate-400 font-mono';
       }
     }
@@ -201,10 +198,30 @@ function formatDelta(diff: number | null | undefined): string {
     scheduleNext();
   }
 
-  function scheduleNext() {
-    if (pollTimer) clearTimeout(pollTimer);
-    pollTimer = window.setTimeout(updateRecent, 12000);
+  function stopPolling() {
+    if (pollTimer !== null) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
   }
+
+  function scheduleNext() {
+    stopPolling();
+    if (!document.hidden) {
+      pollTimer = window.setTimeout(updateRecent, 12000);
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopPolling();
+    } else {
+      updateRecent();
+    }
+  });
+
+  window.addEventListener('pagehide', stopPolling);
+  window.addEventListener('beforeunload', stopPolling);
 
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => {

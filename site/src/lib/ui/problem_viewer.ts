@@ -36,6 +36,44 @@ function setText(id: string, value: string): void {
   if (el) el.textContent = value;
 }
 
+let cachedStaticProblems: Record<string, ProblemDetail> | null = null;
+let retryListenerBound = false;
+
+async function lookupStaticProblem(problemId: string): Promise<ProblemDetail | null> {
+  if (!cachedStaticProblems) {
+    try {
+      const res = await fetch(`${getBasePath()}/static-problems.json`);
+      if (res.ok) {
+        cachedStaticProblems = (await res.json()) as Record<string, ProblemDetail>;
+      } else {
+        cachedStaticProblems = {};
+      }
+    } catch {
+      cachedStaticProblems = {};
+    }
+  }
+  return (
+    cachedStaticProblems[problemId] ||
+    cachedStaticProblems[problemId.toUpperCase()] ||
+    null
+  );
+}
+
+function showUnavailableState(message: string): void {
+  setText('pv-subtitle', 'Unable to load problem metadata');
+  const stage = document.getElementById('pv-svg-stage');
+  if (stage) {
+    const box = document.createElement('div');
+    box.className = 'text-xs font-mono text-slate-400 text-center p-6';
+    box.textContent = message;
+    stage.replaceChildren(box);
+  }
+  const retryBtn = document.getElementById('pv-retry');
+  if (retryBtn) {
+    retryBtn.classList.remove('hidden');
+  }
+}
+
 function renderProblemDetail(prob: ProblemDetail): void {
   const base = getBasePath();
   const slug = toFamilySlug(prob.inner_token, prob.container_token);
@@ -65,6 +103,16 @@ function renderProblemDetail(prob: ProblemDetail): void {
   if (famLink) {
     famLink.href = `${base}/family/${encodeURIComponent(slug)}`;
     famLink.textContent = slug;
+  }
+
+  const contributeLink = document.getElementById('pv-contribute-link') as HTMLAnchorElement | null;
+  if (contributeLink) {
+    contributeLink.href = `${base}/contribute?family=${encodeURIComponent(slug)}`;
+  }
+
+  const submitLink = document.getElementById('pv-submit-link') as HTMLAnchorElement | null;
+  if (submitLink) {
+    submitLink.href = `${base}/submit?family=${encodeURIComponent(slug)}&n=${encodeURIComponent(String(prob.n))}`;
   }
 
   const stage = document.getElementById('pv-svg-stage');
@@ -109,6 +157,15 @@ export async function initProblemViewer(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   const problemId = (params.get('id') || '').trim();
   const statusBanner = document.getElementById('pv-fetch-status');
+  const retryBtn = document.getElementById('pv-retry');
+
+  if (retryBtn && !retryListenerBound) {
+    retryListenerBound = true;
+    retryBtn.addEventListener('click', () => {
+      void initProblemViewer();
+    });
+  }
+  retryBtn?.classList.add('hidden');
 
   if (!problemId) {
     setText('pv-title', 'No Problem Selected');
@@ -130,15 +187,29 @@ export async function initProblemViewer(): Promise<void> {
     window.clearTimeout(timer);
 
     if (!res.ok) {
+      const staticProb = await lookupStaticProblem(problemId);
+      if (staticProb) {
+        renderProblemDetail(staticProb);
+        if (statusBanner) statusBanner.textContent = 'Offline snapshot (coordinator unreachable)';
+        return;
+      }
       if (statusBanner) statusBanner.textContent = `Coordinator returned HTTP ${res.status}`;
+      showUnavailableState(`Coordinator returned HTTP ${res.status} and no offline snapshot was found for ${problemId}.`);
       return;
     }
     const prob = (await res.json()) as ProblemDetail;
     renderProblemDetail(prob);
     if (statusBanner) statusBanner.textContent = 'Live coordinator data';
   } catch (err: unknown) {
+    const staticProb = await lookupStaticProblem(problemId);
+    if (staticProb) {
+      renderProblemDetail(staticProb);
+      if (statusBanner) statusBanner.textContent = 'Offline snapshot (coordinator unreachable)';
+      return;
+    }
     const msg = err instanceof Error ? err.message : String(err);
     if (statusBanner) statusBanner.textContent = `Coordinator unreachable (${msg})`;
+    showUnavailableState(`Coordinator unreachable (${msg}) and no offline snapshot was found for ${problemId}.`);
   }
 }
 

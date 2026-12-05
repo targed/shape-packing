@@ -18,7 +18,7 @@
       <div id="canvas-inspect-banner" class="hidden shrink-0 pointer-events-auto flex items-center gap-2 bg-surface-elevated/95 backdrop-blur-sm px-2.5 py-1 rounded-md border border-blueprint/40 text-xs font-mono text-blueprint-light">
         <span class="w-1.5 h-1.5 rounded-sm bg-blueprint-light"></span>
         <span>Inspecting History</span>
-        <button id="btn-resume-live" class="ml-1 px-2 py-0.5 rounded-md bg-blueprint hover:bg-blueprint-dark text-white font-semibold text-[10px] cursor-pointer transition">
+        <button id="btn-resume-live" class="compact-btn min-h-[28px] ml-1 px-2.5 py-1 rounded-md bg-blueprint-dark hover:bg-blueprint text-white font-semibold text-[10px] cursor-pointer transition">
           Resume Live
         </button>
       </div>
@@ -43,7 +43,7 @@
       <span class="w-1.5 h-1.5 rounded-sm bg-blueprint-light"></span>
       Continuous Wasm Oscilloscope
     </span>
-    <span class="text-slate-500">Cartesian (x, y, &theta;)</span>
+    <span class="text-slate-400">Cartesian (x, y, &theta;)</span>
   </div>
 </div>
 
@@ -67,6 +67,14 @@
   const inspectBanner = document.getElementById('canvas-inspect-banner');
   const resumeLiveBtn = document.getElementById('btn-resume-live');
   const ctx = canvas?.getContext('2d');
+  const LOGICAL_SIZE = 400;
+  const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  if (canvas && ctx) {
+    canvas.width = LOGICAL_SIZE * dpr;
+    canvas.height = LOGICAL_SIZE * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const supportsWasmWorkers = typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined';
 
   let currentInnerToken: string | number = '3';
   let currentContainerToken: string | number = 'CIRCLE';
@@ -103,8 +111,8 @@
 
   function drawEmptyCanvas() {
     if (!ctx || !canvas) return;
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = LOGICAL_SIZE;
+    const h = LOGICAL_SIZE;
     ctx.clearRect(0, 0, w, h);
 
     // Drafting coordinate grid lines in rgba(255, 255, 255, 0.05)
@@ -146,8 +154,16 @@
     ctx.fillStyle = '#64748b';
     ctx.font = '12px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
+    if (!supportsWasmWorkers) {
+      if (statusLabel) statusLabel.textContent = 'Unsupported Browser';
+      ctx.fillText('BROWSER UNSUPPORTED', w / 2, h / 2 - 10);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      ctx.fillText('Web Workers and WebAssembly are required', w / 2, h / 2 + 12);
+      return;
+    }
     ctx.fillText('STANDBY // OSCILLOSCOPE IDLE', w / 2, h / 2 - 10);
-    ctx.fillStyle = '#475569';
+    ctx.fillStyle = '#94a3b8';
     ctx.font = '11px "IBM Plex Mono", monospace';
     ctx.fillText('Start cruncher to stream packing states', w / 2, h / 2 + 12);
   }
@@ -177,8 +193,8 @@
 
     if (!ctx || !canvas) return;
 
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = LOGICAL_SIZE;
+    const h = LOGICAL_SIZE;
 
     ctx.clearRect(0, 0, w, h);
 
@@ -351,7 +367,7 @@
       ctx.textAlign = 'center';
       const shapeDesc = `${n || ''} ${currentInnerToken} in ${currentContainerToken}`;
       ctx.fillText(`OPTIMIZING: ${shapeDesc}`, w / 2, h / 2 - 8);
-      ctx.fillStyle = '#475569';
+      ctx.fillStyle = '#94a3b8';
       ctx.font = '10px "IBM Plex Mono", monospace';
       ctx.fillText('Searching configuration space...', w / 2, h / 2 + 14);
     } else {

@@ -27,6 +27,7 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
 
     // Breadcrumb
     assert.ok(content.includes('/results'), 'Includes breadcrumb link to /results');
+    assert.ok(content.includes('/family'), 'Includes breadcrumb link to /family');
     assert.ok(content.includes('family.slug'), 'Includes family slug in breadcrumb');
 
     // Shape badge
@@ -67,6 +68,7 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
 
     // Instant search input
     assert.ok(content.includes('id="family-search"'), 'Includes family search input');
+    assert.ok(content.includes('id="clear-family-search"'), 'Includes clear family search button');
     assert.ok(content.includes('bg-surface-elevated'), 'Search input uses bg-surface-elevated');
     assert.ok(content.includes('border-hairline'), 'Search input uses border-hairline');
     assert.ok(content.includes('rounded-md'), 'Search input uses rounded-md');

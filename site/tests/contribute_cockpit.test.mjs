@@ -30,8 +30,8 @@ describe('Volunteer Contributor Cockpit (Task 6)', () => {
     assert.ok(content.includes('reconfigure'), 'Option 1 includes reconfigure command');
     assert.ok(content.includes('autostart enable'), 'Option 1 includes autostart enable command');
     assert.ok(
-      content.includes('bg-blueprint hover:bg-blueprint-dark text-white rounded-md font-semibold text-xs'),
-      'Download button styled with bg-blueprint hover:bg-blueprint-dark text-white rounded-md font-semibold text-xs'
+      content.includes('bg-blueprint-dark hover:bg-blueprint text-white rounded-md font-semibold text-xs'),
+      'Download button styled with bg-blueprint-dark hover:bg-blueprint text-white rounded-md font-semibold text-xs'
     );
 
     // Option 2: In-Browser Web Cruncher
@@ -66,8 +66,7 @@ describe('Volunteer Contributor Cockpit (Task 6)', () => {
 
     // High-contrast start button
     assert.ok(
-      content.includes('bg-emerald-600 hover:bg-emerald-500 text-white font-bold') ||
-      content.includes('bg-verify hover:bg-emerald-600 text-white font-bold'),
+      content.includes('bg-emerald-700 hover:bg-emerald-600 text-white font-bold'),
       'Start button uses high-contrast emerald text-white font-bold rounded-md'
     );
     assert.ok(content.includes('id="btn-start"'), 'Includes btn-start element');
@@ -168,5 +167,37 @@ describe('Volunteer Contributor Cockpit (Task 6)', () => {
     );
     assert.ok(layoutContent.includes('http-equiv="Content-Security-Policy"'), 'BaseLayout defines CSP meta tag');
     assert.ok(layoutContent.includes('name="referrer"'), 'BaseLayout defines referrer policy meta tag');
+  });
+
+  it('has balanced div tags in template, dynamic base wasm URL, and keepalive deregister on beforeunload', () => {
+    const content = fs.readFileSync(contributePagePath, 'utf-8');
+    const templatePart = content.split('<script>')[0] || content;
+    const divOpens = (templatePart.match(/<div\b/g) || []).length;
+    const divCloses = (templatePart.match(/<\/div>/g) || []).length;
+    assert.equal(divOpens, divCloses, `Expected balanced <div> tags (${divOpens} opens vs ${divCloses} closes)`);
+
+    assert.ok(
+      !content.includes('/shape-packing/wasm/packer_rs_bg.wasm'),
+      'contribute.astro must not hardcode /shape-packing/wasm/packer_rs_bg.wasm'
+    );
+    assert.ok(content.includes('data-base={base}'), 'contribute.astro exposes data-base on #web-cruncher');
+    assert.ok(content.includes('keepalive: true'), 'deregister uses keepalive: true for beforeunload');
+  });
+
+  it('places #web-cruncher before CLI instructions and wraps advanced settings in collapsed <details>', () => {
+    const content = fs.readFileSync(contributePagePath, 'utf-8');
+
+    const cruncherIdx = content.indexOf('id="web-cruncher"');
+    const option1Idx = content.indexOf('Option 1: Standalone Worker (Fastest)');
+    assert.ok(cruncherIdx !== -1 && option1Idx !== -1, 'Both #web-cruncher and Option 1 exist');
+    assert.ok(cruncherIdx < option1Idx, '#web-cruncher appears before the CLI instructions section');
+
+    const detailsStart = content.indexOf('<details id="contribute-advanced-settings"');
+    const detailsEnd = content.indexOf('</details>', detailsStart);
+    assert.ok(detailsStart !== -1 && detailsEnd !== -1, '<details id="contribute-advanced-settings"> exists and is closed');
+    const detailsBlock = content.slice(detailsStart, detailsEnd);
+    assert.ok(detailsBlock.includes('id="worker-server-url"'), 'Advanced drawer wraps #worker-server-url');
+    assert.ok(detailsBlock.includes('id="worker-batch-size"'), 'Advanced drawer wraps #worker-batch-size');
+    assert.ok(detailsBlock.includes('id="worker-pacing"'), 'Advanced drawer wraps #worker-pacing');
   });
 });

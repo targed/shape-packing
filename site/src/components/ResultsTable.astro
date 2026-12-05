@@ -33,24 +33,75 @@ interface Problem {
 interface Props {
   problems: Problem[];
   limit?: number;
+  clientPaginated?: boolean;
 }
 
-const { problems, limit } = Astro.props;
-const displayProblems = typeof limit === 'number' ? problems.slice(0, limit) : problems;
+const { problems, limit, clientPaginated = false } = Astro.props;
+const displayProblems = clientPaginated
+  ? problems.slice(0, 50)
+  : (typeof limit === 'number' ? problems.slice(0, limit) : problems);
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+const compactIndex = clientPaginated
+  ? problems.map((p) => {
+      const innerToken = p.inner_shape || parseFamilySlug(p.problem_family).inner;
+      const containerToken = p.container_shape || parseFamilySlug(p.problem_family).container;
+      const id = `${p.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`;
+      return {
+        id,
+        problem_family: p.problem_family,
+        N: p.N,
+        inner_token: innerToken,
+        container_token: containerToken,
+        known_value: p.known_value ?? null,
+        our_best_metric: p.our_best_metric ?? null,
+        our_best_s: p.our_best_s ?? null,
+        diff: p.diff ?? null,
+        closeness_pct: p.closeness_pct ?? null,
+        status: p.status,
+        attempted: Boolean(p.attempted),
+        comparison_status: p.comparison_status,
+        tier: p.tier || 'benchmark',
+        priority_rank: p.priority_rank ?? null,
+        has_solution: Boolean(p.solution),
+        source_url: p.source_url ?? null,
+        source_note: p.source_note ?? null,
+      };
+    })
+  : null;
 ---
 
 <div class="w-full space-y-4">
   <div class="overflow-x-auto rounded-lg border border-hairline bg-surface/80">
-    <table class="w-full text-left text-sm text-slate-300">
+    <table class="w-full text-left text-sm text-slate-300" data-base={base}>
       <thead class="bg-canvas/90 text-xs uppercase text-slate-400 border-b border-hairline tracking-wider">
         <tr>
           <th scope="col" class="px-4 py-3.5 font-semibold">Family</th>
-          <th scope="col" class="px-3 py-3.5 font-semibold text-center">N</th>
+          <th scope="col" class="px-3 py-3.5 font-semibold text-center" aria-sort="none">
+            <button type="button" class="sort-col-btn inline-flex items-center justify-center gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider" data-sort-key="N">
+              <span>N</span>
+              <span class="sort-indicator text-[10px] text-slate-400" aria-hidden="true"></span>
+            </button>
+          </th>
           <th scope="col" class="px-4 py-3.5 font-semibold text-center">Benchmark Status</th>
-          <th scope="col" class="px-4 py-3.5 font-semibold text-right">Previous Best</th>
-          <th scope="col" class="px-4 py-3.5 font-semibold text-right">Verified Best</th>
-          <th scope="col" class="px-4 py-3.5 font-semibold text-center">Solver Result &amp; Gap</th>
+          <th scope="col" class="px-4 py-3.5 font-semibold text-right" aria-sort="none">
+            <button type="button" class="sort-col-btn inline-flex items-center justify-end gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider ml-auto" data-sort-key="known">
+              <span>Previous Best</span>
+              <span class="sort-indicator text-[10px] text-slate-400" aria-hidden="true"></span>
+            </button>
+          </th>
+          <th scope="col" class="px-4 py-3.5 font-semibold text-right" aria-sort="none">
+            <button type="button" class="sort-col-btn inline-flex items-center justify-end gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider ml-auto" data-sort-key="best">
+              <span>Verified Best</span>
+              <span class="sort-indicator text-[10px] text-slate-400" aria-hidden="true"></span>
+            </button>
+          </th>
+          <th scope="col" class="px-4 py-3.5 font-semibold text-center" aria-sort="none">
+            <button type="button" class="sort-col-btn inline-flex items-center justify-center gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider" data-sort-key="diff">
+              <span>Solver Result &amp; Gap</span>
+              <span class="sort-indicator text-[10px] text-slate-400" aria-hidden="true"></span>
+            </button>
+          </th>
           <th scope="col" class="px-4 py-3.5 font-semibold text-right">Visual / Ref</th>
         </tr>
       </thead>
@@ -60,10 +111,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           const containerToken = p.container_shape || parseFamilySlug(p.problem_family).container;
           const isCadmium = p.comparison_status === 'NEW_BEST';
           const badgeSvg = generateShapeBadgeSvg(innerToken, containerToken, isCadmium);
+          const problemId = `${p.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`;
 
           return (
             <tr
-              class={`hover:bg-surface-hover/50 transition-colors group ${isCadmium ? 'bg-amber-500/5' : ''}`}
+              class={`hover:bg-surface-hover/50 transition-colors group ${isCadmium ? 'bg-cadmium/5' : ''}`}
+              data-problem-id={problemId}
               data-family={p.problem_family}
               data-status={p.status}
               data-tier={p.tier || 'benchmark'}
@@ -76,9 +129,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <td class="px-4 py-3 font-sans font-medium text-slate-200">
                 <div class="flex items-center gap-2.5">
                   <div class="w-5 h-5 shrink-0 flex items-center justify-center" set:html={badgeSvg} />
-                  <a href={`${base}/family/${p.problem_family}`} class="hover:text-blueprint transition-colors flex items-center gap-1 font-medium text-slate-200">
+                  <a href={`${base}/family/${p.problem_family}`} class="hover:text-blueprint-light transition-colors flex items-center gap-1 font-medium text-slate-200">
                     <span>{p.problem_family}</span>
-                    <svg class="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-blueprint" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg class="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-blueprint-light" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                     </svg>
                   </a>
@@ -99,17 +152,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <!-- Benchmark Status -->
               <td class="px-4 py-3 text-center font-sans">
                 {p.status === 'proved_optimal' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify-light border border-verify/30">
                     Proved Optimal
                   </span>
                 )}
                 {p.status === 'best_known' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/30">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30">
                     Best Known
                   </span>
                 )}
                 {p.status === 'trivial' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-elevated text-slate-400 border border-hairline">
                     Trivial
                   </span>
                 )}
@@ -119,7 +172,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                   </span>
                 )}
                 {p.status !== 'proved_optimal' && p.status !== 'best_known' && p.status !== 'trivial' && p.status !== 'frontier' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cadmium/10 text-cadmium-light border border-cadmium/30">
                     {p.status}
                   </span>
                 )}
@@ -130,15 +183,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                 {p.known_value !== null && p.known_value !== undefined ? (
                   <span>{p.known_value.toFixed(5)}</span>
                 ) : (
-                  <span class="text-slate-500 font-mono">-</span>
+                  <span class="text-slate-400 font-mono">-</span>
                 )}
               </td>
 
               <!-- Our Best Metric -->
-              <td class="px-4 py-3 text-right font-mono tabular-nums">
+              <td class="px-4 py-3 text-right font-mono tabular-nums" data-live-cell="best_s">
                 {p.our_best_metric !== null && p.our_best_metric !== undefined ? (
                   <div class="flex flex-col items-end">
-                    <span class={p.comparison_status === 'NEW_BEST' ? 'text-amber-300 font-bold' : p.comparison_status === 'matches_best_known' ? 'text-emerald-400 font-semibold' : 'text-sky-300'}>
+                    <span class={p.comparison_status === 'NEW_BEST' ? 'text-cadmium-light font-bold' : p.comparison_status === 'matches_best_known' ? 'text-verify-light font-semibold' : 'text-blueprint-light'}>
                       s = {p.our_best_metric.toFixed(5)}
                     </span>
                     {p.our_best_s && (
@@ -146,23 +199,23 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                     )}
                   </div>
                 ) : (
-                  <span class="text-slate-500 font-mono">-</span>
+                  <span class="text-slate-400 font-mono">-</span>
                 )}
               </td>
 
               <!-- Solver Result & Gap -->
-              <td class="px-4 py-3 text-center font-sans">
+              <td class="px-4 py-3 text-center font-sans" data-live-cell="status">
                 {p.comparison_status === 'NEW_BEST' && (
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-cadmium/20 text-cadmium-light border border-cadmium/40">
                       NEW BEST
                     </span>
-                    <span class="text-[10px] font-mono text-amber-300 tabular-nums">{p.diff !== null ? p.diff.toFixed(5) : ''}</span>
+                    <span class="text-[10px] font-mono text-cadmium-light tabular-nums">{p.diff !== null ? p.diff.toFixed(5) : ''}</span>
                   </div>
                 )}
                 {p.comparison_status === 'matches_best_known' && (
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify-light border border-verify/30">
                       Matches Previous Best
                     </span>
                     <span class="text-[10px] font-mono text-slate-400 tabular-nums">100.0% match</span>
@@ -170,21 +223,21 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                 )}
                 {p.comparison_status === 'worse_than_best_known' && (
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-slate-300 border border-hairline">
                       Attempted
                     </span>
-                    <span class="text-[10px] font-mono text-sky-400 tabular-nums">
+                    <span class="text-[10px] font-mono text-blueprint-light tabular-nums">
                       {p.diff !== null ? `+${p.diff.toFixed(5)}` : ''} ({p.closeness_pct ? `${p.closeness_pct.toFixed(1)}%` : ''})
                     </span>
                   </div>
                 )}
                 {p.comparison_status === 'unattempted' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-900 text-slate-400 border border-slate-800">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-slate-400 border border-hairline">
                     Unattempted
                   </span>
                 )}
                 {p.comparison_status === 'no_best_known' && p.attempted && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/30">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30">
                     Solved
                   </span>
                 )}
@@ -196,91 +249,143 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                   {p.solution && (
                     <button
                       type="button"
-                      class="solution-popover-trigger inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-medium text-blueprint-light bg-blueprint/10 border border-blueprint/30 hover:bg-blueprint/20 hover:border-blueprint/50 transition-colors cursor-pointer [&>*]:pointer-events-none"
+                      class="solution-popover-trigger compact-btn min-h-[28px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-blueprint-light bg-blueprint/10 border border-blueprint/30 hover:bg-blueprint/20 hover:border-blueprint/50 transition-colors cursor-pointer [&>*]:pointer-events-none"
+                      data-problem-id={problemId}
+                      data-has-solution="yes"
                       data-family={p.problem_family}
                       data-n={p.N}
                       data-status={p.status}
                       data-comparison={p.comparison_status}
                       data-metric={p.our_best_metric ?? p.solution.final_metric ?? p.solution.S ?? ''}
-                      data-solution={JSON.stringify({
-                        S: p.solution.S,
-                        N: p.solution.N,
-                        inner_token: p.solution.inner_token ?? p.inner_shape,
-                        container_token: p.solution.container_token ?? p.container_shape,
-                        final_metric: p.solution.final_metric,
-                        values: p.solution.values
-                      })}
-                      aria-label={`Preview solution vector for ${p.problem_family} N=${p.N}`}
+                      aria-label={`Preview solution plate for ${p.problem_family} N=${p.N}`}
                     >
-                      <svg class="w-3 h-3 text-blueprint" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg class="w-3 h-3 text-blueprint-light" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                       </svg>
                       <span>Plate</span>
                     </button>
                   )}
+                  <a
+                    href={`${base}/problem?id=${encodeURIComponent(problemId)}`}
+                    class="compact-btn min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-slate-300 bg-surface-elevated border border-hairline hover:bg-surface-hover hover:text-white transition-colors"
+                    title={`Inspect ${p.problem_family} N=${p.N}`}
+                  >
+                    Inspect
+                  </a>
                   {p.source_url ? (
                     <a
                       href={p.source_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       title={p.source_note || 'Reference Page'}
-                      class="text-xs text-slate-400 hover:text-white transition-colors underline underline-offset-2 font-sans"
+                      class="compact-btn inline-flex items-center min-h-[28px] px-2.5 py-1 text-xs text-slate-400 hover:text-white transition-colors underline underline-offset-2 font-sans"
                     >
                       Ref &rarr;
                     </a>
                   ) : (
-                    <span class="text-slate-500 font-mono">-</span>
+                    <span class="text-slate-400 font-mono">-</span>
                   )}
                 </div>
               </td>
             </tr>
           );
         })}
+        <tr id="results-empty-state" class="hidden">
+          <td colspan="7" class="px-4 py-8 text-center font-mono text-xs text-slate-400">
+            No problems match the active filters.
+            <button
+              id="empty-reset-filters"
+              type="button"
+              class="ml-2 px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-slate-200 cursor-pointer"
+            >
+              Reset all filters
+            </button>
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>
 </div>
 
-<!-- Instant Solution Preview Hover Popover Container -->
+{compactIndex && (
+  <script
+    type="application/json"
+    id="results-compact-index"
+    set:html={JSON.stringify(compactIndex).replace(/</g, '\\u003c')}
+  />
+)}
+
+<!-- Accessible Solution Preview Modal -->
 <div
-  id="solution-hover-popover"
-  role="tooltip"
-  class="solution-popover fixed z-50 pointer-events-none opacity-0 invisible transition-opacity duration-150 w-72 bg-surface/95 border border-hairline rounded-lg p-3.5 space-y-2.5 backdrop-blur-md text-left"
+  id="solution-preview-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="popover-title"
+  data-base={base}
+  class="hidden fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 backdrop-blur-sm p-4"
 >
-  <div class="flex items-center justify-between border-b border-hairline pb-2">
-    <div class="flex items-center gap-1.5 min-w-0">
-      <span id="popover-badge-icon" class="w-4 h-4 shrink-0 flex items-center justify-center"></span>
-      <span id="popover-title" class="font-mono text-xs text-white font-semibold truncate"></span>
+  <div class="w-full max-w-sm bg-surface border border-hairline rounded-lg p-4 space-y-3 text-left">
+    <div class="flex items-center justify-between gap-2 border-b border-hairline pb-2.5">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span id="popover-badge-icon" class="w-4 h-4 shrink-0 flex items-center justify-center"></span>
+        <span id="popover-title" class="font-mono text-xs text-white font-semibold truncate"></span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="popover-status-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold shrink-0"></span>
+        <button
+          type="button"
+          id="modal-close-preview"
+          class="px-2 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-slate-300 hover:text-white font-mono text-[11px] cursor-pointer transition-colors"
+          aria-label="Close plate preview"
+        >
+          Close
+        </button>
+      </div>
     </div>
-    <span id="popover-status-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold shrink-0"></span>
-  </div>
 
-  <div class="w-full aspect-square relative flex items-center justify-center bg-canvas border border-hairline rounded-md p-2 overflow-hidden">
-    <div class="absolute top-1.5 left-2 pointer-events-none font-mono text-[9px] text-slate-400 tracking-wider select-none z-10">
-      (0, 0)
+    <div class="w-full aspect-square relative flex items-center justify-center bg-canvas border border-hairline rounded-md p-2 overflow-hidden">
+      <div class="absolute top-1.5 left-2 pointer-events-none font-mono text-[9px] text-slate-400 tracking-wider select-none z-10">
+        (0, 0)
+      </div>
+      <div id="popover-dimensions" class="absolute bottom-1.5 right-2 pointer-events-none font-mono text-[9px] text-slate-400 tracking-wider select-none z-10">
+        0.00 x 0.00
+      </div>
+      <div id="popover-svg-container" class="w-full h-full flex items-center justify-center"></div>
     </div>
-    <div id="popover-dimensions" class="absolute bottom-1.5 right-2 pointer-events-none font-mono text-[9px] text-slate-400 tracking-wider select-none z-10">
-      0.00 &times; 0.00
-    </div>
-    <div id="popover-svg-container" class="w-full h-full flex items-center justify-center"></div>
-  </div>
 
-  <div class="flex items-center justify-between text-[11px] font-mono text-slate-300 pt-0.5">
-    <div>
-      <span class="text-slate-400">Metric: </span>
-      <span id="popover-metric" class="font-semibold text-white"></span>
+    <div class="flex items-center justify-between text-[11px] font-mono text-slate-300 pt-0.5">
+      <div>
+        <span class="text-slate-400">Metric: </span>
+        <span id="popover-metric" class="font-semibold text-white"></span>
+      </div>
+      <a
+        id="modal-inspect-link"
+        href={`${base}/problem`}
+        class="text-blueprint-light hover:text-white underline underline-offset-2 font-semibold"
+      >
+        Inspect Problem &rarr;
+      </a>
     </div>
-    <div class="text-emerald-400 font-semibold text-[10px]">Verified Plate</div>
   </div>
 </div>
 
 <script>
-  import { renderSolutionSvgHtml } from '../lib/visualization/render_packing';
+  import { renderSolutionSvgHtml, inverseFriedmanMetric } from '../lib/visualization/render_packing';
   import { parseFamilySlug, generateShapeBadgeSvg } from '../lib/visualization/shape_badge';
-import { parseShapeToken } from '../lib/visualization/render_packing';
 
-  const popover = document.getElementById('solution-hover-popover');
+  interface StaticProblemRecord {
+    id: string;
+    n: number;
+    inner_token: string;
+    container_token: string;
+    best_s?: number | null;
+    coordinates?: number[];
+  }
+
+  const modal = document.getElementById('solution-preview-modal');
+  const closeBtn = document.getElementById('modal-close-preview') as HTMLButtonElement | null;
+  const inspectLink = document.getElementById('modal-inspect-link') as HTMLAnchorElement | null;
   const popoverTitle = document.getElementById('popover-title');
   const popoverStatus = document.getElementById('popover-status-badge');
   const popoverDim = document.getElementById('popover-dimensions');
@@ -288,78 +393,131 @@ import { parseShapeToken } from '../lib/visualization/render_packing';
   const popoverMetric = document.getElementById('popover-metric');
   const popoverBadgeIcon = document.getElementById('popover-badge-icon');
 
-  if (popover) {
-    document.addEventListener('mouseover', (e) => {
-      const target = (e.target as HTMLElement)?.closest('.solution-popover-trigger') as HTMLElement;
-      if (!target) return;
+  let staticProblemsCache: Record<string, StaticProblemRecord> | null = null;
+  let staticProblemsPromise: Promise<Record<string, StaticProblemRecord>> | null = null;
+  let lastFocusedTrigger: HTMLElement | null = null;
 
-      const rawSolution = target.getAttribute('data-solution');
-      if (!rawSolution) return;
+  async function loadStaticProblems(basePath: string): Promise<Record<string, StaticProblemRecord>> {
+    if (staticProblemsCache) return staticProblemsCache;
+    if (!staticProblemsPromise) {
+      staticProblemsPromise = fetch(`${basePath}/static-problems.json`)
+        .then(async (res) => {
+          if (!res.ok) return {};
+          return (await res.json()) as Record<string, StaticProblemRecord>;
+        })
+        .catch(() => ({}))
+        .then((data) => {
+          staticProblemsCache = data;
+          return data;
+        });
+    }
+    return staticProblemsPromise;
+  }
 
-      try {
-        const solution = JSON.parse(rawSolution);
-        const family = target.getAttribute('data-family') || '';
-        const n = target.getAttribute('data-n') || '';
-        const status = target.getAttribute('data-status') || '';
-        const comp = target.getAttribute('data-comparison') || '';
-        const metric = target.getAttribute('data-metric') || '';
+  function closeModal(): void {
+    if (!modal) return;
+    modal.classList.add('hidden');
+    if (lastFocusedTrigger && document.contains(lastFocusedTrigger)) {
+      lastFocusedTrigger.focus();
+    }
+    lastFocusedTrigger = null;
+  }
 
-        const rendered = renderSolutionSvgHtml(solution);
-        if (!rendered) return;
+  if (modal) {
+    const basePath = modal.getAttribute('data-base') || '';
 
-        if (popoverTitle) popoverTitle.textContent = `${family} (N=${n})`;
-        if (popoverDim) popoverDim.innerHTML = `${rendered.spanX.toFixed(2)} &times; ${rendered.spanY.toFixed(2)}`;
-        if (popoverSvg) popoverSvg.innerHTML = rendered.svgHtml;
-        if (popoverMetric) popoverMetric.textContent = metric ? `s = ${parseFloat(metric).toFixed(5)}` : 'N/A';
+    closeBtn?.addEventListener('click', closeModal);
 
-        if (popoverBadgeIcon) {
-          const tokens = parseFamilySlug(family);
-          popoverBadgeIcon.innerHTML = generateShapeBadgeSvg(tokens.inner, tokens.container, comp === 'NEW_BEST');
-        }
-
-        if (popoverStatus) {
-          if (comp === 'NEW_BEST') {
-            popoverStatus.textContent = 'NEW BEST';
-            popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/40';
-          } else if (status === 'proved_optimal') {
-            popoverStatus.textContent = 'Proved Optimal';
-            popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/40';
-          } else if (comp === 'matches_best_known') {
-            popoverStatus.textContent = 'Matches Record';
-            popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30';
-          } else {
-            popoverStatus.textContent = 'Solved';
-            popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/30';
-          }
-        }
-
-        const rect = target.getBoundingClientRect();
-        const popoverWidth = 288;
-        const popoverHeight = 330;
-        let left = rect.left - popoverWidth - 12;
-        if (left < 16) {
-          left = rect.right + 12;
-        }
-        let top = rect.top + (rect.height / 2) - (popoverHeight / 2);
-        if (top < 16) top = 16;
-        if (top + popoverHeight > window.innerHeight - 16) {
-          top = window.innerHeight - popoverHeight - 16;
-        }
-
-        popover.style.left = `${left}px`;
-        popover.style.top = `${top}px`;
-        popover.classList.remove('opacity-0', 'invisible');
-        popover.classList.add('opacity-100', 'visible');
-      } catch (err) {
-        // Ignore parse error
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        closeModal();
       }
     });
 
-    document.addEventListener('mouseout', (e) => {
-      const target = (e.target as HTMLElement)?.closest('.solution-popover-trigger') as HTMLElement;
-      if (target && (!e.relatedTarget || !target.contains(e.relatedTarget as Node))) {
-        popover.classList.add('opacity-0', 'invisible');
-        popover.classList.remove('opacity-100', 'visible');
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+        e.preventDefault();
+        closeModal();
+      }
+    });
+
+    document.addEventListener('click', async (e) => {
+      const target = (e.target as HTMLElement)?.closest('.solution-popover-trigger') as HTMLElement | null;
+      if (!target) return;
+
+      const problemId = target.getAttribute('data-problem-id') || '';
+      const family = target.getAttribute('data-family') || '';
+      const n = target.getAttribute('data-n') || '';
+      const status = target.getAttribute('data-status') || '';
+      const comp = target.getAttribute('data-comparison') || '';
+      const metric = target.getAttribute('data-metric') || '';
+
+      lastFocusedTrigger = target;
+
+      if (popoverTitle) popoverTitle.textContent = `${family} (N=${n})`;
+      if (popoverMetric) {
+        const parsedMetric = parseFloat(metric);
+        popoverMetric.textContent = Number.isFinite(parsedMetric) ? `s = ${parsedMetric.toFixed(5)}` : 'N/A';
+      }
+      if (inspectLink && problemId) {
+        inspectLink.href = `${basePath}/problem?id=${encodeURIComponent(problemId)}`;
+      }
+      if (popoverBadgeIcon) {
+        const tokens = parseFamilySlug(family);
+        popoverBadgeIcon.innerHTML = generateShapeBadgeSvg(tokens.inner, tokens.container, comp === 'NEW_BEST');
+      }
+      if (popoverStatus) {
+        if (comp === 'NEW_BEST') {
+          popoverStatus.textContent = 'NEW BEST';
+          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-cadmium/10 text-cadmium-light border border-cadmium/40 shrink-0';
+        } else if (status === 'proved_optimal') {
+          popoverStatus.textContent = 'Proved Optimal';
+          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-verify/10 text-verify-light border border-verify/40 shrink-0';
+        } else if (comp === 'matches_best_known') {
+          popoverStatus.textContent = 'Matches Record';
+          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-verify/10 text-verify-light border border-verify/30 shrink-0';
+        } else {
+          popoverStatus.textContent = 'Solved';
+          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30 shrink-0';
+        }
+      }
+
+      if (popoverDim) popoverDim.textContent = '...';
+      if (popoverSvg) {
+        const loadingEl = document.createElement('div');
+        loadingEl.className = 'text-xs font-mono text-slate-400';
+        loadingEl.textContent = 'Loading plate...';
+        popoverSvg.replaceChildren(loadingEl);
+      }
+
+      modal.classList.remove('hidden');
+      closeBtn?.focus();
+
+      const allProblems = await loadStaticProblems(basePath);
+      const prob = allProblems[problemId] || allProblems[problemId.toUpperCase()];
+      if (prob && Array.isArray(prob.coordinates) && typeof prob.best_s === 'number') {
+        const solverS = inverseFriedmanMetric(prob.best_s, prob.inner_token, prob.container_token);
+        const rendered = renderSolutionSvgHtml({
+          N: prob.n,
+          inner_token: prob.inner_token,
+          container_token: prob.container_token,
+          S: solverS,
+          final_metric: prob.best_s,
+          values: prob.coordinates,
+        });
+        if (rendered) {
+          if (popoverDim) popoverDim.textContent = `${rendered.spanX.toFixed(2)} x ${rendered.spanY.toFixed(2)}`;
+          if (popoverSvg) popoverSvg.innerHTML = rendered.svgHtml;
+          return;
+        }
+      }
+
+      if (popoverDim) popoverDim.textContent = '--';
+      if (popoverSvg) {
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'text-xs font-mono text-slate-400 text-center px-3';
+        emptyEl.textContent = 'Plate geometry unavailable for this instance.';
+        popoverSvg.replaceChildren(emptyEl);
       }
     });
   }
