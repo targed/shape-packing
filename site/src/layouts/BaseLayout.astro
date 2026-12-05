@@ -114,6 +114,13 @@ const isActive = (pathSuffix: string) => {
             Families
           </a>
           <a
+            href={`${base}/leaderboard`}
+            aria-current={isActive('/leaderboard') ? 'page' : undefined}
+            class={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${isActive('/leaderboard') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
+          >
+            Leaderboard
+          </a>
+          <a
             href={`${base}/contribute`}
             aria-current={isActive('/contribute') ? 'page' : undefined}
             class={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${isActive('/contribute') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
@@ -121,18 +128,18 @@ const isActive = (pathSuffix: string) => {
             Contribute
           </a>
           <a
-            href={`${base}/submit`}
-            aria-current={isActive('/submit') ? 'page' : undefined}
-            class={`px-3 py-1.5 rounded-md text-sm font-semibold bg-blueprint-dark hover:bg-blueprint text-white border transition-colors ${isActive('/submit') ? 'border-blueprint-light/60' : 'border-transparent'}`}
-          >
-            Submit
-          </a>
-          <a
             href={`${base}/docs`}
             aria-current={isActive('/docs') ? 'page' : undefined}
             class={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${isActive('/docs') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
           >
             Docs
+          </a>
+          <a
+            href={`${base}/submit`}
+            aria-current={isActive('/submit') ? 'page' : undefined}
+            class={`px-3 py-1.5 rounded-md text-sm font-semibold bg-blueprint-dark hover:bg-blueprint text-white border transition-colors ${isActive('/submit') ? 'border-blueprint-light/60' : 'border-transparent'}`}
+          >
+            Submit
           </a>
         </nav>
 
