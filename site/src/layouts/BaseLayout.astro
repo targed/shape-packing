@@ -33,10 +33,14 @@ const isActive = (pathSuffix: string) => {
     />
     <title>{title} | Shape Packing</title>
     <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <style is:global>
+      :root {
+        --blueprint-light: #38bdf8;
+      }
       body {
         font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
       }
@@ -54,7 +58,7 @@ const isActive = (pathSuffix: string) => {
         }
       }
       :focus-visible {
-        outline: 2px solid #38bdf8;
+        outline: 2px solid var(--blueprint-light);
         outline-offset: 2px;
       }
       @media (prefers-reduced-motion: reduce) {
@@ -81,22 +85,28 @@ const isActive = (pathSuffix: string) => {
     <!-- Header -->
     <header class="sticky top-0 z-50 backdrop-blur-md bg-canvas/90 border-b border-hairline">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <a href={`${base}/`} class="flex items-center gap-3 group">
-          <div class="w-8 h-8 rounded-md bg-surface-elevated border border-hairline flex items-center justify-center text-blueprint-light group-hover:border-blueprint/50 transition-colors">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5" />
-              <line x1="12" y1="22" x2="12" y2="15.5" />
-              <polyline points="22 8.5 12 15.5 2 8.5" />
-            </svg>
-          </div>
-          <div class="flex flex-col">
-            <div class="flex items-center gap-2">
-              <span class="font-display font-bold text-slate-100 tracking-tight text-base group-hover:text-blueprint-light transition-colors">SHAPE PACKING</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-surface border border-hairline text-slate-400">v2.4</span>
+        <div class="flex items-center gap-3">
+          <a href={`${base}/`} class="flex items-center gap-3 group">
+            <div class="w-8 h-8 rounded-md bg-surface-elevated border border-hairline flex items-center justify-center text-blueprint-light group-hover:border-blueprint/50 transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5" />
+                <line x1="12" y1="22" x2="12" y2="15.5" />
+                <polyline points="22 8.5 12 15.5 2 8.5" />
+              </svg>
             </div>
-            <span class="text-[10px] uppercase tracking-wider font-mono text-slate-400">Geometric Benchmark</span>
-          </div>
-        </a>
+            <div class="flex flex-col">
+              <span class="font-display font-bold text-slate-100 tracking-tight text-base group-hover:text-blueprint-light transition-colors">SHAPE PACKING</span>
+              <span class="text-[10px] uppercase tracking-wider font-mono text-slate-400">Geometric Benchmark</span>
+            </div>
+          </a>
+          <a
+            href={`${base}/docs/overview`}
+            aria-label="Version 2.4 system overview"
+            class="self-start mt-0.5 text-[10px] font-mono px-1.5 py-0.5 rounded-sm bg-surface border border-hairline text-slate-400 hover:text-blueprint-light hover:border-blueprint/50 transition-colors"
+          >
+            v2.4
+          </a>
+        </div>
 
         <nav aria-label="Primary" class="hidden md:flex items-center gap-1.5">
           <a
@@ -197,14 +207,7 @@ const isActive = (pathSuffix: string) => {
           aria-current={isActive('/contribute') ? 'page' : undefined}
           class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/contribute') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
         >
-          Volunteer Grid
-        </a>
-        <a
-          href={`${base}/submit`}
-          aria-current={isActive('/submit') ? 'page' : undefined}
-          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-semibold bg-blueprint-dark hover:bg-blueprint text-white border transition-colors ${isActive('/submit') ? 'border-blueprint-light/60' : 'border-transparent'}`}
-        >
-          Submit
+          Contribute
         </a>
         <a
           href={`${base}/docs`}
@@ -212,6 +215,13 @@ const isActive = (pathSuffix: string) => {
           class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/docs') ? 'text-white bg-surface-elevated border-hairline' : 'text-slate-300 border-transparent hover:text-white hover:bg-surface-elevated'}`}
         >
           Docs
+        </a>
+        <a
+          href={`${base}/submit`}
+          aria-current={isActive('/submit') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-semibold bg-blueprint-dark hover:bg-blueprint text-white border transition-colors ${isActive('/submit') ? 'border-blueprint-light/60' : 'border-transparent'}`}
+        >
+          Submit
         </a>
         <a
           href={`${base}/about`}

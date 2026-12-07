@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+  workflow_run:
+    workflows: ["Sync Azure Coordinator DB to Git"]
+    types: [completed]
+  schedule:
+    - cron: '30 6 * * *'
 
 permissions: {}
 
@@ -14,6 +19,7 @@ concurrency:
 jobs:
   build:
     name: Build Astro Site
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -80,11 +80,44 @@ describe('Volunteer Contributor Cockpit (Task 6)', () => {
 
     // Monospace session activity log
     assert.ok(content.includes('id="worker-log"'), 'Includes worker-log element');
+    assert.ok(content.includes('aria-live="polite"'), 'worker-log sets aria-live="polite"');
     assert.ok(content.includes('bg-canvas border border-hairline rounded-md'), 'Log box styled with bg-canvas and hairline border');
+
+    // Clarity & copy checks (F7)
+    assert.ok(content.includes('All Tiers (Auto Priority)'), 'Uses Auto Priority label instead of Bandit Default');
+    assert.ok(content.includes('500 attempts'), 'Spells out attempts in batch size dropdown');
+    assert.ok(
+      content.includes('Controls canvas redraw rate only; solver runs at full speed'),
+      'Includes helper text explaining Display Pacing'
+    );
+  });
+
+  it('contribute.astro locks #btn-start with disabled and aria-busy="true" before worker registration loop (F1)', () => {
+    const content = fs.readFileSync(contributePagePath, 'utf-8');
+    const fnStart = content.indexOf('async function startCrunching()');
+    const regIdx = content.indexOf('/api/v1/workers/register', fnStart);
+    assert.ok(fnStart !== -1 && regIdx !== -1, 'startCrunching and register endpoint exist');
+
+    const preLoopBlock = content.slice(fnStart, regIdx);
+    assert.ok(preLoopBlock.includes('startBtn.disabled = true'), 'Disables startBtn before worker registration loop');
+    assert.ok(
+      preLoopBlock.includes("startBtn.setAttribute('aria-busy', 'true')"),
+      'Sets aria-busy="true" on startBtn before worker registration loop'
+    );
+    assert.ok(
+      content.includes("startBtn.setAttribute('aria-busy', 'false')"),
+      'Restores aria-busy="false" when worker start completes or fails'
+    );
   });
 
   it('LivePackingCanvas.astro satisfies architectural oscilloscope canvas specifications', () => {
     const content = fs.readFileSync(liveCanvasPath, 'utf-8');
+
+    assert.ok(
+      content.includes('role="img"') && content.includes('aria-label="Live packing geometry oscilloscope"'),
+      'Live canvas exposes role="img" and descriptive aria-label'
+    );
+    assert.ok(!content.includes('#64748b'), 'Canvas placeholder text lightened from #64748b to #94a3b8');
 
     // Container and stage styling
     assert.ok(

@@ -169,6 +169,7 @@ impl CoordinatorClient {
             .timeout_connect(Duration::from_secs(5))
             .timeout_read(Duration::from_secs(15))
             .timeout_write(Duration::from_secs(10))
+            .timeout(Duration::from_secs(30))
             .build();
         Self {
             server_url,

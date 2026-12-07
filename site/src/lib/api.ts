@@ -6,6 +6,7 @@ export interface ClusterStats {
   total_workers?: number;
   total_attempts: number;
   records_broken: number;
+  tighter_bounds?: number;
   verified_solutions: number;
 }
 
@@ -115,6 +116,10 @@ export async function fetchClusterStats(
       total_workers: Number(raw.total_workers || 0),
       total_attempts: Number(raw.total_attempts ?? raw.total_cluster_attempts ?? 0),
       records_broken: Number(raw.records_broken ?? raw.total_records_broken ?? 0),
+      tighter_bounds:
+        raw.tighter_bounds !== undefined && raw.tighter_bounds !== null
+          ? Number(raw.tighter_bounds)
+          : undefined,
       verified_solutions: Number(raw.verified_solutions ?? 0),
     };
     return { ok: true, data };

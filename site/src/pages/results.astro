@@ -27,13 +27,13 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         >
           Submit Packing &rarr;
         </a>
-        <span class="inline-flex items-center px-3 py-1 rounded-md text-xs font-semibold bg-cadmium/10 text-cadmium-light border border-cadmium/40">
+        <span id="results-summary-new-bests" class="inline-flex items-center px-3 py-1 rounded-md text-xs font-semibold bg-cadmium/10 text-cadmium-light border border-cadmium/40">
           {summary.total_new_bests} Tighter Bounds
         </span>
-        <span class="inline-flex items-center px-3 py-1 rounded-md text-xs font-semibold bg-verify/10 text-verify-light border border-verify/30">
+        <span id="results-summary-matches" class="inline-flex items-center px-3 py-1 rounded-md text-xs font-semibold bg-verify/10 text-verify-light border border-verify/30">
           {summary.total_matches} Matches Previous Best
         </span>
-        <span class="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium bg-surface border border-hairline text-slate-300">
+        <span id="results-summary-attempted" class="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium bg-surface border border-hairline text-slate-300">
           {summary.total_attempted} Attempted
         </span>
       </div>
@@ -41,80 +41,78 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
     <!-- Interactive Filters for Full Table -->
     <div class="space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-bold text-white tracking-tight font-display">All Benchmark &amp; Attempted Results</h2>
-        <span class="text-xs text-slate-400 font-sans">
-          Showing: <strong id="visible-count" class="text-blueprint-light font-mono">{problems.length.toLocaleString()}</strong> / <span class="font-mono">{problems.length.toLocaleString()}</span>
-        </span>
+        <div class="flex items-center gap-3">
+          <span id="results-live-status" class="font-mono text-[11px] text-slate-400">Snapshot loaded</span>
+          <span class="text-xs text-slate-400 font-sans">
+            Showing: <strong id="visible-count" class="text-blueprint-light font-mono">{problems.length.toLocaleString()}</strong> / <span id="total-problem-count" class="font-mono">{problems.length.toLocaleString()}</span>
+          </span>
+        </div>
       </div>
 
-      <!-- Quick Filter Tabs -->
-      <div class="flex flex-wrap items-center gap-2 border-b border-hairline pb-4" role="tablist" aria-label="Filter problems by status">
+      <!-- Quick Filter Pills -->
+      <div class="flex flex-wrap items-center gap-2 border-b border-hairline pb-4" role="group" aria-label="Filter problems by status">
         <button
           type="button"
-          role="tab"
           data-tab="all"
-          aria-selected="true"
+          aria-pressed="true"
           class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-slate-600 text-white font-sans"
         >
           <span>All Problems</span>
-          <span class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-surface-elevated text-slate-300 border border-hairline tabular-nums">
+          <span id="tab-count-all" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-surface-elevated text-slate-300 border border-hairline tabular-nums">
             {problems.length.toLocaleString()}
           </span>
         </button>
 
         <button
           type="button"
-          role="tab"
           data-tab="NEW_BEST"
-          aria-selected="false"
+          aria-pressed="false"
           class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-2 cursor-pointer bg-surface/50 border-hairline text-slate-400 hover:text-cadmium-light hover:border-cadmium/40 font-sans"
         >
           <span class="w-1.5 h-1.5 rounded-md bg-cadmium shrink-0"></span>
           <span>Tighter Bounds</span>
-          <span class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-cadmium/10 text-cadmium-light border border-cadmium/30 tabular-nums">
+          <span id="tab-count-new-best" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-cadmium/10 text-cadmium-light border border-cadmium/30 tabular-nums">
             {summary.total_new_bests}
           </span>
         </button>
 
         <button
           type="button"
-          role="tab"
           data-tab="proved_optimal"
-          aria-selected="false"
+          aria-pressed="false"
           class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-2 cursor-pointer bg-surface/50 border-hairline text-slate-400 hover:text-verify-light hover:border-verify/40 font-sans"
         >
           <span class="w-1.5 h-1.5 rounded-md bg-verify shrink-0"></span>
           <span>Proved Optimal</span>
-          <span class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-verify/10 text-verify-light border border-verify/30 tabular-nums">
+          <span id="tab-count-optimal" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-verify/10 text-verify-light border border-verify/30 tabular-nums">
             {summary.proved_optimal}
           </span>
         </button>
 
         <button
           type="button"
-          role="tab"
           data-tab="priority"
-          aria-selected="false"
+          aria-pressed="false"
           class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-2 cursor-pointer bg-surface/50 border-hairline text-slate-400 hover:text-blueprint-light hover:border-blueprint/40 font-sans"
         >
           <span class="w-1.5 h-1.5 rounded-md bg-blueprint-light shrink-0"></span>
           <span>Priority Targets</span>
-          <span class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-blueprint/10 text-blueprint-light border border-blueprint/30 tabular-nums">
+          <span id="tab-count-priority" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-blueprint/10 text-blueprint-light border border-blueprint/30 tabular-nums">
             {priority_targets.length}
           </span>
         </button>
 
         <button
           type="button"
-          role="tab"
           data-tab="frontier"
-          aria-selected="false"
+          aria-pressed="false"
           class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-2 cursor-pointer bg-surface/50 border-hairline text-slate-400 hover:text-violet-300 hover:border-violet-500/40 font-sans"
         >
           <span class="w-1.5 h-1.5 rounded-md bg-violet-400 shrink-0"></span>
           <span>Frontier</span>
-          <span class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-violet-500/10 text-violet-300 border border-violet-500/30 tabular-nums">
+          <span id="tab-count-frontier" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-violet-500/10 text-violet-300 border border-violet-500/30 tabular-nums">
             {summary.frontier_problems ?? 0}
           </span>
         </button>
@@ -124,7 +122,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <div class="bg-surface/80 border border-hairline rounded-lg p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
         <div class="w-full flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <!-- Family Filter -->
-          <select id="family-filter" class="bg-canvas border border-hairline rounded-lg px-3 py-2 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas font-sans">
+          <select id="family-filter" aria-label="Filter by shape family" class="bg-canvas border border-hairline rounded-lg px-3 py-2 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas font-sans">
             <option value="">All Families ({families.length})</option>
             {families.map((f) => (
               <option value={f.slug}>{f.name} ({f.slug})</option>
@@ -132,19 +130,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           </select>
 
           <!-- Attempted Filter -->
-          <select id="attempted-filter" class="bg-canvas border border-hairline rounded-lg px-3 py-2 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas font-sans">
+          <select id="attempted-filter" aria-label="Filter by attempt status" class="bg-canvas border border-hairline rounded-lg px-3 py-2 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas font-sans">
             <option value="">All Attempt Statuses</option>
             <option value="yes">Attempted Only ({summary.total_attempted})</option>
-            <option value="NEW_BEST">Improved Bounds ({summary.total_new_bests})</option>
             <option value="matches_best_known">Matches Previous Best ({summary.total_matches})</option>
             <option value="worse_than_best_known">Attempted (With Gap)</option>
             <option value="no">Unattempted Only</option>
           </select>
 
           <!-- Ref Status Filter -->
-          <select id="status-filter" class="bg-canvas border border-hairline rounded-lg px-3 py-2 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas font-sans">
+          <select id="status-filter" aria-label="Filter by benchmark classification" class="bg-canvas border border-hairline rounded-lg px-3 py-2 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas font-sans">
             <option value="">All Benchmark Types</option>
-            <option value="proved_optimal">Proved Optimal ({summary.proved_optimal})</option>
             <option value="best_known">Best Known ({summary.best_known})</option>
             <option value="trivial">Trivial ({summary.trivial})</option>
           </select>
@@ -153,6 +149,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           <input
             type="text"
             id="search-input"
+            aria-label="Search problems by family, N, or status"
             placeholder="Search family, N, status..."
             class="bg-canvas border border-hairline rounded-lg px-3 py-2 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas font-sans"
           />
@@ -176,7 +173,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         <div class="flex items-center gap-3">
           <span id="pagination-range">Showing 1-50 of {problems.length.toLocaleString()}</span>
           <label for="page-size-select" class="text-slate-400">Per page:</label>
-          <select id="page-size-select" class="bg-canvas border border-hairline rounded-md px-2 py-1 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+          <select id="page-size-select" aria-label="Problems per page" class="bg-canvas border border-hairline rounded-md px-2 py-1 text-xs text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
             <option value="25">25</option>
             <option value="50" selected>50</option>
             <option value="100">100</option>

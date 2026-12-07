@@ -41,39 +41,11 @@ const displayProblems = clientPaginated
   ? problems.slice(0, 50)
   : (typeof limit === 'number' ? problems.slice(0, limit) : problems);
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-
-const compactIndex = clientPaginated
-  ? problems.map((p) => {
-      const innerToken = p.inner_shape || parseFamilySlug(p.problem_family).inner;
-      const containerToken = p.container_shape || parseFamilySlug(p.problem_family).container;
-      const id = `${p.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`;
-      return {
-        id,
-        problem_family: p.problem_family,
-        N: p.N,
-        inner_token: innerToken,
-        container_token: containerToken,
-        known_value: p.known_value ?? null,
-        our_best_metric: p.our_best_metric ?? null,
-        our_best_s: p.our_best_s ?? null,
-        diff: p.diff ?? null,
-        closeness_pct: p.closeness_pct ?? null,
-        status: p.status,
-        attempted: Boolean(p.attempted),
-        comparison_status: p.comparison_status,
-        tier: p.tier || 'benchmark',
-        priority_rank: p.priority_rank ?? null,
-        has_solution: Boolean(p.solution),
-        source_url: p.source_url ?? null,
-        source_note: p.source_note ?? null,
-      };
-    })
-  : null;
 ---
 
 <div class="w-full space-y-4">
   <div class="overflow-x-auto rounded-lg border border-hairline bg-surface/80">
-    <table class="w-full text-left text-sm text-slate-300" data-base={base}>
+    <table class="w-full text-left text-sm text-slate-300" data-base={base} data-index-url={clientPaginated ? `${base}/results-index.json` : undefined}>
       <thead class="bg-canvas/90 text-xs uppercase text-slate-400 border-b border-hairline tracking-wider">
         <tr>
           <th scope="col" class="px-4 py-3.5 font-semibold">Family</th>
@@ -129,7 +101,7 @@ const compactIndex = clientPaginated
               <td class="px-4 py-3 font-sans font-medium text-slate-200">
                 <div class="flex items-center gap-2.5">
                   <div class="w-5 h-5 shrink-0 flex items-center justify-center" set:html={badgeSvg} />
-                  <a href={`${base}/family/${p.problem_family}`} class="hover:text-blueprint-light transition-colors flex items-center gap-1 font-medium text-slate-200">
+                  <a href={`${base}/family/${p.problem_family}`} class="hover:text-blueprint-light transition-colors inline-flex items-center min-h-[24px] gap-1 font-medium text-slate-200">
                     <span>{p.problem_family}</span>
                     <svg class="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-blueprint-light" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -142,7 +114,7 @@ const compactIndex = clientPaginated
               <td class="px-3 py-3 text-center font-mono font-semibold text-slate-200 tabular-nums">
                 <a
                   href={`${base}/problem?id=${encodeURIComponent(`${p.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`)}`}
-                  class="hover:text-blueprint-light underline underline-offset-2"
+                  class="inline-flex items-center min-h-[24px] hover:text-blueprint-light underline underline-offset-2"
                   title="Inspect problem geometry and live status"
                 >
                   {p.N}
@@ -236,7 +208,7 @@ const compactIndex = clientPaginated
                     Unattempted
                   </span>
                 )}
-                {p.comparison_status === 'no_best_known' && p.attempted && (
+                {(p.comparison_status === 'no_best_known' || p.comparison_status === 'frontier_best') && p.attempted && (
                   <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30">
                     Solved
                   </span>
@@ -307,14 +279,6 @@ const compactIndex = clientPaginated
     </table>
   </div>
 </div>
-
-{compactIndex && (
-  <script
-    type="application/json"
-    id="results-compact-index"
-    set:html={JSON.stringify(compactIndex).replace(/</g, '\\u003c')}
-  />
-)}
 
 <!-- Accessible Solution Preview Modal -->
 <div
@@ -435,9 +399,31 @@ const compactIndex = clientPaginated
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      if (modal.classList.contains('hidden')) return;
+      if (e.key === 'Escape') {
         e.preventDefault();
         closeModal();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusables = [closeBtn, inspectLink].filter(
+          (el): el is HTMLButtonElement | HTMLAnchorElement => Boolean(el && !el.hasAttribute('disabled'))
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey) {
+          if (active === first || !modal.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (active === last || !modal.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
       }
     });
 

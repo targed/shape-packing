@@ -317,6 +317,53 @@ def load_db_solutions() -> Dict[str, Dict[str, Any]]:
     return solutions
 
 
+def _db_token_slug(tok: str) -> str:
+    spec = get_shape_spec(tok)
+    if spec is not None:
+        return spec["slug"]
+    upper = str(tok).strip().upper()
+    if upper == "TRIANGLE (ARBITRARY)":
+        return "arbitrary_triangle"
+    if upper == "ELLIPSE":
+        return "ellipse"
+    if upper == "L":
+        return "L"
+    return upper.lower()
+
+
+def load_db_problems() -> Dict[Any, Dict[str, Any]]:
+    db_path = ROOT_DIR / "shape_packing.db"
+    db_map: Dict[Any, Dict[str, Any]] = {}
+    if not db_path.exists():
+        return db_map
+
+    import sqlite3
+    try:
+        conn = sqlite3.connect(db_path)
+        rows = conn.execute(
+            """
+            SELECT id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts, density_rank
+            FROM problems
+            """
+        ).fetchall()
+        for r in rows:
+            f_slug = f"{_db_token_slug(r[1])}_in_{_db_token_slug(r[2])}"
+            info = {
+                "id": r[0],
+                "best_s": float(r[4]) if r[4] is not None else None,
+                "reference_s": float(r[5]) if r[5] is not None else None,
+                "status": r[6],
+                "tier": r[7],
+                "total_attempts": int(r[8] or 0),
+                "density_rank": float(r[9]) if r[9] is not None else None,
+            }
+            db_map[(f_slug, int(r[3]))] = info
+        conn.close()
+    except Exception as exc:
+        print(f"Warning: failed reading problems from DB: {exc}")
+    return db_map
+
+
 def load_recent_solutions(limit: int = 20) -> List[Dict[str, Any]]:
     db_path = ROOT_DIR / "shape_packing.db"
     if not db_path.exists():
@@ -467,6 +514,7 @@ def main():
 
     local_solutions = load_local_solutions()
     db_solutions = load_db_solutions()
+    db_problems = load_db_problems()
     solutions = dict(local_solutions)
     for k, sol in db_solutions.items():
         if k not in solutions:
@@ -573,12 +621,14 @@ def main():
                 pq_item = pq_dict[pk]
                 break
 
-        attempted = (sol_data is not None) or (l_stat.get("starts", 0) > 0)
+        db_prob = db_problems.get((family_slug, int(prob_n))) if prob_n is not None else None
+        db_attempts = db_prob["total_attempts"] if db_prob else 0
+        attempted = (sol_data is not None) or (l_stat.get("starts", 0) > 0) or (db_attempts > 0)
         if attempted:
             fam["attempted_count"] += 1
 
         # Comparison status & diff metric
-        our_best_metric = sol_data.get("computed_metric") if sol_data else None
+        our_best_metric = sol_data.get("computed_metric") if sol_data else (db_prob["best_s"] if db_prob else None)
         comparison_status = "unattempted"
         diff = None
         closeness_pct = None
@@ -709,11 +759,9 @@ def main():
             if attempted:
                 attempted_list.append(f_item)
 
-    # Ensure every enabled catalog family (all 197 pairs, including unverified benchmark pairs like 8_in_9)
-    # is present in site_data.json families for /submit dropdowns and /family/<slug> pages.
+    # Ensure every enabled catalog family and all N=1..100 problems (all 19,700+ pairs)
+    # are present in site_data.json for /results filtering, /submit dropdowns, and /family/<slug> pages.
     for _pid, c_inner, c_container, c_n, c_tier in iter_catalog_problems():
-        if c_n != 1:
-            continue
         inner_spec = get_shape_spec(c_inner)
         container_spec = get_shape_spec(c_container)
         f_slug = f"{inner_spec['slug']}_in_{container_spec['slug']}"
@@ -735,13 +783,116 @@ def main():
                 "attempted_count": 0,
                 "new_best_count": 0,
             }
+        fam = family_stats[f_slug]
+        entry_id = f"{f_slug}_{c_n}"
+        if entry_id in seen_ids:
+            continue
+        seen_ids.add(entry_id)
+        fam["total_problems"] += 1
+
+        stub_entry = {
+            "N": c_n,
+            "problem_family": f_slug,
+            "inner_shape": c_inner,
+            "container_shape": c_container,
+            "our_problem": f"{c_n}_{c_inner}_in_{c_container}",
+        }
+        sol_data = None
+        for pk in generate_key_variants(stub_entry):
+            if pk and pk in solutions:
+                sol_data = solutions[pk]
+                break
+        db_prob = db_problems.get((f_slug, int(c_n)))
+        known_value = db_prob["reference_s"] if db_prob and db_prob.get("reference_s") is not None else None
+        our_best_metric = sol_data.get("computed_metric") if sol_data else (db_prob["best_s"] if db_prob else None)
+        db_attempts = db_prob["total_attempts"] if db_prob else 0
+        attempted = (sol_data is not None) or (db_attempts > 0) or (our_best_metric is not None)
+        if attempted:
+            fam["attempted_count"] += 1
+
+        comparison_status = "unattempted"
+        diff = None
+        closeness_pct = None
+        if our_best_metric is not None:
+            if c_tier == "frontier" and known_value is None:
+                comparison_status = "frontier_best"
+            elif known_value is None:
+                comparison_status = "no_best_known"
+            elif our_best_metric < known_value - 1e-6:
+                comparison_status = "NEW_BEST"
+                fam["new_best_count"] += 1
+                diff = our_best_metric - known_value
+                closeness_pct = (known_value / our_best_metric) * 100.0
+            elif abs(our_best_metric - known_value) < 1e-4:
+                comparison_status = "matches_best_known"
+                diff = 0.0
+                closeness_pct = 100.0
+            else:
+                comparison_status = "worse_than_best_known"
+                diff = our_best_metric - known_value
+                closeness_pct = (known_value / our_best_metric) * 100.0 if our_best_metric > 0 else 0.0
+
+        s_val = sol_data.get("S") if sol_data and sol_data.get("S") else (
+            inverse_friedman_metric(our_best_metric, c_inner, c_container) if our_best_metric is not None else None
+        )
+        c_item = {
+            "id": entry_id,
+            "problem_family": f_slug,
+            "N": c_n,
+            "inner_shape": fam["inner_shape"],
+            "container_shape": fam["container_shape"],
+            "tier": c_tier,
+            "known_value": known_value,
+            "best_value": known_value,
+            "ref_status": "frontier" if c_tier == "frontier" else ("best_known" if known_value is not None else "unattempted"),
+            "status": "frontier" if c_tier == "frontier" else ("best_known" if known_value is not None else "unattempted"),
+            "attempted": attempted,
+            "our_best_metric": round(our_best_metric, 6) if our_best_metric is not None else None,
+            "our_best_s": round(s_val, 6) if s_val is not None else None,
+            "comparison_status": comparison_status,
+            "diff": round(diff, 6) if diff is not None else None,
+            "closeness_pct": round(closeness_pct, 2) if closeness_pct is not None else None,
+            "starts": 0,
+            "attempts": db_attempts,
+            "successes": 0,
+            "fails": 0,
+            "priority_rank": None,
+            "density": round(db_prob["density_rank"], 4) if db_prob and db_prob.get("density_rank") else None,
+            "source_url": None,
+            "source_note": "Original Frontier family (canonical quadrilateral prototype)." if c_tier == "frontier" else None,
+            "solution": sol_data,
+        }
+        problems_list.append(c_item)
+        if comparison_status == "NEW_BEST":
+            new_best_list.append(c_item)
+        elif comparison_status == "matches_best_known":
+            matches_best_list.append(c_item)
+        if attempted:
+            attempted_list.append(c_item)
 
     problems_list.sort(key=lambda p: (p["problem_family"], p["N"]))
     families_list = list(family_stats.values())
     families_list.sort(key=lambda x: x["slug"])
 
-    priority_targets = [p for p in problems_list if p.get("priority_rank") is not None]
+    priority_targets = [
+        p for p in problems_list
+        if p.get("priority_rank") is not None and p.get("comparison_status") not in ("NEW_BEST", "matches_best_known")
+    ]
     priority_targets.sort(key=lambda p: p["priority_rank"])
+    if len(priority_targets) < 25:
+        seen_pq = {p["id"] for p in priority_targets}
+        extra_candidates = [
+            p for p in problems_list
+            if p["id"] not in seen_pq
+            and p.get("known_value") is not None
+            and p.get("comparison_status") in ("unattempted", "worse_than_best_known")
+        ]
+        extra_candidates.sort(key=lambda p: (0 if not p.get("attempted") else 1, p.get("attempts", 0), p["N"]))
+        next_rank = max([p["priority_rank"] for p in priority_targets], default=0) + 1
+        for cand in extra_candidates[: 25 - len(priority_targets)]:
+            cand["priority_rank"] = next_rank
+            next_rank += 1
+            priority_targets.append(cand)
 
     def sanitize_floats(obj):
         if isinstance(obj, float):

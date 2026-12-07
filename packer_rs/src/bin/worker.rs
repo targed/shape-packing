@@ -1,13 +1,62 @@
 use clap::{Parser, Subcommand};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use packer_rs::solver::{self, SolveConfig};
 use packer_rs::worker::{autostart, config, CoordinatorClient, WorkAssignment};
 
 static RUNNING: AtomicBool = AtomicBool::new(true);
+static CONSOLE_BROKEN: AtomicBool = AtomicBool::new(false);
+static LOG_MUTEX: OnceLock<Mutex<()>> = OnceLock::new();
+const MAX_LOG_BYTES: u64 = 2 * 1024 * 1024;
+
+pub fn append_log_line_rotating(log_path: &Path, line: &str, max_bytes: u64) {
+    let lock = LOG_MUTEX.get_or_init(|| Mutex::new(()));
+    let _guard = lock.lock().ok();
+    if let Ok(meta) = std::fs::metadata(log_path) {
+        if meta.len() >= max_bytes {
+            let mut backup_os = log_path.as_os_str().to_os_string();
+            backup_os.push(".1");
+            let backup_path = PathBuf::from(backup_os);
+            let _ = std::fs::rename(log_path, &backup_path);
+        }
+    }
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)
+    {
+        let secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let _ = writeln!(file, "[{}] {}", secs, line);
+    }
+}
+
+fn log_worker_line(is_err: bool, msg: &str) {
+    append_log_line_rotating(&config::default_log_path(), msg, MAX_LOG_BYTES);
+    if CONSOLE_BROKEN.load(Ordering::Relaxed) {
+        return;
+    }
+    let write_res = if is_err {
+        let mut stderr = std::io::stderr().lock();
+        writeln!(stderr, "{}", msg)
+    } else {
+        let mut stdout = std::io::stdout().lock();
+        writeln!(stdout, "{}", msg)
+    };
+    if write_res.is_err() {
+        CONSOLE_BROKEN.store(true, Ordering::Relaxed);
+    }
+}
+
+pub fn is_auth_error(err: &str) -> bool {
+    err.contains("HTTP 401") || err.contains("HTTP 403")
+}
 
 #[derive(Parser, Debug, Clone, PartialEq, Eq)]
 #[command(
@@ -82,6 +131,7 @@ pub fn handle_autostart_action(action: &AutostartAction) -> Result<(), String> {
         AutostartAction::Enable => {
             autostart::enable_autostart()?;
             println!("[AUTOSTART] Successfully enabled worker autostart.");
+            println!("[AUTOSTART] Runtime logs will be written to: {}", config::default_log_path().display());
             Ok(())
         }
         AutostartAction::Disable => {
@@ -102,6 +152,7 @@ pub fn handle_autostart_action(action: &AutostartAction) -> Result<(), String> {
             if let Some(target) = status.target_path {
                 println!("[AUTOSTART] Target path: {}", target);
             }
+            println!("[AUTOSTART] Log path: {}", config::default_log_path().display());
             Ok(())
         }
     }
@@ -298,7 +349,7 @@ pub fn spawn_heartbeat_thread(
             }
             if last_beat.elapsed() >= interval {
                 if let Err(e) = client.send_heartbeat(&worker_id, &work_id, 0, None) {
-                    eprintln!("[HEARTBEAT WARNING] Failed to ping coordinator: {}", e);
+                    log_worker_line(true, &format!("[HEARTBEAT WARNING] Failed to ping coordinator: {}", e));
                 }
                 last_beat = Instant::now();
             }
@@ -354,10 +405,10 @@ pub fn run_worker_cycle_with_options(
     match client.lease_work_filtered(worker_id, cores, 300, tier, family) {
         Ok(Some(assignment)) => {
             *backoff = Duration::from_secs(2);
-            println!(
+            log_worker_line(false, &format!(
                 "[WORK] Leased {} (N={}, shape={}, attempts={})",
                 assignment.problem, assignment.n, assignment.shape, assignment.attempts
-            );
+            ));
 
             let hb_stop = Arc::new(AtomicBool::new(false));
             let hb_handle = spawn_heartbeat_thread(
@@ -391,10 +442,10 @@ pub fn run_worker_cycle_with_options(
                 assignment.attempts,
                 best_s_opt,
             ) {
-                eprintln!(
+                log_worker_line(true, &format!(
                     "[HEARTBEAT WARNING] Failed to report completed attempts to coordinator: {}",
                     e
-                );
+                ));
             }
 
             let is_improvement = match assignment.target_s {
@@ -403,7 +454,7 @@ pub fn run_worker_cycle_with_options(
             };
 
             if is_improvement {
-                println!("[RECORD] Found improved metric s={:.8}!", result.final_metric);
+                log_worker_line(false, &format!("[RECORD] Found improved metric s={:.8}!", result.final_metric));
                 match client.submit_solution(
                     worker_id,
                     Some(&assignment.work_id),
@@ -413,50 +464,50 @@ pub fn run_worker_cycle_with_options(
                 ) {
                     Ok(resp) => {
                         if resp.record_broken {
-                            println!(
+                            log_worker_line(false, &format!(
                                 "[RECORD ACCEPTED] Coordinator confirmed new record for {}! (status: {})",
                                 assignment.problem, resp.status
-                            );
+                            ));
                         } else if resp.verified {
-                            println!(
+                            log_worker_line(false, &format!(
                                 "[SOLUTION ACCEPTED] Coordinator verified solution for {}. (status: {})",
                                 assignment.problem, resp.status
-                            );
+                            ));
                         } else {
-                            println!(
+                            log_worker_line(false, &format!(
                                 "[SOLUTION REJECTED] Coordinator response: status={}, message={}",
                                 resp.status,
                                 resp.message.as_deref().unwrap_or("no details")
-                            );
+                            ));
                         }
                     }
                     Err(e) => {
-                        eprintln!(
+                        log_worker_line(true, &format!(
                             "[SUBMIT ERROR] Failed to submit solution for {}: {}",
                             assignment.problem, e
-                        );
+                        ));
                     }
                 }
             } else if has_valid_packing {
-                println!(
+                log_worker_line(false, &format!(
                     "[WORK] Found packing with s={:.8}, but did not improve current target (target_s={:?}). Skipping submission.",
                     result.final_metric, assignment.target_s
-                );
+                ));
             } else {
-                println!(
+                log_worker_line(false, &format!(
                     "[WORK] No valid packing found for {} in {} attempts.",
                     assignment.problem, assignment.attempts
-                );
+                ));
             }
 
             Ok(true)
         }
         Ok(None) => {
             *backoff = Duration::from_secs(2);
-            println!(
+            log_worker_line(false, &format!(
                 "[IDLE] No work available. Retrying in {}s...",
                 idle_duration.as_secs()
-            );
+            ));
             let sleep_end = Instant::now() + idle_duration;
             while Instant::now() < sleep_end && running.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(100).min(idle_duration));
@@ -464,11 +515,11 @@ pub fn run_worker_cycle_with_options(
             Ok(false)
         }
         Err(e) => {
-            eprintln!(
+            log_worker_line(true, &format!(
                 "[NETWORK WARNING] Error contacting coordinator: {}. Backing off for {}s...",
                 e,
                 backoff.as_secs()
-            );
+            ));
             let sleep_end = Instant::now() + *backoff;
             while Instant::now() < sleep_end && running.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(100).min(*backoff));
@@ -613,13 +664,14 @@ fn main() {
     // 5. Connect and register with coordinator
     let client = CoordinatorClient::new(config.server_url.clone())
         .with_worker_secret(config.worker_secret.clone());
-    println!(
-        "[STARTUP] Registering worker with coordinator at {} (username: {}, cores: {}, mode: {})...",
+    log_worker_line(false, &format!(
+        "[STARTUP] Registering worker with coordinator at {} (username: {}, cores: {}, mode: {}, log: {})...",
         config.server_url,
         config.username,
         config.cores,
-        config.thread_mode.as_str()
-    );
+        config.thread_mode.as_str(),
+        config::default_log_path().display()
+    ));
 
     let mut register_backoff = Duration::from_secs(2);
     let worker_id = loop {
@@ -705,16 +757,18 @@ fn main() {
 
         let tier_cfg = config.tier.clone();
         let family_cfg = config.family.clone();
+        let uname_cfg = config.username.clone();
         let handles: Vec<_> = thread_clients
             .into_iter()
             .map(|(tid, t_client)| {
                 let t_tier = tier_cfg.clone();
                 let t_family = family_cfg.clone();
+                let t_user = uname_cfg.clone();
                 std::thread::spawn(move || {
                     let local_pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().ok();
                     let mut t_backoff = Duration::from_secs(2);
                     while RUNNING.load(Ordering::SeqCst) {
-                        let _ = run_worker_cycle_with_options(
+                        if let Err(err) = run_worker_cycle_with_options(
                             &t_client,
                             &tid,
                             1,
@@ -725,7 +779,12 @@ fn main() {
                             local_pool.as_ref(),
                             t_tier.as_deref(),
                             t_family.as_deref(),
-                        );
+                        ) {
+                            if is_auth_error(&err) {
+                                log_worker_line(true, &format!("[AUTH RECOVERY] Re-registering thread worker {} after HTTP 401/403...", tid));
+                                let _ = t_client.register(&t_user, Some(&tid), 1);
+                            }
+                        }
                     }
                     let _ = t_client.deregister(&tid);
                 })
@@ -736,16 +795,16 @@ fn main() {
             let _ = h.join();
         }
         let _ = client.deregister(&worker_id);
-        println!("[SHUTDOWN] All per-thread workers deregistered.");
+        log_worker_line(false, "[SHUTDOWN] All per-thread workers deregistered.");
     } else {
-        println!(
+        log_worker_line(false, &format!(
             "[READY] Worker {} ready in per_problem mode. Entering lease-solve crunch loop...",
             worker_id
-        );
+        ));
 
         let mut backoff = Duration::from_secs(2);
         while RUNNING.load(Ordering::SeqCst) {
-            let _ = run_worker_cycle_with_options(
+            if let Err(err) = run_worker_cycle_with_options(
                 &client,
                 &worker_id,
                 config.cores,
@@ -756,7 +815,17 @@ fn main() {
                 None,
                 config.tier.as_deref(),
                 config.family.as_deref(),
-            );
+            ) {
+                if is_auth_error(&err) {
+                    log_worker_line(true, "[AUTH RECOVERY] Attempting re-registration after HTTP 401/403...");
+                    if let Ok(refreshed_id) = client.register(&config.username, Some(&worker_id), config.cores) {
+                        log_worker_line(false, &format!("[AUTH RECOVERY] Re-registered worker_id: {}", refreshed_id));
+                        config.worker_id = Some(refreshed_id);
+                        config.worker_secret = client.worker_secret();
+                        let _ = config::save(cli.config.as_deref(), &config);
+                    }
+                }
+            }
         }
 
         // 7. Graceful shutdown
@@ -1290,5 +1359,32 @@ mod tests {
         let res = solve_with_optional_pool(&cfg, Some(&pool));
         assert!(res.best_s.is_finite());
         assert_eq!(res.values.len(), 9);
+    }
+
+    #[test]
+    fn test_append_log_line_rotating_creates_and_rotates() {
+        let dir = std::env::temp_dir().join(format!(
+            "sp_log_rotate_test_{}",
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let log_path = dir.join("worker.log");
+        let backup_path = dir.join("worker.log.1");
+
+        append_log_line_rotating(&log_path, "first log entry payload", 10);
+        append_log_line_rotating(&log_path, "second log entry payload", 10);
+
+        assert!(backup_path.exists(), "Rotated .1 backup file must exist");
+        let current = std::fs::read_to_string(&log_path).unwrap();
+        assert!(current.contains("second log entry payload"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_is_auth_error_detects_401_and_403() {
+        assert!(is_auth_error("Coordinator lease failed (HTTP 401): Invalid token"));
+        assert!(is_auth_error("Coordinator lease failed (HTTP 403): Forbidden"));
+        assert!(!is_auth_error("Network error leasing work: timed out"));
     }
 }

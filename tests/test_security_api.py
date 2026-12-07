@@ -463,3 +463,43 @@ def test_unattempted_problem_with_null_target_accepts_s_greater_than_10(tmp_path
     assert st_w2 == 200
     work2 = json.loads(work2_raw)
     assert work2["target_s"] == pytest.approx(12.0)
+
+
+def test_stats_tighter_bounds_and_results_live_endpoint(tmp_path, monkeypatch):
+    """Verify /api/v1/stats exposes tighter_bounds and /api/v1/results/live returns deltas and priority targets."""
+    monkeypatch.chdir(tmp_path)
+    from src.shape_packing.server.app import create_app
+    from src.shape_packing.server.database import init_db
+
+    db_path = str(tmp_path / "live_results.db")
+    conn = init_db(db_path)
+    conn.executemany(
+        """
+        INSERT INTO problems (id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts, density_rank)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            ("3_3_in_4", "3", "4", 3, 2.40, 2.50, "best_known", "benchmark", 500, 0.8),
+            ("3_10_in_6", "10", "6", 3, 3.635019, None, "unattempted", "benchmark", 1000, 0.7),
+            ("4_10_in_6", "10", "6", 4, None, 4.20, "best_known", "benchmark", 0, 0.9),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    app = create_app(db_path=db_path)
+
+    st_stats, _, raw_stats = asyncio.run(_asgi_call(app, "GET", "/api/v1/stats"))
+    assert st_stats == 200
+    stats_data = json.loads(raw_stats)
+    assert stats_data["tighter_bounds"] == 1
+
+    st_live, _, raw_live = asyncio.run(_asgi_call(app, "GET", "/api/v1/results/live"))
+    assert st_live == 200
+    live = json.loads(raw_live)
+    assert live["summary"]["total_problems"] == 3
+    assert live["summary"]["total_attempted"] == 2
+    assert live["summary"]["tighter_bounds"] == 1
+    assert {u["id"] for u in live["updates"]} == {"3_3_in_4", "3_10_in_6"}
+    assert [p["id"] for p in live["priority_targets"]] == ["4_10_in_6"]
+

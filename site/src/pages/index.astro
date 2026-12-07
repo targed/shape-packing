@@ -101,7 +101,9 @@ function buildProblemId(item: any): string {
                     <button
                       type="button"
                       role="tab"
+                      id={`hero-showcase-tab-${idx}`}
                       aria-selected={idx === 0 ? "true" : "false"}
+                      aria-controls="hero-plate-panel"
                       class={`px-2 py-1 rounded-md text-[11px] font-mono transition-colors border cursor-pointer ${
                         idx === 0
                           ? 'bg-blueprint-dark text-white border-blueprint font-semibold'
@@ -116,12 +118,11 @@ function buildProblemId(item: any): string {
               </div>
             </div>
 
-            <div id="hero-showcase-panels" class="relative">
+            <div id="hero-plate-panel" role="tabpanel" aria-labelledby="hero-showcase-tab-0" class="relative">
               {showcaseItems.map((prob: any, idx: number) => (
                 <div
                   id={`hero-showcase-panel-${idx}`}
                   class={`hero-showcase-panel ${idx === 0 ? 'block' : 'hidden'}`}
-                  role="tabpanel"
                 >
                   <PackingVisual
                     solution={prob.solution}
@@ -302,6 +303,7 @@ function buildProblemId(item: any): string {
   function initHeroShowcaseTabs() {
     const tabs = document.querySelectorAll<HTMLButtonElement>('.hero-showcase-tab-btn');
     const panels = document.querySelectorAll<HTMLElement>('.hero-showcase-panel');
+    const platePanel = document.getElementById('hero-plate-panel');
 
     const tabList = Array.from(tabs);
 
@@ -316,6 +318,9 @@ function buildProblemId(item: any): string {
 
       tab.setAttribute('aria-selected', 'true');
       tab.className = 'px-2 py-1 rounded-md text-[11px] font-mono transition-colors border cursor-pointer bg-blueprint-dark text-white border-blueprint font-semibold hero-showcase-tab-btn';
+      if (platePanel && tab.id) {
+        platePanel.setAttribute('aria-labelledby', tab.id);
+      }
 
       panels.forEach((p, idx) => {
         if (String(idx) === targetIdx) {

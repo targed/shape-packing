@@ -1,4 +1,4 @@
-import{f as y}from"./api.46xzGjiY.js";const a=document.getElementById("leaderboard-tbody"),d=document.getElementById("leaderboard-count-badge"),e=document.getElementById("btn-refresh-leaderboard");async function b(){const r=e?.querySelector("span");e&&(e.disabled=!0,e.setAttribute("aria-busy","true"),r&&(r.textContent="Refreshing..."));try{const t=await y();if(!a)return;if(!t.ok||!t.data||t.data.length===0){a.innerHTML=`
+import{f as y}from"./api.D4TDX6G9.js";const a=document.getElementById("leaderboard-tbody"),d=document.getElementById("leaderboard-count-badge"),e=document.getElementById("btn-refresh-leaderboard");async function b(){const r=e?.querySelector("span");e&&(e.disabled=!0,e.setAttribute("aria-busy","true"),r&&(r.textContent="Refreshing..."));try{const t=await y();if(!a)return;if(!t.ok||!t.data||t.data.length===0){a.innerHTML=`
           <tr>
             <td colspan="4" class="px-6 py-8 text-center text-slate-400 font-mono text-xs">
               ${t.ok?"No volunteer records registered yet. Start a native or browser worker to appear here.":"Coordinator is offline. Connect to coordinator to view live rankings."}

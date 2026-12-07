@@ -6,17 +6,22 @@ export async function getStaticPaths() {
   const docs = (await getCollection('docs')).sort(
     (a, b) => (a.data.order ?? 999) - (b.data.order ?? 999)
   );
+  const allDocs = docs.map((d) => ({
+    slug: d.slug,
+    title: d.data.title,
+  }));
   return docs.map((doc, idx) => ({
     params: { slug: doc.slug },
     props: {
       doc,
+      allDocs,
       prevDoc: idx > 0 ? docs[idx - 1] : null,
       nextDoc: idx < docs.length - 1 ? docs[idx + 1] : null,
     },
   }));
 }
 
-const { doc, prevDoc, nextDoc } = Astro.props;
+const { doc, allDocs = [], prevDoc, nextDoc } = Astro.props;
 const { Content } = await doc.render();
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -44,6 +49,25 @@ const category = docCategories[doc.slug] || 'Guide';
         <span class="text-slate-200 font-semibold">{category}</span>
       </div>
     </div>
+
+    <nav aria-label="Documentation guides" class="flex flex-wrap items-center gap-2">
+      {allDocs.map((sibling: { slug: string; title: string }) => {
+        const isCurrent = sibling.slug === doc.slug;
+        return (
+          <a
+            href={`${base}/docs/${sibling.slug}`}
+            aria-current={isCurrent ? 'page' : undefined}
+            class={`min-h-[32px] inline-flex items-center px-3 py-1 rounded-md text-xs font-mono border transition-colors ${
+              isCurrent
+                ? 'bg-blueprint-dark text-white border-blueprint font-semibold'
+                : 'bg-surface border-hairline text-slate-300 hover:text-white hover:border-blueprint/50'
+            }`}
+          >
+            {sibling.title}
+          </a>
+        );
+      })}
+    </nav>
 
     <div class="bg-surface border border-hairline rounded-lg p-6 sm:p-8">
       <article class="doc-article prose prose-invert max-w-none prose-headings:font-display prose-headings:text-slate-100 prose-headings:tracking-tight prose-p:text-slate-300 prose-p:leading-relaxed prose-a:text-blueprint-light hover:prose-a:text-blueprint prose-a:no-underline hover:prose-a:underline prose-code:text-blueprint-light prose-code:font-mono prose-code:bg-surface-elevated prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-sm prose-code:before:content-none prose-code:after:content-none prose-pre:bg-canvas prose-pre:border prose-pre:border-hairline prose-pre:rounded-lg prose-pre:p-4 prose-th:text-slate-200 prose-th:font-mono prose-th:border-b prose-th:border-hairline prose-td:text-slate-300 prose-td:border-b prose-td:border-hairline prose-hr:border-hairline prose-li:text-slate-300">

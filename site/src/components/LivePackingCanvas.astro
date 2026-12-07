@@ -4,7 +4,7 @@
 
 <div class="bg-surface border border-hairline rounded-lg p-3 space-y-2.5">
   <div class="bg-canvas border border-hairline rounded-md relative flex items-center justify-center overflow-hidden aspect-square w-full">
-    <canvas id="live-canvas" width="400" height="400" class="w-full h-full block"></canvas>
+    <canvas id="live-canvas" width="400" height="400" role="img" aria-label="Live packing geometry oscilloscope" class="w-full h-full block"></canvas>
     
     <!-- Top HUD bar (non-overlapping flex layout) -->
     <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none z-10">
@@ -151,7 +151,7 @@
     ctx.stroke();
 
     // Centered placeholder text in IBM Plex Mono font
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = '#94a3b8';
     ctx.font = '12px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
     if (!supportsWasmWorkers) {
@@ -362,7 +362,7 @@
 
     // Draw inner shapes or placeholder HUD
     if (!coordinates || coordinates.length < 3 || shapes.length === 0) {
-      ctx.fillStyle = '#64748b';
+      ctx.fillStyle = '#94a3b8';
       ctx.font = '12px "IBM Plex Mono", monospace';
       ctx.textAlign = 'center';
       const shapeDesc = `${n || ''} ${currentInnerToken} in ${currentContainerToken}`;

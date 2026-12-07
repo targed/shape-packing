@@ -1,5 +1,6 @@
+import { getDefaultCoordinatorUrl, DEFAULT_FETCH_TIMEOUT_MS } from '../api';
 import { generateShapeBadgeSvg } from '../visualization/shape_badge';
-import { parseShapeToken } from '../visualization/render_packing';
+import { inverseFriedmanMetric, parseShapeToken } from '../visualization/render_packing';
 
 interface CompactProblem {
   id: string;
@@ -22,10 +23,60 @@ interface CompactProblem {
   source_note: string | null;
 }
 
+interface LiveProblemUpdate {
+  id: string;
+  inner_token?: string;
+  container_token?: string;
+  n?: number;
+  best_s?: number | null;
+  reference_s?: number | null;
+  status?: string | null;
+  tier?: string | null;
+  total_attempts?: number | null;
+}
+
+interface LiveResultsPayload {
+  summary?: {
+    total_problems?: number;
+    total_attempted?: number;
+    tighter_bounds?: number;
+    matches_best_known?: number;
+    proved_optimal?: number;
+    verified_solutions?: number;
+    records_broken?: number;
+  };
+  priority_targets?: LiveProblemUpdate[];
+  updates?: LiveProblemUpdate[];
+}
+
 type SortKey = 'N' | 'known' | 'best' | 'diff';
 type SortDir = 'ascending' | 'descending' | 'none';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const VALID_TABS = new Set(['all', 'NEW_BEST', 'proved_optimal', 'priority', 'frontier']);
+const VALID_SORTS = new Set<SortKey>(['N', 'known', 'best', 'diff']);
+const VALID_DIRS = new Set<SortDir>(['ascending', 'descending']);
+const VALID_SIZES = new Set(['25', '50', '100', '250']);
+
+function canonicalId(n: number, innerToken: unknown, containerToken: unknown): string {
+  return `${n}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`;
+}
+
+function appendSafeBadgeSvg(container: HTMLElement, innerToken: string, containerToken: string, isCadmium: boolean): void {
+  const svgHtml = generateShapeBadgeSvg(innerToken, containerToken, isCadmium);
+  if (typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(svgHtml, 'image/svg+xml');
+    const root = doc.documentElement;
+    if (root && root.nodeName.toLowerCase() === 'svg') {
+      container.replaceChildren(document.importNode(root, true));
+      return;
+    }
+  }
+  const fallback = document.createElementNS(SVG_NS, 'svg');
+  fallback.setAttribute('width', '20');
+  fallback.setAttribute('height', '20');
+  container.replaceChildren(fallback);
+}
 
 function createChevronSvg(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -69,7 +120,7 @@ function isSafeHttpUrl(url: string | null): boolean {
 
 function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   const isCadmium = p.comparison_status === 'NEW_BEST';
-  const problemId = p.id || `${p.N}_${String(parseShapeToken(p.inner_token)).toUpperCase()}_in_${String(parseShapeToken(p.container_token)).toUpperCase()}`;
+  const problemId = p.id || canonicalId(p.N, p.inner_token, p.container_token);
 
   const tr = document.createElement('tr');
   tr.className = `hover:bg-surface-hover/50 transition-colors group${isCadmium ? ' bg-cadmium/5' : ''}`;
@@ -88,10 +139,10 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   famWrap.className = 'flex items-center gap-2.5';
   const badgeWrap = document.createElement('div');
   badgeWrap.className = 'w-5 h-5 shrink-0 flex items-center justify-center';
-  badgeWrap.innerHTML = generateShapeBadgeSvg(p.inner_token, p.container_token, isCadmium);
+  appendSafeBadgeSvg(badgeWrap, p.inner_token, p.container_token, isCadmium);
   const famLink = document.createElement('a');
   famLink.href = `${base}/family/${encodeURIComponent(p.problem_family)}`;
-  famLink.className = 'hover:text-blueprint-light transition-colors flex items-center gap-1 font-medium text-slate-200';
+  famLink.className = 'hover:text-blueprint-light transition-colors inline-flex items-center min-h-[24px] gap-1 font-medium text-slate-200';
   const famSpan = document.createElement('span');
   famSpan.textContent = p.problem_family;
   famLink.append(famSpan, createChevronSvg());
@@ -103,7 +154,7 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   tdN.className = 'px-3 py-3 text-center font-mono font-semibold text-slate-200 tabular-nums';
   const nLink = document.createElement('a');
   nLink.href = `${base}/problem?id=${encodeURIComponent(problemId)}`;
-  nLink.className = 'hover:text-blueprint-light underline underline-offset-2';
+  nLink.className = 'inline-flex items-center min-h-[24px] hover:text-blueprint-light underline underline-offset-2';
   nLink.title = 'Inspect problem geometry and live status';
   nLink.textContent = String(p.N);
   tdN.appendChild(nLink);
@@ -218,7 +269,7 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-slate-400 border border-hairline';
     badge.textContent = 'Unattempted';
     tdComp.appendChild(badge);
-  } else if (p.comparison_status === 'no_best_known' && p.attempted) {
+  } else if ((p.comparison_status === 'no_best_known' || p.comparison_status === 'frontier_best') && p.attempted) {
     const badge = document.createElement('span');
     badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30';
     badge.textContent = 'Solved';
@@ -287,6 +338,92 @@ function getSortValue(p: CompactProblem, key: SortKey): number | null {
   return null;
 }
 
+function mergeLiveUpdates(data: CompactProblem[], live: LiveResultsPayload): void {
+  const updatesById = new Map<string, LiveProblemUpdate>();
+  for (const u of live.updates || []) {
+    if (u.id) updatesById.set(String(u.id).toUpperCase(), u);
+    if (u.inner_token && u.container_token && typeof u.n === 'number') {
+      updatesById.set(canonicalId(u.n, u.inner_token, u.container_token), u);
+    }
+  }
+
+  const hasPriorityTargets = Array.isArray(live.priority_targets);
+  const priorityRankById = new Map<string, number>();
+  if (hasPriorityTargets) {
+    live.priority_targets!.forEach((pt, idx) => {
+      const rank = idx + 1;
+      if (pt.id) priorityRankById.set(String(pt.id).toUpperCase(), rank);
+      if (pt.inner_token && pt.container_token && typeof pt.n === 'number') {
+        priorityRankById.set(canonicalId(pt.n, pt.inner_token, pt.container_token), rank);
+      }
+    });
+  }
+
+  for (const p of data) {
+    const key = (p.id || canonicalId(p.N, p.inner_token, p.container_token)).toUpperCase();
+    if (hasPriorityTargets) {
+      p.priority_rank = priorityRankById.get(key) ?? null;
+    }
+
+    const u = updatesById.get(key);
+    if (!u) continue;
+
+    if (typeof u.status === 'string' && u.status.trim()) {
+      p.status = u.status.trim();
+    }
+    if (typeof u.reference_s === 'number' && Number.isFinite(u.reference_s)) {
+      p.known_value = u.reference_s;
+    }
+
+    const bestS = typeof u.best_s === 'number' && Number.isFinite(u.best_s) ? u.best_s : null;
+    const refS = typeof p.known_value === 'number' && Number.isFinite(p.known_value) ? p.known_value : null;
+
+    p.our_best_metric = bestS;
+    p.our_best_s = bestS !== null ? inverseFriedmanMetric(bestS, p.inner_token, p.container_token) : null;
+    p.attempted = Boolean(p.attempted || (typeof u.total_attempts === 'number' && u.total_attempts > 0) || bestS !== null);
+    p.has_solution = bestS !== null;
+
+    if (bestS !== null && refS !== null) {
+      if (bestS < refS - 1e-6) {
+        p.comparison_status = 'NEW_BEST';
+        p.diff = bestS - refS;
+        p.closeness_pct = bestS > 0 ? (refS / bestS) * 100.0 : null;
+      } else if (Math.abs(bestS - refS) < 1e-4) {
+        p.comparison_status = 'matches_best_known';
+        p.diff = 0;
+        p.closeness_pct = 100.0;
+      } else {
+        p.comparison_status = 'worse_than_best_known';
+        p.diff = bestS - refS;
+        p.closeness_pct = bestS > 0 ? (refS / bestS) * 100.0 : 0.0;
+      }
+    } else if (bestS !== null) {
+      p.diff = null;
+      p.closeness_pct = null;
+      p.comparison_status = p.tier === 'frontier' ? 'frontier_best' : 'no_best_known';
+    } else {
+      p.diff = null;
+      p.closeness_pct = null;
+      p.comparison_status = 'unattempted';
+    }
+  }
+}
+
+async function fetchLiveResults(): Promise<LiveResultsPayload | null> {
+  const url = `${getDefaultCoordinatorUrl()}/api/v1/results/live`;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? window.setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
+  try {
+    const res = await fetch(url, { signal: controller ? controller.signal : undefined });
+    if (!res.ok) return null;
+    return (await res.json()) as LiveResultsPayload;
+  } catch {
+    return null;
+  } finally {
+    if (timeoutId !== null) window.clearTimeout(timeoutId);
+  }
+}
+
 export function initResultsFilters(): void {
   const familyFilter = document.getElementById('family-filter') as HTMLSelectElement | null;
   const attemptedFilter = document.getElementById('attempted-filter') as HTMLSelectElement | null;
@@ -296,6 +433,17 @@ export function initResultsFilters(): void {
   const emptyResetButton = document.getElementById('empty-reset-filters') as HTMLButtonElement | null;
   const emptyStateRow = document.getElementById('results-empty-state') as HTMLTableRowElement | null;
   const visibleCountDisplay = document.getElementById('visible-count');
+  const totalCountDisplay = document.getElementById('total-problem-count');
+  const liveStatusEl = document.getElementById('results-live-status');
+  const summaryNewBestsEl = document.getElementById('results-summary-new-bests');
+  const summaryMatchesEl = document.getElementById('results-summary-matches');
+  const summaryAttemptedEl = document.getElementById('results-summary-attempted');
+  const tabCountAllEl = document.getElementById('tab-count-all');
+  const tabCountNewBestEl = document.getElementById('tab-count-new-best');
+  const tabCountOptimalEl = document.getElementById('tab-count-optimal');
+  const tabCountPriorityEl = document.getElementById('tab-count-priority');
+  const tabCountFrontierEl = document.getElementById('tab-count-frontier');
+
   const container = document.getElementById('results-table-container');
   const tabs = document.querySelectorAll<HTMLElement>('.quick-filter-tab');
   const pageSizeSelect = document.getElementById('page-size-select') as HTMLSelectElement | null;
@@ -303,25 +451,73 @@ export function initResultsFilters(): void {
   const nextBtn = document.getElementById('pagination-next') as HTMLButtonElement | null;
   const pageInfo = document.getElementById('pagination-page-info');
   const rangeInfo = document.getElementById('pagination-range');
-  const compactIndexScript = document.getElementById('results-compact-index');
   const tableEl = container?.querySelector('table');
   const tbodyEl = container?.querySelector('tbody');
   const basePath = tableEl?.getAttribute('data-base') || '';
+  const indexUrl = tableEl?.getAttribute('data-index-url') || (basePath ? `${basePath}/results-index.json` : '/results-index.json');
   const sortButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.sort-col-btn'));
 
   let compactData: CompactProblem[] | null = null;
-  if (compactIndexScript?.textContent) {
-    try {
-      compactData = JSON.parse(compactIndexScript.textContent) as CompactProblem[];
-    } catch {
-      compactData = null;
-    }
-  }
-
   let activeTab = 'all';
   let currentPage = 1;
   let sortKey: SortKey | null = null;
   let sortDir: SortDir = 'none';
+
+  function syncUrlState(): void {
+    if (typeof window === 'undefined' || typeof window.history?.replaceState !== 'function') return;
+    const params = new URLSearchParams(window.location.search);
+
+    const setOrDelete = (key: string, val: string, defaultVal = '') => {
+      if (!val || val === defaultVal) {
+        params.delete(key);
+      } else {
+        params.set(key, val);
+      }
+    };
+
+    setOrDelete('tab', activeTab, 'all');
+    setOrDelete('family', (familyFilter?.value || '').trim());
+    setOrDelete('attempted', (attemptedFilter?.value || '').trim());
+    setOrDelete('status', (statusFilter?.value || '').trim());
+    setOrDelete('q', (searchInput?.value || '').trim());
+    if (sortKey && sortDir !== 'none') {
+      params.set('sort', sortKey);
+      params.set('dir', sortDir);
+    } else {
+      params.delete('sort');
+      params.delete('dir');
+    }
+    setOrDelete('page', String(currentPage), '1');
+    setOrDelete('size', pageSizeSelect?.value || '50', '50');
+
+    const qs = params.toString();
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }
+
+  function refreshCountsUi(data: CompactProblem[]): void {
+    const total = data.length;
+    const newBests = data.filter((p) => p.comparison_status === 'NEW_BEST').length;
+    const matches = data.filter((p) => p.comparison_status === 'matches_best_known').length;
+    const attempted = data.filter((p) => p.attempted).length;
+    const optimal = data.filter((p) => (p.status || '').toLowerCase() === 'proved_optimal').length;
+    const priority = data.filter((p) => Boolean(p.priority_rank && p.priority_rank <= 25)).length;
+    const frontier = data.filter((p) => (p.tier || '').toLowerCase() === 'frontier').length;
+
+    if (totalCountDisplay) totalCountDisplay.textContent = total.toLocaleString();
+    if (summaryNewBestsEl) summaryNewBestsEl.textContent = `${newBests.toLocaleString()} Tighter Bounds`;
+    if (summaryMatchesEl) summaryMatchesEl.textContent = `${matches.toLocaleString()} Matches Previous Best`;
+    if (summaryAttemptedEl) summaryAttemptedEl.textContent = `${attempted.toLocaleString()} Attempted`;
+
+    if (tabCountAllEl) tabCountAllEl.textContent = total.toLocaleString();
+    if (tabCountNewBestEl) tabCountNewBestEl.textContent = newBests.toLocaleString();
+    if (tabCountOptimalEl) tabCountOptimalEl.textContent = optimal.toLocaleString();
+    if (tabCountPriorityEl) tabCountPriorityEl.textContent = priority.toLocaleString();
+    if (tabCountFrontierEl) tabCountFrontierEl.textContent = frontier.toLocaleString();
+  }
 
   function updateSortHeaders(): void {
     sortButtons.forEach((btn) => {
@@ -394,7 +590,6 @@ export function initResultsFilters(): void {
       let matchesAtt = true;
       if (att === 'yes') matchesAtt = rowAtt === 'yes';
       else if (att === 'no') matchesAtt = rowAtt === 'no';
-      else if (att === 'NEW_BEST') matchesAtt = rowComp === 'NEW_BEST';
       else if (att === 'matches_best_known') matchesAtt = rowComp === 'matches_best_known';
       else if (att === 'worse_than_best_known') matchesAtt = rowComp === 'worse_than_best_known';
 
@@ -477,7 +672,6 @@ export function initResultsFilters(): void {
       let matchesAtt = true;
       if (att === 'yes') matchesAtt = rowAtt === 'yes';
       else if (att === 'no') matchesAtt = rowAtt === 'no';
-      else if (att === 'NEW_BEST') matchesAtt = rowComp === 'NEW_BEST';
       else if (att === 'matches_best_known') matchesAtt = rowComp === 'matches_best_known';
       else if (att === 'worse_than_best_known') matchesAtt = rowComp === 'worse_than_best_known';
 
@@ -506,19 +700,22 @@ export function initResultsFilters(): void {
     updatePaginationUi(totalMatched, pageSize, startIdx, endIdx);
   }
 
-  function applyFilters(resetPage: boolean = true): void {
+  function applyFilters(resetPage: boolean = true, syncUrl: boolean = true): void {
     if (compactData) {
       applyCompactFilters(resetPage);
     } else {
       applyDomFilters(resetPage);
     }
+    if (syncUrl) {
+      syncUrlState();
+    }
   }
 
-  function setActiveTab(tabKey: string): void {
+  function setActiveTab(tabKey: string, resetPage: boolean = true, syncUrl: boolean = true): void {
     activeTab = tabKey;
     tabs.forEach((tab) => {
       const isSelected = tab.getAttribute('data-tab') === tabKey;
-      tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      tab.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
       tab.className = 'quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-2 cursor-pointer font-sans';
 
       if (isSelected) {
@@ -538,7 +735,7 @@ export function initResultsFilters(): void {
       }
     });
 
-    applyFilters(true);
+    applyFilters(resetPage, syncUrl);
   }
 
   sortButtons.forEach((btn) => {
@@ -603,20 +800,90 @@ export function initResultsFilters(): void {
     if (attemptedFilter) attemptedFilter.value = '';
     if (statusFilter) statusFilter.value = '';
     if (searchInput) searchInput.value = '';
+    if (pageSizeSelect) pageSizeSelect.value = '50';
     sortKey = null;
     sortDir = 'none';
     updateSortHeaders();
-    setActiveTab('all');
+    setActiveTab('all', true, true);
   }
 
   resetButton?.addEventListener('click', resetAllFilters);
   emptyResetButton?.addEventListener('click', resetAllFilters);
 
+  // Restore URL state on init
   const urlParams = new URLSearchParams(window.location.search);
-  const initialTab = urlParams.get('tab');
-  if (initialTab && ['all', 'NEW_BEST', 'proved_optimal', 'priority', 'frontier'].includes(initialTab)) {
-    setActiveTab(initialTab);
-  } else {
-    applyFilters(true);
+  const initialFam = urlParams.get('family') || '';
+  if (familyFilter && initialFam) {
+    familyFilter.value = initialFam;
   }
+  const initialAttempted = urlParams.get('attempted') || '';
+  if (attemptedFilter && initialAttempted) {
+    attemptedFilter.value = initialAttempted;
+  }
+  const initialStatus = urlParams.get('status') || '';
+  if (statusFilter && initialStatus) {
+    statusFilter.value = initialStatus;
+  }
+  const initialQuery = urlParams.get('q') || '';
+  if (searchInput && initialQuery) {
+    searchInput.value = initialQuery;
+  }
+  const initialSize = urlParams.get('size') || '';
+  if (pageSizeSelect && VALID_SIZES.has(initialSize)) {
+    pageSizeSelect.value = initialSize;
+  }
+  const initialSort = urlParams.get('sort') as SortKey | null;
+  const initialDir = urlParams.get('dir') as SortDir | null;
+  if (initialSort && VALID_SORTS.has(initialSort) && initialDir && VALID_DIRS.has(initialDir)) {
+    sortKey = initialSort;
+    sortDir = initialDir;
+    updateSortHeaders();
+  }
+  const initialPageRaw = parseInt(urlParams.get('page') || '1', 10);
+  if (Number.isFinite(initialPageRaw) && initialPageRaw >= 1) {
+    currentPage = initialPageRaw;
+  }
+  const initialTab = urlParams.get('tab') || 'all';
+  const resolvedTab = VALID_TABS.has(initialTab) ? initialTab : 'all';
+  setActiveTab(resolvedTab, false, false);
+
+  // Parallel load of compact results-index.json + live coordinator deltas
+  let pendingLivePayload: LiveResultsPayload | null = null;
+  const indexPromise = fetch(indexUrl)
+    .then(async (res) => {
+      if (!res.ok) return null;
+      return (await res.json()) as CompactProblem[];
+    })
+    .catch(() => null);
+  const livePromise = fetchLiveResults();
+
+  void indexPromise.then((loadedIndex) => {
+    if (!Array.isArray(loadedIndex)) return;
+    compactData = loadedIndex;
+    if (pendingLivePayload) {
+      mergeLiveUpdates(compactData, pendingLivePayload);
+      refreshCountsUi(compactData);
+    }
+    applyFilters(false, false);
+  });
+
+  void livePromise.then((livePayload) => {
+    if (!livePayload) {
+      if (liveStatusEl) {
+        liveStatusEl.textContent = 'Static snapshot (coordinator offline)';
+        liveStatusEl.className = 'font-mono text-[11px] text-slate-400';
+      }
+      return;
+    }
+    pendingLivePayload = livePayload;
+    if (compactData) {
+      mergeLiveUpdates(compactData, livePayload);
+      refreshCountsUi(compactData);
+      applyFilters(false, false);
+    }
+    if (liveStatusEl) {
+      liveStatusEl.textContent = 'Live coordinator synced';
+      liveStatusEl.className = 'font-mono text-[11px] text-verify-light';
+    }
+  });
 }

@@ -44,13 +44,13 @@ function formatDelta(diff: number | null | undefined): string {
     <table class="w-full text-left text-xs text-slate-300">
       <thead class="font-mono text-xs text-slate-400 border-b border-hairline bg-surface-elevated tracking-wider">
         <tr>
-          <th class="px-4 py-2.5 font-semibold">Problem</th>
-          <th class="px-3 py-2.5 text-center font-semibold">N</th>
-          <th class="px-4 py-2.5 text-right font-semibold">Solved Metric (s)</th>
-          <th class="px-4 py-2.5 text-right font-semibold">Previous Best</th>
-          <th class="px-4 py-2.5 text-right font-semibold">Improvement (Delta)</th>
-          <th class="px-4 py-2.5 text-center font-semibold">Contributor</th>
-          <th class="px-4 py-2.5 text-center font-semibold">Verified At</th>
+          <th scope="col" class="px-4 py-2.5 font-semibold">Problem</th>
+          <th scope="col" class="px-3 py-2.5 text-center font-semibold">N</th>
+          <th scope="col" class="px-4 py-2.5 text-right font-semibold">Solved Metric (s)</th>
+          <th scope="col" class="px-4 py-2.5 text-right font-semibold">Previous Best</th>
+          <th scope="col" class="px-4 py-2.5 text-right font-semibold">Improvement (Delta)</th>
+          <th scope="col" class="px-4 py-2.5 text-center font-semibold">Contributor</th>
+          <th scope="col" class="px-4 py-2.5 text-center font-semibold">Verified At</th>
         </tr>
       </thead>
       <tbody id="recent-solutions-tbody" class="divide-y divide-hairline font-mono text-xs">
@@ -104,11 +104,17 @@ function formatDelta(diff: number | null | undefined): string {
   import { fetchRecentSolutions } from '../lib/api';
 
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const container = document.getElementById('recent-solutions-container');
+  const drawer = container?.closest('details#recent-live-drawer') as HTMLDetailsElement | null;
   const tbody = document.getElementById('recent-solutions-tbody');
   const statusIndicator = document.getElementById('recent-status-indicator');
   const refreshBtn = document.getElementById('btn-refresh-recent');
 
   let pollTimer: number | null = null;
+
+  function isDrawerClosed(): boolean {
+    return Boolean(drawer && !drawer.open);
+  }
 
   function formatDeltaJs(diff: number | null | undefined): string {
     if (diff === null || diff === undefined) return '-';
@@ -118,7 +124,7 @@ function formatDelta(diff: number | null | undefined): string {
   }
 
   async function updateRecent() {
-    if (document.hidden) return;
+    if (document.hidden || isDrawerClosed()) return;
     const res = await fetchRecentSolutions(10);
     const now = new Date().toLocaleTimeString();
 
@@ -207,18 +213,28 @@ function formatDelta(diff: number | null | undefined): string {
 
   function scheduleNext() {
     stopPolling();
-    if (!document.hidden) {
+    if (!document.hidden && !isDrawerClosed()) {
       pollTimer = window.setTimeout(updateRecent, 12000);
     }
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
+    if (document.hidden || isDrawerClosed()) {
       stopPolling();
     } else {
       updateRecent();
     }
   });
+
+  if (drawer) {
+    drawer.addEventListener('toggle', () => {
+      if (drawer.open) {
+        updateRecent();
+      } else {
+        stopPolling();
+      }
+    });
+  }
 
   window.addEventListener('pagehide', stopPolling);
   window.addEventListener('beforeunload', stopPolling);
@@ -230,5 +246,9 @@ function formatDelta(diff: number | null | undefined): string {
     });
   }
 
-  updateRecent();
+  if (!isDrawerClosed()) {
+    updateRecent();
+  } else if (statusIndicator) {
+    statusIndicator.textContent = 'Paused (expand to stream)';
+  }
 </script>

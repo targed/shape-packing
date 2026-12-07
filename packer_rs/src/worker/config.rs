@@ -122,6 +122,11 @@ pub fn default_config_path() -> PathBuf {
     home_dir().join(".shape_packing_worker.json")
 }
 
+/// Returns default rotating worker log path `~/.shape_packing_worker.log`.
+pub fn default_log_path() -> PathBuf {
+    home_dir().join(".shape_packing_worker.log")
+}
+
 /// Detects default system username or fallback.
 pub fn default_system_username() -> String {
     std::env::var("USER")

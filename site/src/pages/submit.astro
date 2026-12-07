@@ -1,47 +1,14 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import fs from 'node:fs';
-import path from 'node:path';
-import { parseShapeToken } from '../lib/visualization/render_packing';
 
-const siteData = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/data/site_data.json'), 'utf-8'));
-
-function toCanonical(raw: unknown): string {
-  return String(parseShapeToken(raw)).toUpperCase();
-}
-
-const families = (siteData.families || [])
-  .map((f: any) => ({
-    slug: String(f.slug),
-    name: String(f.name),
-    inner: toCanonical(f.inner_shape),
-    container: toCanonical(f.container_shape),
-    tier: String(f.tier || 'benchmark'),
-    maxN: 100,
-  }))
-  .sort((a: any, b: any) => a.slug.localeCompare(b.slug));
-
-const snapshot: Record<string, [number | null, boolean, string]> = {};
-for (const p of siteData.problems || []) {
-  const inner = toCanonical(p.inner_shape);
-  const container = toCanonical(p.container_shape);
-  const canonicalId = `${p.N}_${inner}_in_${container}`;
-  const bestMetric = p.our_best_metric ?? p.known_value ?? null;
-  snapshot[canonicalId] = [
-    typeof bestMetric === 'number' ? bestMetric : null,
-    Boolean(p.solution),
-    String(p.status || 'unattempted'),
-  ];
-}
-
-const catalogJson = JSON.stringify({ families, snapshot });
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
 <BaseLayout
   title="Submit External Packing | Shape Packing Grid"
   description="Upload, preview, verify, and archive external 2D packing coordinates with source attribution."
 >
-  <div class="max-w-6xl mx-auto space-y-6">
+  <div id="submit-page-root" data-base={base} class="max-w-6xl mx-auto space-y-6">
     <!-- Header Plate -->
     <div class="border-b border-hairline pb-5 space-y-3">
       <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-elevated text-blueprint-light border border-hairline text-xs font-mono font-medium">
@@ -110,6 +77,8 @@ const catalogJson = JSON.stringify({ families, snapshot });
               Batch filenames like 10_CIRCLE_in_4.json or cno12.txt auto-detect problem IDs
             </div>
           </div>
+
+          <div id="submit-inline-alert" role="alert" class="hidden rounded-md border border-cadmium/50 bg-cadmium/10 px-3 py-2 text-xs font-mono text-cadmium-light"></div>
         </section>
 
         <!-- 2. Problem & Conversion Controls -->
@@ -120,15 +89,6 @@ const catalogJson = JSON.stringify({ families, snapshot });
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div class="sm:col-span-4 space-y-1">
-              <label for="submit-family-filter" class="block text-xs font-mono text-slate-300">Filter Families</label>
-              <input
-                id="submit-family-filter"
-                type="text"
-                placeholder="e.g. rhombus, circle..."
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-              />
-            </div>
             <div class="sm:col-span-6 space-y-1">
               <label for="submit-family" class="block text-xs font-mono text-slate-300">Shape Family</label>
               <select
@@ -147,32 +107,7 @@ const catalogJson = JSON.stringify({ families, snapshot });
                 class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               />
             </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="space-y-1">
-              <label for="submit-angle-unit" class="block text-xs font-mono text-slate-300">Angle Unit</label>
-              <select
-                id="submit-angle-unit"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-              >
-                <option value="rad" selected>Radians (native)</option>
-                <option value="deg">Degrees (auto-convert)</option>
-              </select>
-            </div>
-
-            <div class="space-y-1">
-              <label for="submit-scale-mode" class="block text-xs font-mono text-slate-300">Coordinate Convention</label>
-              <select
-                id="submit-scale-mode"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-              >
-                <option value="native" selected>Unit Inner Shape (native)</option>
-                <option value="unit_container">Unit Container (S=1 / Packomania)</option>
-              </select>
-            </div>
-
-            <div class="space-y-1">
+            <div class="sm:col-span-4 space-y-1">
               <label for="submit-metric-s" class="block text-xs font-mono text-slate-300">Container Metric (s)</label>
               <div class="flex gap-1.5">
                 <input
@@ -208,6 +143,45 @@ const catalogJson = JSON.stringify({ families, snapshot });
               class="w-full bg-surface-elevated border border-cadmium/40 rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cadmium-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             />
           </div>
+
+          <details id="submit-format-overrides" class="bg-canvas border border-hairline rounded-md p-3">
+            <summary class="text-xs font-mono text-slate-300 cursor-pointer select-none">
+              Conversion &amp; Family Filter Overrides (Radians, Unit Inner Shape)
+            </summary>
+            <div class="mt-3 pt-3 border-t border-hairline grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="space-y-1">
+                <label for="submit-family-filter" class="block text-xs font-mono text-slate-300">Filter Families</label>
+                <input
+                  id="submit-family-filter"
+                  type="text"
+                  placeholder="e.g. rhombus, circle..."
+                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                />
+              </div>
+
+              <div class="space-y-1">
+                <label for="submit-angle-unit" class="block text-xs font-mono text-slate-300">Angle Unit</label>
+                <select
+                  id="submit-angle-unit"
+                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                >
+                  <option value="rad" selected>Radians (native)</option>
+                  <option value="deg">Degrees (auto-convert)</option>
+                </select>
+              </div>
+
+              <div class="space-y-1">
+                <label for="submit-scale-mode" class="block text-xs font-mono text-slate-300">Coordinate Convention</label>
+                <select
+                  id="submit-scale-mode"
+                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                >
+                  <option value="native" selected>Unit Inner Shape (native)</option>
+                  <option value="unit_container">Unit Container (S=1 / Packomania)</option>
+                </select>
+              </div>
+            </div>
+          </details>
 
           <p class="text-[11px] font-mono text-slate-400">
             Visual &amp; bounding-span preview; server-side SAT overlap verification runs on submit.
@@ -408,9 +382,8 @@ const catalogJson = JSON.stringify({ families, snapshot });
     </div>
   </div>
 
-  <script type="application/json" id="submit-catalog-data" set:html={catalogJson} />
   <script>
     import { initSubmitPage } from '../lib/ui/submit_page';
-    initSubmitPage();
+    void initSubmitPage();
   </script>
 </BaseLayout>

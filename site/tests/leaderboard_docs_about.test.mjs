@@ -51,6 +51,14 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
       'Table container styled with bg-surface border border-hairline rounded-lg'
     );
 
+    // Accessible column headers (F10)
+    const thMatches = content.match(/<th\b[^>]*>/g) || [];
+    assert.equal(thMatches.length, 4, 'Leaderboard table has 4 column headers');
+    assert.ok(
+      thMatches.every((th) => th.includes('scope="col"')),
+      'Every <th> in LeaderboardTable.astro includes scope="col"'
+    );
+
     // Refresh button
     assert.ok(
       content.includes('bg-surface-elevated hover:bg-surface-hover text-slate-300 border border-hairline rounded-md font-mono text-xs'),
@@ -82,8 +90,14 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
 
     const slugContent = fs.readFileSync(docSlugPagePath, 'utf-8');
 
-    // Breadcrumbs
+    // Breadcrumbs & sibling strip (F13)
     assert.ok(slugContent.includes('Docs') && slugContent.includes('/'), 'Includes breadcrumbs Docs / <Doc Title>');
+    assert.ok(
+      slugContent.includes('aria-label="Documentation guides"') &&
+        slugContent.includes('allDocs.map') &&
+        slugContent.includes("aria-current={isCurrent ? 'page' : undefined}"),
+      'Includes horizontal sibling-doc pill strip with aria-current="page" on active guide'
+    );
 
     // High-contrast prose typography
     assert.ok(slugContent.includes('prose-headings:font-display'), 'Prose headings use font-display');

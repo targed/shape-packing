@@ -577,6 +577,17 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         cursor.execute("SELECT COALESCE(SUM(records_broken), 0) FROM workers")
         records_broken = cursor.fetchone()[0]
 
+        cursor.execute(
+            """
+            SELECT COALESCE(SUM(
+                CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL AND best_s < reference_s - 1e-6
+                     THEN 1 ELSE 0 END
+            ), 0)
+            FROM problems
+            """
+        )
+        tighter_bounds = cursor.fetchone()[0]
+
         cursor.execute("SELECT COALESCE(tier, 'benchmark'), COUNT(*) FROM problems GROUP BY COALESCE(tier, 'benchmark')")
         tier_counts = {row[0]: row[1] for row in cursor.fetchall()}
 
@@ -587,9 +598,105 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             "total_workers": total_workers,
             "total_attempts": total_attempts,
             "records_broken": records_broken,
+            "tighter_bounds": tighter_bounds,
             "verified_solutions": total_solutions,
         }
         read_cache.set("stats", payload)
+        return payload
+
+    @app.get("/api/v1/results/live", status_code=status.HTTP_200_OK)
+    def get_results_live(
+        request: Request,
+        conn: sqlite3.Connection = Depends(get_db),
+    ) -> Dict[str, Any]:
+        """Return compact live delta updates, summary counts, and priority targets for /results."""
+        _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        cached = read_cache.get("results_live")
+        if cached is not None:
+            return cached
+
+        cursor = conn.cursor()
+        counts_row = cursor.execute(
+            """
+            SELECT
+                COUNT(*),
+                COALESCE(SUM(CASE WHEN total_attempts > 0 OR best_s IS NOT NULL THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL AND best_s < reference_s - 1e-6 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL AND ABS(best_s - reference_s) < 1e-4 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN LOWER(COALESCE(status, '')) = 'proved_optimal' THEN 1 ELSE 0 END), 0)
+            FROM problems
+            """
+        ).fetchone()
+
+        total_solutions = cursor.execute("SELECT COUNT(*) FROM solutions").fetchone()[0]
+        records_broken = cursor.execute("SELECT COALESCE(SUM(records_broken), 0) FROM workers").fetchone()[0]
+
+        update_rows = cursor.execute(
+            """
+            SELECT id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts
+            FROM problems
+            WHERE total_attempts > 0 OR best_s IS NOT NULL
+            ORDER BY tier ASC, inner_token ASC, container_token ASC, n ASC
+            """
+        ).fetchall()
+        updates = [
+            dict(r)
+            if hasattr(r, "keys")
+            else {
+                "id": r[0],
+                "inner_token": r[1],
+                "container_token": r[2],
+                "n": r[3],
+                "best_s": r[4],
+                "reference_s": r[5],
+                "status": r[6],
+                "tier": r[7],
+                "total_attempts": r[8],
+            }
+            for r in update_rows
+        ]
+
+        priority_rows = cursor.execute(
+            """
+            SELECT id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts, density_rank
+            FROM problems
+            WHERE best_s IS NULL AND reference_s IS NOT NULL
+            ORDER BY total_attempts ASC, COALESCE(density_rank, 1.0) ASC, n ASC
+            LIMIT 25
+            """
+        ).fetchall()
+        priority_targets = [
+            dict(r)
+            if hasattr(r, "keys")
+            else {
+                "id": r[0],
+                "inner_token": r[1],
+                "container_token": r[2],
+                "n": r[3],
+                "best_s": r[4],
+                "reference_s": r[5],
+                "status": r[6],
+                "tier": r[7],
+                "total_attempts": r[8],
+                "density_rank": r[9],
+            }
+            for r in priority_rows
+        ]
+
+        payload = {
+            "summary": {
+                "total_problems": counts_row[0],
+                "total_attempted": counts_row[1],
+                "tighter_bounds": counts_row[2],
+                "matches_best_known": counts_row[3],
+                "proved_optimal": counts_row[4],
+                "verified_solutions": total_solutions,
+                "records_broken": records_broken,
+            },
+            "priority_targets": priority_targets,
+            "updates": updates,
+        }
+        read_cache.set("results_live", payload)
         return payload
 
     @app.get("/api/v1/problems", status_code=status.HTTP_200_OK)

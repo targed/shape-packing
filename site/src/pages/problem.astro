@@ -40,6 +40,62 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       </div>
     </div>
 
+    <!-- Quick Picker (shown when ?id= is absent) -->
+    <div id="pv-picker" class="hidden bg-surface border border-hairline rounded-lg p-5 space-y-4">
+      <div class="space-y-1">
+        <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider">
+          Jump to Problem Instance
+        </h2>
+        <p class="text-xs text-slate-400 font-mono">
+          Enter a problem ID (for example <code class="text-blueprint-light">6_3_in_3</code> or <code class="text-blueprint-light">3_in_3_6</code>) or choose a featured packing below.
+        </p>
+      </div>
+      <form id="pv-picker-form" method="get" action={`${base}/problem`} class="flex flex-col sm:flex-row gap-2.5">
+        <label for="pv-id-input" class="sr-only">Problem ID</label>
+        <input
+          id="pv-id-input"
+          name="id"
+          type="text"
+          placeholder="e.g. 3_in_3_6, 4_in_6_9, 3_10_in_6, 3_in_circle_3"
+          required
+          class="flex-1 px-3 py-2 rounded-md bg-surface-elevated border border-hairline text-xs font-mono text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blueprint"
+        />
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-md bg-blueprint hover:bg-blueprint-light text-white text-xs font-mono font-semibold cursor-pointer transition-colors shrink-0"
+        >
+          Inspect
+        </button>
+      </form>
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 mr-1">Featured:</span>
+        <a
+          href={`${base}/problem?id=3_in_3_6`}
+          class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-blueprint-light transition-colors"
+        >
+          3_in_3_6
+        </a>
+        <a
+          href={`${base}/problem?id=4_in_6_9`}
+          class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-blueprint-light transition-colors"
+        >
+          4_in_6_9
+        </a>
+        <a
+          href={`${base}/problem?id=3_10_in_6`}
+          class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-blueprint-light transition-colors"
+        >
+          3_10_in_6
+        </a>
+        <a
+          href={`${base}/problem?id=3_in_circle_3`}
+          class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-blueprint-light transition-colors"
+        >
+          3_in_circle_3
+        </a>
+      </div>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <!-- Packing Plate -->
       <div class="lg:col-span-7 packing-plate bg-surface border border-hairline rounded-lg p-5 space-y-4">
@@ -97,7 +153,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             <span id="pv-best-s" class="font-mono text-sm font-bold text-cadmium-light mt-1 block">--</span>
           </div>
           <div class="bg-surface-elevated border border-hairline rounded-md p-3">
-            <span class="block text-[10px] font-mono uppercase text-slate-400">Friedman Ref (s)</span>
+            <span class="block text-[10px] font-mono uppercase text-slate-400">Previous Best (s)</span>
             <span id="pv-ref-s" class="font-mono text-sm font-semibold text-slate-300 mt-1 block">--</span>
           </div>
         </div>

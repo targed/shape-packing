@@ -109,6 +109,18 @@ const solverPathD = solverPoints.length > 0
 
 const newBestPoints = solverPoints.filter((p) => p.comparison_status === 'NEW_BEST');
 const newBestCount = newBestPoints.length;
+
+function isTiePoint(p: Problem): boolean {
+  return (
+    p.known_value !== null &&
+    typeof p.known_value === 'number' &&
+    !isNaN(p.known_value) &&
+    p.our_best_metric !== null &&
+    typeof p.our_best_metric === 'number' &&
+    !isNaN(p.our_best_metric) &&
+    Math.abs(p.known_value - p.our_best_metric) < 1e-4
+  );
+}
 ---
 
 <div class="benchmark-curve-card bg-surface border border-hairline rounded-lg p-5 space-y-4">
@@ -132,7 +144,7 @@ const newBestCount = newBestPoints.length;
         s &in; [{minVal.toFixed(2)}, {maxVal.toFixed(2)}]
       </span>
       {newBestCount > 0 ? (
-        <span class="px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/30 font-semibold">
+        <span class="px-2.5 py-1 rounded-md bg-cadmium/10 text-cadmium-light border border-cadmium/40 font-semibold">
           {newBestCount} Improved Bounds
         </span>
       ) : (
@@ -263,6 +275,7 @@ const newBestCount = newBestPoints.length;
         const cx = getX(p.N);
         const cy = getY(p.known_value!);
         const label = `N=${p.N} | Previous Best: s = ${p.known_value!.toFixed(6)}`;
+        const mergedWithSolver = isTiePoint(p);
         return (
           <g>
             <circle
@@ -274,18 +287,20 @@ const newBestCount = newBestPoints.length;
               stroke-width="1"
               class="pointer-events-none"
             />
-            <circle
-              cx={cx}
-              cy={cy}
-              r="10"
-              fill="transparent"
-              tabindex="0"
-              class="cursor-pointer curve-hit-target"
-              data-point-label={label}
-              aria-label={label}
-            >
-              <title>{label}</title>
-            </circle>
+            {!mergedWithSolver && (
+              <circle
+                cx={cx}
+                cy={cy}
+                r="10"
+                fill="transparent"
+                tabindex="0"
+                class="cursor-pointer curve-hit-target"
+                data-point-label={label}
+                aria-label={label}
+              >
+                <title>{label}</title>
+              </circle>
+            )}
           </g>
         );
       })}
@@ -295,6 +310,7 @@ const newBestCount = newBestPoints.length;
         const cx = getX(p.N);
         const cy = getY(p.our_best_metric!);
         const isNewBest = p.comparison_status === 'NEW_BEST';
+        const isTie = isTiePoint(p);
 
         if (isNewBest) {
           const label = `N=${p.N} | IMPROVED BOUND! Verified Best: s = ${p.our_best_metric!.toFixed(6)} (Previous Best: ${p.known_value?.toFixed(6) ?? 'None'})`;
@@ -337,7 +353,9 @@ const newBestCount = newBestPoints.length;
           );
         }
 
-        const label = `N=${p.N} | Verified Best: s = ${p.our_best_metric!.toFixed(6)}`;
+        const label = isTie
+          ? `N=${p.N} | Reference & Verified Best match: s = ${p.our_best_metric!.toFixed(6)} (Previous Best: ${p.known_value!.toFixed(6)})`
+          : `N=${p.N} | Verified Best: s = ${p.our_best_metric!.toFixed(6)}`;
         return (
           <g>
             <circle
@@ -393,7 +411,7 @@ const newBestCount = newBestPoints.length;
         <svg class="w-5 h-2" viewBox="0 0 20 8">
           <circle cx="10" cy="4" r="3.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1" />
         </svg>
-        <span class="text-amber-400 font-semibold">Improved Bound</span>
+        <span class="text-cadmium-light font-semibold">Improved Bound</span>
       </div>
     </div>
 
@@ -402,6 +420,15 @@ const newBestCount = newBestPoints.length;
     </div>
   </div>
 </div>
+
+<style>
+  .curve-hit-target:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+    stroke: #38bdf8;
+    stroke-width: 2;
+  }
+</style>
 
 <script>
   function initBenchmarkCurveReadout() {

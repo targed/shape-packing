@@ -9,9 +9,27 @@ const siteDir = path.resolve(__dirname, '..');
 
 describe('Community Submission Page (/submit)', () => {
   const submitPagePath = path.join(siteDir, 'src', 'pages', 'submit.astro');
+  const submitCatalogPath = path.join(siteDir, 'src', 'pages', 'submit-catalog.json.ts');
   const submitControllerPath = path.join(siteDir, 'src', 'lib', 'ui', 'submit_page.ts');
   const parserPath = path.join(siteDir, 'src', 'lib', 'submission_parser.ts');
   const layoutPath = path.join(siteDir, 'src', 'layouts', 'BaseLayout.astro');
+
+  it('submit.astro offloads catalog to submit-catalog.json, includes inline alert and collapsed overrides', () => {
+    const content = fs.readFileSync(submitPagePath, 'utf-8');
+    const controller = fs.readFileSync(submitControllerPath, 'utf-8');
+
+    assert.ok(fs.existsSync(submitCatalogPath), 'submit-catalog.json.ts endpoint exists');
+    const catalogEndpoint = fs.readFileSync(submitCatalogPath, 'utf-8');
+    assert.ok(catalogEndpoint.includes('export const GET'), 'submit-catalog.json.ts exports GET');
+    assert.ok(catalogEndpoint.includes('families') && catalogEndpoint.includes('snapshot'), 'submit-catalog.json.ts emits families and snapshot');
+
+    assert.ok(!content.includes('id="submit-catalog-data"'), 'submit.astro does not embed inline #submit-catalog-data');
+    assert.ok(content.includes('id="submit-page-root"') && content.includes('data-base={base}'), 'submit.astro exposes #submit-page-root with data-base');
+    assert.ok(content.includes('id="submit-inline-alert"') && content.includes('role="alert"'), 'submit.astro includes #submit-inline-alert');
+    assert.ok(content.includes('<details id="submit-format-overrides"'), 'submit.astro groups secondary overrides inside #submit-format-overrides');
+    assert.ok(controller.includes('submit-catalog.json'), 'submit_page.ts fetches submit-catalog.json');
+    assert.ok(controller.includes('Stored Geometry (offline snapshot)'), 'submit_page.ts labels offline snapshot geometry');
+  });
 
   it('submit.astro exposes frictionless input, attribution, format controls, queue, preview, and receipt', () => {
     const content = fs.readFileSync(submitPagePath, 'utf-8');

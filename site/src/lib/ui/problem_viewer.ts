@@ -38,6 +38,48 @@ function setText(id: string, value: string): void {
 
 let cachedStaticProblems: Record<string, ProblemDetail> | null = null;
 let retryListenerBound = false;
+let pickerListenerBound = false;
+
+export function normalizeProblemId(rawId: string): string {
+  const trimmed = rawId.trim();
+  if (!trimmed) return '';
+  const nFirst = trimmed.match(/^(\d+)_(.+?)_in_(.+)$/i);
+  if (nFirst) {
+    const inner = String(parseShapeToken(nFirst[2])).toUpperCase();
+    const container = String(parseShapeToken(nFirst[3])).toUpperCase();
+    return `${nFirst[1]}_${inner}_in_${container}`;
+  }
+  const familyFirst = trimmed.match(/^(.+?)_in_(.+?)_(\d+)$/i);
+  if (familyFirst) {
+    const inner = String(parseShapeToken(familyFirst[1])).toUpperCase();
+    const container = String(parseShapeToken(familyFirst[2])).toUpperCase();
+    return `${familyFirst[3]}_${inner}_in_${container}`;
+  }
+  return trimmed;
+}
+
+function formatProblemStatus(status: string): string {
+  const s = String(status || '').trim().toLowerCase();
+  if (s === 'new_best') return 'NEW BEST';
+  if (s === 'proved_optimal') return 'Proved Optimal';
+  if (s === 'matches_best_known') return 'Matches Record';
+  if (s === 'best_known') return 'Best Known';
+  if (s === 'worse_than_best_known') return 'Attempted';
+  if (s === 'no_best_known' || s === 'frontier_best') return 'Solved';
+  if (s === 'frontier') return 'Frontier';
+  if (s === 'trivial') return 'Trivial';
+  if (s === 'unattempted') return 'Unattempted';
+  return s ? s.replace(/_/g, ' ') : 'Unattempted';
+}
+
+function setStageMessage(message: string): void {
+  const stage = document.getElementById('pv-svg-stage');
+  if (!stage) return;
+  const box = document.createElement('div');
+  box.className = 'text-xs font-mono text-slate-400 text-center p-6';
+  box.textContent = message;
+  stage.replaceChildren(box);
+}
 
 async function lookupStaticProblem(problemId: string): Promise<ProblemDetail | null> {
   if (!cachedStaticProblems) {
@@ -52,8 +94,10 @@ async function lookupStaticProblem(problemId: string): Promise<ProblemDetail | n
       cachedStaticProblems = {};
     }
   }
+  const canonicalId = normalizeProblemId(problemId);
   return (
     cachedStaticProblems[problemId] ||
+    cachedStaticProblems[canonicalId] ||
     cachedStaticProblems[problemId.toUpperCase()] ||
     null
   );
@@ -61,13 +105,7 @@ async function lookupStaticProblem(problemId: string): Promise<ProblemDetail | n
 
 function showUnavailableState(message: string): void {
   setText('pv-subtitle', 'Unable to load problem metadata');
-  const stage = document.getElementById('pv-svg-stage');
-  if (stage) {
-    const box = document.createElement('div');
-    box.className = 'text-xs font-mono text-slate-400 text-center p-6';
-    box.textContent = message;
-    stage.replaceChildren(box);
-  }
+  setStageMessage(message);
   const retryBtn = document.getElementById('pv-retry');
   if (retryBtn) {
     retryBtn.classList.remove('hidden');
@@ -81,7 +119,7 @@ function renderProblemDetail(prob: ProblemDetail): void {
   setText('pv-title', `${prob.id}`);
   setText('pv-subtitle', `${prob.n} x ${prob.inner_token} in ${prob.container_token}`);
   setText('pv-n', String(prob.n));
-  setText('pv-status', prob.status || 'unattempted');
+  setText('pv-status', formatProblemStatus(prob.status || 'unattempted'));
   setText('pv-tier', prob.tier || 'benchmark');
   setText('pv-attempts', (prob.total_attempts ?? 0).toLocaleString());
   setText('pv-best-s', typeof prob.best_s === 'number' ? prob.best_s.toFixed(6) : '--');
@@ -145,8 +183,7 @@ function renderProblemDetail(prob: ProblemDetail): void {
     }
     setupPackingExportButtons();
   } else if (stage) {
-    stage.innerHTML =
-      '<div class="text-xs font-mono text-slate-400 text-center p-6">No verified coordinate geometry stored yet for this problem.</div>';
+    setStageMessage('No verified coordinate geometry stored yet for this problem.');
     setText('pv-span', '--');
     if (exportSvgBtn) exportSvgBtn.disabled = true;
     if (exportJsonBtn) exportJsonBtn.disabled = true;
@@ -158,6 +195,9 @@ export async function initProblemViewer(): Promise<void> {
   const problemId = (params.get('id') || '').trim();
   const statusBanner = document.getElementById('pv-fetch-status');
   const retryBtn = document.getElementById('pv-retry');
+  const pickerEl = document.getElementById('pv-picker');
+  const pickerForm = document.getElementById('pv-picker-form') as HTMLFormElement | null;
+  const pickerInput = document.getElementById('pv-id-input') as HTMLInputElement | null;
 
   if (retryBtn && !retryListenerBound) {
     retryListenerBound = true;
@@ -165,23 +205,36 @@ export async function initProblemViewer(): Promise<void> {
       void initProblemViewer();
     });
   }
+  if (pickerForm && !pickerListenerBound) {
+    pickerListenerBound = true;
+    pickerForm.addEventListener('submit', () => {
+      if (pickerInput) {
+        pickerInput.value = pickerInput.value.trim();
+      }
+    });
+  }
   retryBtn?.classList.add('hidden');
 
   if (!problemId) {
-    setText('pv-title', 'No Problem Selected');
-    setText('pv-subtitle', 'Pass ?id=<problem_id> in the URL (for example ?id=21_DOMINO_in_6)');
+    pickerEl?.classList.remove('hidden');
+    setText('pv-title', 'Select a Problem');
+    setText('pv-subtitle', 'Enter a problem ID below or choose one of the featured benchmark instances.');
     if (statusBanner) statusBanner.textContent = 'Waiting for ?id= parameter';
+    setStageMessage('Select a problem above to inspect its verified packing geometry.');
     return;
   }
 
-  setText('pv-title', problemId);
+  pickerEl?.classList.add('hidden');
+  const canonicalId = normalizeProblemId(problemId);
+  if (pickerInput) pickerInput.value = problemId;
+  setText('pv-title', canonicalId);
   if (statusBanner) statusBanner.textContent = 'Loading from coordinator...';
 
   const baseUrl = getDefaultCoordinatorUrl();
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 12000);
-    const res = await fetch(`${baseUrl}/api/v1/problems/${encodeURIComponent(problemId)}`, {
+    const res = await fetch(`${baseUrl}/api/v1/problems/${encodeURIComponent(canonicalId)}`, {
       signal: controller.signal,
     });
     window.clearTimeout(timer);
@@ -194,7 +247,7 @@ export async function initProblemViewer(): Promise<void> {
         return;
       }
       if (statusBanner) statusBanner.textContent = `Coordinator returned HTTP ${res.status}`;
-      showUnavailableState(`Coordinator returned HTTP ${res.status} and no offline snapshot was found for ${problemId}.`);
+      showUnavailableState(`Coordinator returned HTTP ${res.status} and no offline snapshot was found for ${canonicalId}.`);
       return;
     }
     const prob = (await res.json()) as ProblemDetail;
@@ -209,7 +262,7 @@ export async function initProblemViewer(): Promise<void> {
     }
     const msg = err instanceof Error ? err.message : String(err);
     if (statusBanner) statusBanner.textContent = `Coordinator unreachable (${msg})`;
-    showUnavailableState(`Coordinator unreachable (${msg}) and no offline snapshot was found for ${problemId}.`);
+    showUnavailableState(`Coordinator unreachable (${msg}) and no offline snapshot was found for ${canonicalId}.`);
   }
 }
 

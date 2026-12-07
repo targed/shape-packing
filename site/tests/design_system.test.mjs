@@ -67,15 +67,48 @@ describe('Design System Foundations', () => {
     assert.ok(!emojiRegex.test(content), 'LiveClusterStats.astro should not contain emojis');
   });
 
-  it('BaseLayout.astro includes responsive mobile nav, active route state, skip link, and family link', () => {
+  it('BaseLayout.astro includes responsive mobile nav, active route state, skip link, favicon, CSS token, and family link', () => {
     const baseLayoutPath = path.join(siteDir, 'src', 'layouts', 'BaseLayout.astro');
     const content = fs.readFileSync(baseLayoutPath, 'utf-8');
+    const faviconPath = path.join(siteDir, 'public', 'favicon.svg');
+
+    assert.ok(fs.existsSync(faviconPath), 'site/public/favicon.svg exists');
+    assert.ok(content.includes('favicon.svg'), 'BaseLayout.astro links favicon.svg');
+    assert.ok(content.includes('--blueprint-light: #38bdf8;'), 'BaseLayout.astro defines --blueprint-light CSS token');
+    assert.ok(content.includes('var(--blueprint-light)'), ':focus-visible uses var(--blueprint-light)');
+    assert.ok(content.includes('/docs/overview'), 'Header v2.4 badge links to /docs/overview');
 
     assert.ok(content.includes('id="mobile-nav-toggle"'), 'BaseLayout.astro should include mobile-nav-toggle button');
     assert.ok(content.includes('id="mobile-nav"'), 'BaseLayout.astro should include mobile-nav drawer');
+    const mobileNavStart = content.indexOf('id="mobile-nav"');
+    const mobileNavEnd = content.indexOf('</nav>', mobileNavStart);
+    const mobileNavBlock = content.slice(mobileNavStart, mobileNavEnd);
+    assert.ok(mobileNavBlock.includes('Contribute'), 'Mobile nav standardizes Contribute label');
+    assert.ok(!mobileNavBlock.includes('Volunteer Grid'), 'Mobile nav does not use mismatched Volunteer Grid label');
+
     assert.ok(content.includes('aria-current='), 'BaseLayout.astro should include aria-current on active route links');
     assert.ok(content.includes('href="#main-content"'), 'BaseLayout.astro should include skip-to-content link');
     assert.ok(content.includes('id="main-content"'), 'BaseLayout.astro should include id="main-content" on <main>');
     assert.ok(content.includes('/family'), 'BaseLayout.astro should include /family link in navigation');
+  });
+
+  it('LiveClusterStats.astro and index.astro include ARIA live region, tap targets, tighter_bounds, and hero tabpanel wiring', () => {
+    const statsPath = path.join(siteDir, 'src', 'components', 'LiveClusterStats.astro');
+    const statsContent = fs.readFileSync(statsPath, 'utf-8');
+    assert.ok(statsContent.includes('id="cluster-status-text" aria-live="polite"'), 'cluster-status-text has aria-live="polite"');
+    assert.ok(statsContent.includes('min-h-[24px] inline-flex items-center'), 'Header links enforce 24px min tap height');
+    assert.ok(statsContent.includes('res.data.tighter_bounds'), 'Displays live tighter_bounds when present');
+    assert.ok(
+      statsContent.includes('New coordinator bests (incl. first solves)'),
+      'Clarifies Records Broken subtitle'
+    );
+
+    const indexPath = path.join(siteDir, 'src', 'pages', 'index.astro');
+    const indexContent = fs.readFileSync(indexPath, 'utf-8');
+    assert.ok(indexContent.includes('aria-controls="hero-plate-panel"'), 'Hero tabs wire aria-controls="hero-plate-panel"');
+    assert.ok(
+      indexContent.includes('id="hero-plate-panel" role="tabpanel"'),
+      'Hero plate container exposes id="hero-plate-panel" and role="tabpanel"'
+    );
   });
 });

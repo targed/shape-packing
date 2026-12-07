@@ -10,6 +10,9 @@ const siteDir = path.resolve(__dirname, '..');
 describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
   const familyDetailPagePath = path.join(siteDir, 'src', 'pages', 'family', '[slug].astro');
   const familyIndexPagePath = path.join(siteDir, 'src', 'pages', 'family', 'index.astro');
+  const familyLivePath = path.join(siteDir, 'src', 'lib', 'ui', 'family_live.ts');
+  const problemPagePath = path.join(siteDir, 'src', 'pages', 'problem.astro');
+  const problemViewerPath = path.join(siteDir, 'src', 'lib', 'ui', 'problem_viewer.ts');
   const benchmarkCurvePath = path.join(siteDir, 'src', 'components', 'BenchmarkCurve.astro');
   const shapeBadgePath = path.join(siteDir, 'src', 'lib', 'visualization', 'shape_badge.ts');
 
@@ -49,14 +52,49 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
     // Packing visualizer gallery
     assert.ok(content.includes('PackingVisual'), 'Renders PackingVisual component');
     assert.ok(content.includes('solvedProblems'), 'Filters and renders solvedProblems');
+    assert.ok(content.includes('MAX_INITIAL_PLATES = 8'), 'Caps initial gallery plates at 8');
+    assert.ok(content.includes('extra-family-plate hidden'), 'Hides extra plates beyond the initial 8');
+    assert.ok(content.includes('id="toggle-all-plates"'), 'Provides toggle-all-plates button');
 
     // Collapsible specification drawer
     assert.ok(content.includes('<details'), 'Uses collapsible <details> element');
     assert.ok(content.includes('<summary'), 'Uses <summary> trigger');
     assert.ok(content.includes('reqData.content'), 'Renders reqData.content');
+    assert.ok(content.includes('specBlocks'), 'Formats specification blocks cleanly');
 
     // ResultsTable
     assert.ok(content.includes('<ResultsTable'), 'Renders ResultsTable component');
+  });
+
+  it('family_live.ts reads payload.items and maps status tokens to human-readable badges', () => {
+    const content = fs.readFileSync(familyLivePath, 'utf-8');
+
+    assert.ok(content.includes('payload?.items') || content.includes('payload.items'), 'Reads payload.items from /api/v1/problems');
+    assert.ok(content.includes('payload?.problems') || content.includes('payload.problems'), 'Keeps fallback for payload.problems');
+    assert.ok(content.includes('total_attempts'), 'Reads p.total_attempts');
+    assert.ok(content.includes('NEW BEST'), 'Maps improved bounds to NEW BEST badge');
+    assert.ok(content.includes('Matches Record'), 'Maps close bounds to Matches Record badge');
+    assert.ok(content.includes('Proved Optimal'), 'Maps proved_optimal to Proved Optimal');
+    assert.ok(content.includes('Best Known'), 'Maps best_known to Best Known');
+    assert.ok(content.includes('Attempted'), 'Maps attempted / unattempted with attempts to Attempted');
+    assert.ok(!content.includes('badge.textContent = p.status'), 'Does not overwrite badge text with raw p.status token');
+    assert.ok(!content.includes('.innerHTML'), 'Does not assign .innerHTML in family_live.ts');
+  });
+
+  it('problem.astro and problem_viewer.ts use Previous Best (s) and include #pv-picker', () => {
+    const pageContent = fs.readFileSync(problemPagePath, 'utf-8');
+    const viewerContent = fs.readFileSync(problemViewerPath, 'utf-8');
+
+    assert.ok(pageContent.includes('Previous Best (s)'), 'Uses Previous Best (s) label');
+    assert.ok(!pageContent.includes('Friedman Ref (s)'), 'Removes Friedman Ref (s) label');
+    assert.ok(pageContent.includes('id="pv-picker"'), 'Includes #pv-picker container');
+    assert.ok(pageContent.includes('id="pv-id-input"'), 'Includes #pv-id-input quick jump field');
+    for (const sampleId of ['3_in_3_6', '4_in_6_9', '3_10_in_6', '3_in_circle_3']) {
+      assert.ok(pageContent.includes(sampleId), `Includes featured sample ${sampleId}`);
+    }
+
+    assert.ok(viewerContent.includes('pv-picker'), 'problem_viewer.ts toggles #pv-picker visibility');
+    assert.ok(viewerContent.includes('normalizeProblemId'), 'problem_viewer.ts normalizes problem IDs');
   });
 
   it('family/index.astro includes catalog header, search filter, and cards with shape badges', () => {
@@ -100,7 +138,7 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
   });
 
   it('adheres strictly to the zero emoji constraint across all Task 5 files', () => {
-    const files = [familyDetailPagePath, familyIndexPagePath, benchmarkCurvePath, shapeBadgePath];
+    const files = [familyDetailPagePath, familyIndexPagePath, familyLivePath, problemPagePath, problemViewerPath, benchmarkCurvePath, shapeBadgePath];
     const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 
     for (const f of files) {
@@ -110,7 +148,7 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
   });
 
   it('eradicates all em dashes across all Task 5 files', () => {
-    const files = [familyDetailPagePath, familyIndexPagePath, benchmarkCurvePath, shapeBadgePath];
+    const files = [familyDetailPagePath, familyIndexPagePath, familyLivePath, problemPagePath, problemViewerPath, benchmarkCurvePath, shapeBadgePath];
 
     for (const f of files) {
       const content = fs.readFileSync(f, 'utf-8');
@@ -120,7 +158,7 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
   });
 
   it('enforces 3-tier radius scale (rounded-md, rounded-lg, rounded-xl) with no rounded-full or rounded-2xl', () => {
-    const files = [familyDetailPagePath, familyIndexPagePath, benchmarkCurvePath];
+    const files = [familyDetailPagePath, familyIndexPagePath, familyLivePath, problemPagePath, problemViewerPath, benchmarkCurvePath];
 
     for (const f of files) {
       const content = fs.readFileSync(f, 'utf-8');

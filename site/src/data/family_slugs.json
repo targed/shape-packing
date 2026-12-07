@@ -1,4 +1,39 @@
 {
+  "L_in_L": {
+    "slug": "L_in_L",
+    "original_filename": "LinL.md",
+    "content": "# LinL: L-tromino in L-tromino\n\nFamily: N_L_in_L (N L-trominoes inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner and container shapes are both \"L\" THEN:\n  - both SHALL use the same canonical L-tromino definition.\n  - Scaling SHALL be done via a documented conversion from S.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the container L-tromino.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- Friedman\u2019s metric is defined for this family in his source.\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of L-tromino shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  },
+  "L_in_domino": {
+    "slug": "L_in_domino",
+    "original_filename": "Lindom.md",
+    "content": "# Lindom: L-tromino in Domino\n\nFamily: N_L_in_dom (N L-trominoes inside a domino container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"dom\" THEN:\n  - both SHALL be defined using canonical, fixed shapes.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the domino container.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  },
+  "L_in_6": {
+    "slug": "L_in_6",
+    "original_filename": "Linhex.md",
+    "content": "# Linhex: L-tromino in Hexagon\n\nFamily: N_L_in_hex (N L-trominoes inside a regular hexagon container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"hex\" THEN:\n  - use a canonical L-tromino definition and a regular hexagon.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the hexagon.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  },
+  "L_in_8": {
+    "slug": "L_in_8",
+    "original_filename": "Linoct.md",
+    "content": "# Linoct: L-tromino in Octagon\n\nFamily: N_L_in_oct (N L-trominoes inside a regular octagon container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"oct\" THEN:\n  - use a canonical L-tromino definition and a regular octagon.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the octagon.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  },
+  "L_in_5": {
+    "slug": "L_in_5",
+    "original_filename": "Linpen.md",
+    "content": "# Linpen: L-tromino in Pentagon\n\nFamily: N_L_in_pen (N L-trominoes inside a regular pentagon container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"pen\" THEN:\n  - use a canonical L-tromino definition and a regular pentagon.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the pentagon.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  },
+  "L_in_tan": {
+    "slug": "L_in_tan",
+    "original_filename": "Lintan.md",
+    "content": "# Lintan: L-tromino in Tan\n\nFamily: N_L_in_tan (N L-trominoes inside a Tan container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"tan\" THEN:\n  - use canonical definitions for both.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the Tan container.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  },
+  "L_in_3": {
+    "slug": "L_in_3",
+    "original_filename": "Lintri.md",
+    "content": "# Lintri: L-tromino in Triangle\n\nFamily: N_L_in_tri (N L-trominoes inside an equilateral triangle container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"tri\" THEN:\n  - use a canonical L-tromino definition and a regular triangle.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the triangle.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  },
   "circle_in_circle": {
     "slug": "circle_in_circle",
     "original_filename": "cirincir.md",
@@ -41,8 +76,18 @@
   },
   "circle_in_3": {
     "slug": "circle_in_3",
+    "original_filename": "cirintri.md",
+    "content": "# cirintri: Circles in Triangle\n\nFamily: N_CIRCLE_in_tri (N circles inside an equilateral triangle container).\n\n1. Geometry:\n- WHEN inner is \"CIRCLE\" and container is \"tri\" THEN:\n  - circles SHALL be represented consistently.\n  - container SHALL be a regular triangle.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all circles SHALL be inside the triangle.\n  - no two circles SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  },
+  "circle_in_arbitrary_triangle": {
+    "slug": "circle_in_arbitrary_triangle",
     "original_filename": "cirinttt.md",
     "content": "# cirinttt: Circles in Truncated Triangle (TTT)\n\nFamily: N_CIRCLE_in_TTT (N circles inside a TTT-shaped container).\n\n1. Geometry:\n- WHEN inner is \"CIRCLE\" and container is \"TTT\" THEN:\n  - circles SHALL be represented consistently.\n  - container SHALL use a clearly defined TTT shape.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all circles SHALL be inside the TTT container.\n  - no two circles SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  },
+  "domino_in_L": {
+    "slug": "domino_in_L",
+    "original_filename": "dominL.md",
+    "content": "# dominL: Domino in L-tromino\n\nFamily: N_dom_in_L (N dominoes inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"dom\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all dominoes SHALL be inside the L-tromino.\n  - no two dominoes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
   },
   "domino_in_circle": {
     "slug": "domino_in_circle",
@@ -58,11 +103,6 @@
     "slug": "domino_in_6",
     "original_filename": "dominhex.md",
     "content": "# dominhex: Domino in Hexagon\n\nFamily: N_dom_in_hex (N dominoes inside a regular hexagon container).\n\n1. Geometry:\n- WHEN inner is \"dom\" and container is \"hex\" THEN:\n  - domino and hexagon use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all dominoes SHALL be inside the hexagon.\n  - no two dominoes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
-  },
-  "domino_in_L": {
-    "slug": "domino_in_L",
-    "original_filename": "dominL.md",
-    "content": "# dominL: Domino in L-tromino\n\nFamily: N_dom_in_L (N dominoes inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"dom\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all dominoes SHALL be inside the L-tromino.\n  - no two dominoes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
   },
   "domino_in_8": {
     "slug": "domino_in_8",
@@ -89,6 +129,11 @@
     "original_filename": "domintri.md",
     "content": "# domintri: Domino in Triangle\n\nFamily: N_dom_in_tri (N dominoes inside an equilateral triangle container).\n\n1. Geometry:\n- WHEN inner is \"dom\" and container is \"tri\" THEN:\n  - domino and triangle use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all dominoes SHALL be inside the triangle.\n  - no two dominoes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
   },
+  "6_in_L": {
+    "slug": "6_in_L",
+    "original_filename": "hexinL.md",
+    "content": "# hexinL: Hexagon in L-tromino\n\nFamily: N_hex_in_L (N hexagons inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"hex\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all hexagons SHALL be inside the L-tromino.\n  - no two hexagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
+  },
   "6_in_circle": {
     "slug": "6_in_circle",
     "original_filename": "hexincir.md",
@@ -103,11 +148,6 @@
     "slug": "6_in_6",
     "original_filename": "hexinhex.md",
     "content": "# hexinhex: Hexagon in Hexagon\n\nFamily: N_hex_in_hex (N hexagons inside a hexagon container).\n\n1. Geometry:\n- WHEN both inner and container are \"hex\" THEN:\n  - both SHALL use the same canonical hexagon shape.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner hexagons SHALL be inside the container.\n  - no two inner hexagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of hexagon shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
-  },
-  "6_in_L": {
-    "slug": "6_in_L",
-    "original_filename": "hexinL.md",
-    "content": "# hexinL: Hexagon in L-tromino\n\nFamily: N_hex_in_L (N hexagons inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"hex\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all hexagons SHALL be inside the L-tromino.\n  - no two hexagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
   "6_in_8": {
     "slug": "6_in_8",
@@ -134,50 +174,20 @@
     "original_filename": "hexintri.md",
     "content": "# hexintri: Hexagon in Triangle\n\nFamily: N_hex_in_tri (N hexagons inside a triangle container).\n\n1. Geometry:\n- WHEN inner is \"hex\" and container is \"tri\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all hexagons SHALL be inside the triangle.\n  - no two hexagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
-  "line_in_circle": {
-    "slug": "line_in_circle",
+  "L_in_circle": {
+    "slug": "L_in_circle",
     "original_filename": "lincir.md",
     "content": "# lincir: L-tromino in Circle\n\nFamily: N_L_in_CIRCLE (N L-trominoes inside a circle container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"CIRCLE\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all L-trominoes SHALL be inside the circle.\n  - no two L-trominoes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
-  "L_in_domino": {
-    "slug": "L_in_domino",
-    "original_filename": "Lindom.md",
-    "content": "# Lindom: L-tromino in Domino\n\nFamily: N_L_in_dom (N L-trominoes inside a domino container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"dom\" THEN:\n  - both SHALL be defined using canonical, fixed shapes.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the domino container.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
-  },
-  "L_in_6": {
-    "slug": "L_in_6",
-    "original_filename": "Linhex.md",
-    "content": "# Linhex: L-tromino in Hexagon\n\nFamily: N_L_in_hex (N L-trominoes inside a regular hexagon container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"hex\" THEN:\n  - use a canonical L-tromino definition and a regular hexagon.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the hexagon.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
-  },
-  "L_in_L": {
-    "slug": "L_in_L",
-    "original_filename": "LinL.md",
-    "content": "# LinL: L-tromino in L-tromino\n\nFamily: N_L_in_L (N L-trominoes inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner and container shapes are both \"L\" THEN:\n  - both SHALL use the same canonical L-tromino definition.\n  - Scaling SHALL be done via a documented conversion from S.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the container L-tromino.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- Friedman\u2019s metric is defined for this family in his source.\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of L-tromino shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
-  },
-  "L_in_8": {
-    "slug": "L_in_8",
-    "original_filename": "Linoct.md",
-    "content": "# Linoct: L-tromino in Octagon\n\nFamily: N_L_in_oct (N L-trominoes inside a regular octagon container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"oct\" THEN:\n  - use a canonical L-tromino definition and a regular octagon.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the octagon.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
-  },
-  "L_in_5": {
-    "slug": "L_in_5",
-    "original_filename": "Linpen.md",
-    "content": "# Linpen: L-tromino in Pentagon\n\nFamily: N_L_in_pen (N L-trominoes inside a regular pentagon container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"pen\" THEN:\n  - use a canonical L-tromino definition and a regular pentagon.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the pentagon.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
-  },
-  "line_in_4": {
-    "slug": "line_in_4",
+  "L_in_4": {
+    "slug": "L_in_4",
     "original_filename": "linsqu.md",
     "content": "# linsqu: L-tromino in Square\n\nFamily: N_L_in_squ (N L-trominoes inside a square container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"squ\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all L-trominoes SHALL be inside the square.\n  - no two L-trominoes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
-  "L_in_tan": {
-    "slug": "L_in_tan",
-    "original_filename": "Lintan.md",
-    "content": "# Lintan: L-tromino in Tan\n\nFamily: N_L_in_tan (N L-trominoes inside a Tan container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"tan\" THEN:\n  - use canonical definitions for both.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the Tan container.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
-  },
-  "L_in_3": {
-    "slug": "L_in_3",
-    "original_filename": "Lintri.md",
-    "content": "# Lintri: L-tromino in Triangle\n\nFamily: N_L_in_tri (N L-trominoes inside an equilateral triangle container).\n\n1. Geometry:\n- WHEN inner is \"L\" and container is \"tri\" THEN:\n  - use a canonical L-tromino definition and a regular triangle.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all inner L-trominoes SHALL be inside the triangle.\n  - no two inner shapes SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case.\n"
+  "8_in_L": {
+    "slug": "8_in_L",
+    "original_filename": "octinL.md",
+    "content": "# octinL: Octagon in L-tromino\n\nFamily: N_oct_in_L (N octagons inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"oct\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all octagons SHALL be inside the L-tromino.\n  - no two octagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
   "8_in_circle": {
     "slug": "8_in_circle",
@@ -193,11 +203,6 @@
     "slug": "8_in_6",
     "original_filename": "octinhex.md",
     "content": "# octinhex: Octagon in Hexagon\n\nFamily: N_oct_in_hex (N octagons inside a hexagon container).\n\n1. Geometry:\n- WHEN inner is \"oct\" and container is \"hex\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all octagons SHALL be inside the hexagon.\n  - no two octagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
-  },
-  "8_in_L": {
-    "slug": "8_in_L",
-    "original_filename": "octinL.md",
-    "content": "# octinL: Octagon in L-tromino\n\nFamily: N_oct_in_L (N octagons inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"oct\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all octagons SHALL be inside the L-tromino.\n  - no two octagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
   "8_in_8": {
     "slug": "8_in_8",
@@ -224,6 +229,11 @@
     "original_filename": "octintri.md",
     "content": "# octintri: Octagon in Triangle\n\nFamily: N_oct_in_tri (N octagons inside a triangle container).\n\n1. Geometry:\n- WHEN inner is \"oct\" and container is \"tri\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all octagons SHALL be inside the triangle.\n  - no two octagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
+  "5_in_L": {
+    "slug": "5_in_L",
+    "original_filename": "peninL.md",
+    "content": "# peninL: Pentagon in L-tromino\n\nFamily: N_pen_in_L (N pentagons inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"pen\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all pentagons SHALL be inside the L-tromino.\n  - no two pentagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
+  },
   "5_in_circle": {
     "slug": "5_in_circle",
     "original_filename": "penincir.md",
@@ -238,11 +248,6 @@
     "slug": "5_in_6",
     "original_filename": "peninhex.md",
     "content": "# peninhex: Pentagon in Hexagon\n\nFamily: N_pen_in_hex (N pentagons inside a hexagon container).\n\n1. Geometry:\n- WHEN inner is \"pen\" and container is \"hex\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all pentagons SHALL be inside the hexagon.\n  - no two pentagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
-  },
-  "5_in_L": {
-    "slug": "5_in_L",
-    "original_filename": "peninL.md",
-    "content": "# peninL: Pentagon in L-tromino\n\nFamily: N_pen_in_L (N pentagons inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"pen\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - Scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all pentagons SHALL be inside the L-tromino.\n  - no two pentagons SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
   "5_in_8": {
     "slug": "5_in_8",
@@ -309,6 +314,11 @@
     "original_filename": "squintri.md",
     "content": "# squintri: Square in Triangle\n\nFamily: N_squ_in_tri (N squares inside a triangle container).\n\n1. Geometry:\n- WHEN inner is \"squ\" and container is \"tri\" THEN:\n  - both SHALL use canonical definitions.\n  - scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all squares SHALL be inside the triangle.\n  - no two squares SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
+  "tan_in_L": {
+    "slug": "tan_in_L",
+    "original_filename": "taninL.md",
+    "content": "# taninL: Tan in L-tromino\n\nFamily: N_tan_in_L (N tans inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"tan\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all tans SHALL be inside the L-tromino.\n  - no two tans SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
+  },
   "tan_in_circle": {
     "slug": "tan_in_circle",
     "original_filename": "tanincir.md",
@@ -323,11 +333,6 @@
     "slug": "tan_in_6",
     "original_filename": "taninhex.md",
     "content": "# taninhex: Tan in Hexagon\n\nFamily: N_tan_in_hex (N tans inside a hexagon container).\n\n1. Geometry:\n- WHEN inner is \"tan\" and container is \"hex\" THEN:\n  - both SHALL use canonical definitions.\n  - scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all tans SHALL be inside the hexagon.\n  - no two tans SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
-  },
-  "tan_in_L": {
-    "slug": "tan_in_L",
-    "original_filename": "taninL.md",
-    "content": "# taninL: Tan in L-tromino\n\nFamily: N_tan_in_L (N tans inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"tan\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all tans SHALL be inside the L-tromino.\n  - no two tans SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
   "tan_in_8": {
     "slug": "tan_in_8",
@@ -354,6 +359,11 @@
     "original_filename": "tanintri.md",
     "content": "# tanintri: Tan in Triangle\n\nFamily: N_tan_in_tri (N tans inside a triangle container).\n\n1. Geometry:\n- WHEN inner is \"tan\" and container is \"tri\" THEN:\n  - both SHALL use canonical definitions.\n  - scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all tans SHALL be inside the triangle.\n  - no two tans SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
+  "3_in_L": {
+    "slug": "3_in_L",
+    "original_filename": "triinL.md",
+    "content": "# triinL: Triangle in L-tromino\n\nFamily: N_tri_in_L (N triangles inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"tri\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all triangles SHALL be inside the L-tromino.\n  - no two triangles SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
+  },
   "3_in_circle": {
     "slug": "3_in_circle",
     "original_filename": "triincir.md",
@@ -368,11 +378,6 @@
     "slug": "3_in_6",
     "original_filename": "triinhex.md",
     "content": "# triinhex: Triangle in Hexagon\n\nFamily: N_tri_in_hex (N triangles inside a hexagon container).\n\n1. Geometry:\n- WHEN inner is \"tri\" and container is \"hex\" THEN:\n  - both SHALL use canonical definitions.\n  - scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all triangles SHALL be inside the hexagon.\n  - no two triangles SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
-  },
-  "3_in_L": {
-    "slug": "3_in_L",
-    "original_filename": "triinL.md",
-    "content": "# triinL: Triangle in L-tromino\n\nFamily: N_tri_in_L (N triangles inside an L-tromino container).\n\n1. Geometry:\n- WHEN inner is \"tri\" and container is \"L\" THEN:\n  - both SHALL use canonical definitions.\n  - scaling SHALL be derived from S via a documented rule.\n\n2. Validity:\n- WHEN a solution is generated THEN:\n  - all triangles SHALL be inside the L-tromino.\n  - no two triangles SHALL overlap beyond tolerance (\u2264 1e-15).\n\n3. Friedman Comparison:\n- WHEN comparing to Friedman THEN:\n  - use an explicit, documented conversion from S to his unit.\n  - NEW_BEST is valid only if geometry and metric alignment are confirmed.\n\n4. Test Expectations:\n- Tests SHALL include:\n  - construction of both shapes.\n  - a valid packing.\n  - an overlapping pair.\n  - a boundary-violation case."
   },
   "3_in_8": {
     "slug": "3_in_8",

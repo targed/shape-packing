@@ -44,6 +44,7 @@ interface LiveProblemState {
   hasSolution: boolean;
   sourceNote: string | null;
   sourceUrl: string | null;
+  isSnapshot?: boolean;
 }
 
 interface StagedItem {
@@ -143,11 +144,49 @@ function makeBadge(text: string, tone: 'neutral' | 'sky' | 'amber' | 'emerald' |
   return span;
 }
 
-export function initSubmitPage(): void {
-  const catalogEl = document.getElementById('submit-catalog-data');
-  if (!catalogEl || !catalogEl.textContent) return;
+export async function initSubmitPage(): Promise<void> {
+  const rootEl = document.getElementById('submit-page-root');
+  const basePath = (rootEl?.getAttribute('data-base') || '').replace(/\/$/, '');
+  const inlineAlert = document.getElementById('submit-inline-alert');
+  const statusLog = document.getElementById('submit-status-log');
 
-  const catalog: CatalogPayload = JSON.parse(catalogEl.textContent);
+  function appendStatus(msg: string): void {
+    if (!statusLog) return;
+    const row = document.createElement('div');
+    row.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    statusLog.appendChild(row);
+    statusLog.scrollTop = statusLog.scrollHeight;
+  }
+
+  function showInlineAlert(msg: string): void {
+    if (!inlineAlert) return;
+    inlineAlert.textContent = msg;
+    inlineAlert.classList.remove('hidden');
+  }
+
+  function clearInlineAlert(): void {
+    if (!inlineAlert) return;
+    inlineAlert.textContent = '';
+    inlineAlert.classList.add('hidden');
+  }
+
+  let catalog: CatalogPayload | null = null;
+  const catalogUrl = `${basePath}/submit-catalog.json`;
+  try {
+    const res = await fetch(catalogUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    catalog = (await res.json()) as CatalogPayload;
+  } catch (err) {
+    const msg = `Failed to load problem catalog (${err instanceof Error ? err.message : String(err)}).`;
+    showInlineAlert(msg);
+    appendStatus(msg);
+    return;
+  }
+  if (!catalog || !Array.isArray(catalog.families)) {
+    showInlineAlert('Problem catalog payload was empty or malformed.');
+    return;
+  }
+
   const familyBySlug = new Map<string, FamilyEntry>();
   const familyByTokens = new Map<string, FamilyEntry>();
   for (const fam of catalog.families) {
@@ -195,7 +234,6 @@ export function initSubmitPage(): void {
   const cancelBatchBtn = document.getElementById('btn-cancel-batch') as HTMLButtonElement | null;
   const batchProgressEl = document.getElementById('submit-batch-progress');
   const clearQueueBtn = document.getElementById('btn-clear-queue') as HTMLButtonElement | null;
-  const statusLog = document.getElementById('submit-status-log');
 
   const receiptCard = document.getElementById('submit-receipt-card');
   const receiptSummary = document.getElementById('submit-receipt-summary');
@@ -224,24 +262,16 @@ export function initSubmitPage(): void {
     workerIdBadge.textContent = getOrCreateWorkerId();
   }
 
-  function appendStatus(msg: string): void {
-    if (!statusLog) return;
-    const row = document.createElement('div');
-    row.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
-    statusLog.appendChild(row);
-    statusLog.scrollTop = statusLog.scrollHeight;
-  }
-
   function getSelectedFamily(): FamilyEntry {
     const slug = familySelect?.value || '';
-    return familyBySlug.get(slug) || catalog.families[0];
+    return familyBySlug.get(slug) || catalog!.families[0];
   }
 
   function populateFamilyOptions(filterText: string, preserveSlug?: string): void {
     if (!familySelect) return;
     const q = filterText.trim().toLowerCase();
-    const current = preserveSlug || familySelect.value || catalog.families[0]?.slug;
-    const filtered = catalog.families.filter(
+    const current = preserveSlug || familySelect.value || catalog!.families[0]?.slug;
+    const filtered = catalog!.families.filter(
       (f) =>
         !q ||
         f.slug.toLowerCase().includes(q) ||
@@ -286,6 +316,7 @@ export function initSubmitPage(): void {
             hasSolution: Array.isArray(data.coordinates) && data.coordinates.length > 0,
             sourceNote: data.source_note ?? data.source_attribution ?? null,
             sourceUrl: data.source_url ?? null,
+            isSnapshot: false,
           };
           liveCache.set(problemId, state);
           return state;
@@ -304,6 +335,7 @@ export function initSubmitPage(): void {
         hasSolution: snap.hasSolution,
         sourceNote: null,
         sourceUrl: null,
+        isSnapshot: true,
       };
     }
     return null;
@@ -456,12 +488,18 @@ export function initSubmitPage(): void {
       previewSvgHost.replaceChildren(svgEl);
     }
 
+    const geometryLabel = item.liveState?.isSnapshot ? 'Stored Geometry (offline snapshot)' : 'Stored Geometry';
+    const geometryValue = item.liveState
+      ? item.liveState.hasSolution
+        ? (item.liveState.isSnapshot ? 'Present (snapshot)' : 'Present')
+        : (item.liveState.isSnapshot ? 'Missing (snapshot)' : 'Missing (backfill open)')
+      : 'Checking...';
     const rows: [string, string][] = [
       ['Canonical Problem', item.problemId],
       ['Shapes (N)', String(item.n)],
       ['Submitted Metric (s)', item.metricS !== null ? item.metricS.toFixed(8) : `Auto-estimated: ${est.metricS.toFixed(8)}`],
       ['Previous Best', item.liveState?.bestS !== null && item.liveState?.bestS !== undefined ? item.liveState.bestS.toFixed(8) : 'None yet'],
-      ['Stored Geometry', item.liveState ? (item.liveState.hasSolution ? 'Present' : 'Missing (backfill open)') : 'Checking...'],
+      [geometryLabel, geometryValue],
     ];
 
     for (const [k, v] of rows) {
@@ -743,12 +781,16 @@ export function initSubmitPage(): void {
 
   async function submitSingleItem(item: StagedItem): Promise<void> {
     if (item.parseError || item.values.length === 0) {
-      appendStatus(`Skipped ${item.label}: ${item.parseError || 'no coordinates'}`);
+      const msg = `Skipped ${item.label}: ${item.parseError || 'no coordinates'}`;
+      appendStatus(msg);
+      showInlineAlert(msg);
       return;
     }
     const serverUrl = getCoordinatorUrl();
     if (!serverUrl) {
-      appendStatus('Invalid coordinator URL. Must use https:// or localhost.');
+      const msg = 'Invalid coordinator URL. Must use https:// or localhost.';
+      appendStatus(msg);
+      showInlineAlert(msg);
       return;
     }
     const srcUrl = item.sourceUrl.trim();
@@ -756,9 +798,11 @@ export function initSubmitPage(): void {
       item.submitState = 'rejected';
       item.submitMessage = 'Source URL must begin with http:// or https://';
       appendStatus(`Rejected ${item.problemId}: ${item.submitMessage}`);
+      showInlineAlert(item.submitMessage);
       renderQueue();
       return;
     }
+    clearInlineAlert();
 
     const est = estimateMinimalEnclosingScale(item.values, item.innerToken, item.containerToken);
     const metricS = item.metricS ?? est.metricS;
@@ -891,6 +935,7 @@ export function initSubmitPage(): void {
 
   loadExampleBtn?.addEventListener('click', () => {
     if (!rawInput) return;
+    clearInlineAlert();
     const example = {
       problem_id: '3_3_in_CIRCLE',
       N: 3,
@@ -931,23 +976,44 @@ export function initSubmitPage(): void {
     if (hasProblemHint) {
       syncFormFromItem(item);
     }
-    appendStatus(`Staged ${item.problemId} (${item.n} shapes).`);
+    if (item.parseError) {
+      showInlineAlert(`Parse failed: ${item.parseError}`);
+      appendStatus(`Parse failed for pasted input: ${item.parseError}`);
+    } else {
+      clearInlineAlert();
+      appendStatus(`Staged ${item.problemId} (${item.n} shapes).`);
+    }
     renderQueue();
   });
 
   async function handleFiles(files: FileList | null): Promise<void> {
     if (!files || files.length === 0) return;
+    let firstError: string | null = null;
+    let loadedCount = 0;
     for (const f of Array.from(files)) {
       if (f.size > 256 * 1024) {
-        appendStatus(`Skipped ${f.name}: file exceeds 256 KB limit.`);
+        const msg = `Skipped ${f.name}: file exceeds 256 KB limit.`;
+        appendStatus(msg);
+        if (!firstError) firstError = msg;
         continue;
       }
       const text = await f.text();
       const item = buildItemFromSource(text, f.name, false);
       stagedItems.push(item);
       selectedId = item.id;
+      loadedCount++;
+      if (item.parseError && !firstError) {
+        firstError = `${f.name}: ${item.parseError}`;
+      }
     }
-    appendStatus(`Loaded ${files.length} file(s) into staging queue.`);
+    if (firstError) {
+      showInlineAlert(firstError);
+    } else {
+      clearInlineAlert();
+    }
+    if (loadedCount > 0) {
+      appendStatus(`Loaded ${loadedCount} file(s) into staging queue.`);
+    }
     const active = stagedItems.find((x) => x.id === selectedId);
     if (active) syncFormFromItem(active);
     renderQueue();
@@ -1049,6 +1115,7 @@ export function initSubmitPage(): void {
   clearQueueBtn?.addEventListener('click', () => {
     stagedItems.length = 0;
     selectedId = null;
+    clearInlineAlert();
     renderQueue();
   });
 
