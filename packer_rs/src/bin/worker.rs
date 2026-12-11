@@ -328,6 +328,7 @@ pub fn assignment_to_solve_config(assignment: &WorkAssignment) -> SolveConfig {
         time_limit: Some(assignment.lease_seconds.saturating_sub(15).max(10) as f64),
         initial_positions: assignment.initial_positions.clone(),
         target_s: target_circumradius,
+        seed_offset: None,
     }
 }
 

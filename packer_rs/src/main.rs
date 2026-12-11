@@ -55,6 +55,7 @@ fn main() {
         time_limit: args.time_limit,
         initial_positions,
         target_s: args.target_s,
+        seed_offset: None,
     };
 
     let result = solve(&config);

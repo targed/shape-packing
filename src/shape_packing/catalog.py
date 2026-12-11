@@ -306,7 +306,7 @@ def compute_friedman_metric(S: float, inner_token: str, container_token: str) ->
     if container_upper in _UNIT_CONTAINER_METRICS:
         c_metric = S
     elif container_upper == "L":
-        c_metric = 2.0 * S
+        c_metric = 2.0 * S if inner_upper in {"4", "CIRCLE"} else S
     else:
         nsc = NAMED_POLYGONS.get(container_upper)
         if nsc is None:
@@ -360,7 +360,7 @@ def inverse_friedman_metric(f_metric: float, inner_token: str, container_token: 
     if container_upper in _UNIT_CONTAINER_METRICS:
         return c_metric
     elif container_upper == "L":
-        return c_metric / 2.0
+        return c_metric / 2.0 if inner_upper in {"4", "CIRCLE"} else c_metric
     else:
         nsc = NAMED_POLYGONS.get(container_upper)
         if nsc is None:

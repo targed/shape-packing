@@ -6,7 +6,7 @@ import os
 import glob
 from typing import Any, Dict, List, Optional, Tuple, Set, Union
 from .packing_config import PACKING_VERIFICATION_DIR, PRIORITY_QUEUE_PATH
-from .catalog import canonical_problem_id, shape_area, list_frontier_families
+from .catalog import canonical_problem_id, normalize_token, shape_area, list_frontier_families
 
 def polygon_area(sides: int, side_length: float) -> float:
     # Area = (1/4) * n * s^2 * cot(pi/n)
@@ -75,7 +75,13 @@ def generate_queue(verif_dir=None, out_path=None):
                             pass
                         
                     inner_area_unit = get_shape_area(inner_shape, 1.0)
-                    container_area_val = get_shape_area(container_shape, best_value)
+                    container_size = (
+                        best_value / 2.0
+                        if normalize_token(container_shape) == "L"
+                        and normalize_token(inner_shape) in {"4", "CIRCLE"}
+                        else best_value
+                    )
+                    container_area_val = get_shape_area(container_shape, container_size)
                     
                     if inner_area_unit is None or container_area_val is None:
                         # Cannot compute mathematical density for this shape pair (e.g. minrect, rigid)

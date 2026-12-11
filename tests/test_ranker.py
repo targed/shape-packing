@@ -125,6 +125,16 @@ class TestGenerateQueue:
         for item in cirinoct_items:
             assert 0.0 < item["density"] <= 1.0, f"Corrupt cirinoct density: {item}"
 
+        # squinl and cirinl publish outer side 2S; true container area is 0.75 * best_value^2
+        squinl_6 = next((x for x in queue if x["problem"] == "6_4_in_L"), None)
+        assert squinl_6 is not None
+        expected_squinl6 = 6.0 / (0.75 * (squinl_6["best_value"] ** 2))
+        assert abs(squinl_6["density"] - expected_squinl6) < 1e-6
+        cirinl_4 = next((x for x in queue if x["problem"] == "4_CIRCLE_in_L"), None)
+        assert cirinl_4 is not None
+        expected_cirinl4 = (4 * math.pi) / (0.75 * (cirinl_4["best_value"] ** 2))
+        assert abs(cirinl_4["density"] - expected_cirinl4) < 1e-6
+
     def test_generate_queue_no_dir(self, tmp_path, capsys):
         out_path = tmp_path / "q.json"
         generate_queue(verif_dir=str(tmp_path / "no_such_dir"), out_path=str(out_path))

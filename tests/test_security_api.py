@@ -503,3 +503,62 @@ def test_stats_tighter_bounds_and_results_live_endpoint(tmp_path, monkeypatch):
     assert {u["id"] for u in live["updates"]} == {"3_3_in_4", "3_10_in_6"}
     assert [p["id"] for p in live["priority_targets"]] == ["4_10_in_6"]
 
+
+def test_results_live_no_double_counting_and_rate_limits_and_export_cleanup(tmp_path, monkeypatch):
+    """Verify results/live avoids double counting (1e-5..1e-4), endpoints enforce rate limits, and export cleans temp files on failure."""
+    import glob
+    from unittest import mock
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SHAPE_PACKING_ALLOW_UNAUTH_EXPORT", "1")
+    from src.shape_packing.server.app import create_app
+    from src.shape_packing.server.database import init_db
+
+    db_path = str(tmp_path / "arch_fixes.db")
+    conn = init_db(db_path)
+    conn.executemany(
+        """
+        INSERT INTO problems (id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts, density_rank)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            # Delta = 5e-5 is in (1e-6, 1e-4): must count ONLY in tighter_bounds, NOT matches_best_known
+            ("1_3_in_4", "3", "4", 1, 0.99995, 1.0, "best_known", "benchmark", 10, 0.5),
+            # Exact match: must count ONLY in matches_best_known
+            ("2_3_in_4", "3", "4", 2, 1.50000, 1.5, "best_known", "benchmark", 10, 0.6),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    app = create_app(db_path=db_path)
+
+    st_live, _, raw_live = asyncio.run(_asgi_call(app, "GET", "/api/v1/results/live"))
+    assert st_live == 200
+    live = json.loads(raw_live)
+    assert live["summary"]["tighter_bounds"] == 1
+    assert live["summary"]["matches_best_known"] == 1
+
+    # Rate limits: read_ip_limiter capacity=40 across /problems and /problems/{id}
+    statuses_probs = [asyncio.run(_asgi_call(app, "GET", "/api/v1/problems"))[0] for _ in range(42)]
+    assert 429 in statuses_probs
+
+    # Export cleanup on conn.backup failure: no leaked shape_packing_backup_*.db in tmp_path
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    class _FailConn:
+        def __init__(self, real):
+            self._real = real
+        def backup(self, _dest):
+            raise sqlite3.OperationalError("simulated backup error")
+        def __getattr__(self, name):
+            return getattr(self._real, name)
+
+    real_connect = sqlite3.connect
+    with mock.patch("src.shape_packing.server.app.sqlite3.connect", side_effect=lambda *a, **kw: _FailConn(real_connect(*a, **kw)) if str(a[0]) == db_path else real_connect(*a, **kw)):
+        try:
+            asyncio.run(_asgi_call(app, "GET", "/api/v1/export/db"))
+        except sqlite3.OperationalError:
+            pass
+    leaked = glob.glob(str(tmp_path / "shape_packing_backup_*.db"))
+    assert leaked == []
+
+

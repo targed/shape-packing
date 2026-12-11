@@ -88,6 +88,16 @@ def test_inverse_friedman_metric():
     assert inverse_friedman_metric(1.0, "L", "L") == 1.0
     assert inverse_friedman_metric(2.5, "L", "L") == 2.5
 
+    # 5. Non-square/circle *_in_L families publish arm-width S (no 2.0x outer-side factor)
+    assert compute_friedman_metric(1.0, "DOMINO", "L") == pytest.approx(1.0)
+    assert inverse_friedman_metric(1.0, "DOMINO", "L") == pytest.approx(1.0)
+    assert compute_friedman_metric(0.5, "TAN", "L") == pytest.approx(0.5)
+    assert inverse_friedman_metric(0.5, "TAN", "L") == pytest.approx(0.5)
+    assert compute_friedman_metric(math.sqrt(3.0), "6", "L") == pytest.approx(math.sqrt(3.0))
+    assert inverse_friedman_metric(math.sqrt(3.0), "6", "L") == pytest.approx(math.sqrt(3.0))
+    assert compute_friedman_metric(math.sqrt(3.0) / 2.0, "3", "L") == pytest.approx(0.5)
+    assert inverse_friedman_metric(0.5, "3", "L") == pytest.approx(math.sqrt(3.0) / 2.0)
+
 class TestLoadSolutionValuesStyle:
     def test_load_basic(self, sample_solution_values):
         sol = load_solution(sample_solution_values)
@@ -669,13 +679,13 @@ class TestLTrominoVerification:
         # Horizontal branch: [1/6 S, 7/6 S] x [-5/6 S, 1/6 S]
         # At S = 3.0: [0.5, 3.5] x [-2.5, 0.5]
         # Place TAN centered at (1.5, -1.0)
-        # For L container, Friedman metric s = 2.0 * S = 6.0
+        # For TAN_in_L container, Friedman metric is arm-width s = S = 3.0
         data = {
             "N": 1,
             "inner_token": "TAN",
             "container_token": "L",
             "S": 3.0,
-            "final_metric": 6.0,
+            "final_metric": 3.0,
             "values": [1.5, -1.0, 0.0],
         }
         p = tmp_path / "tan_in_l.json"
@@ -693,13 +703,13 @@ class TestLTrominoVerification:
         # Place shape in top-right reflex cut-out: [1/6 S, 7/6 S] x [1/6 S, 7/6 S]
         # At S = 3.0: [0.5, 3.5] x [0.5, 3.5]
         # Place shape centered at (2.0, 2.0)
-        # For L container, Friedman metric s = 2.0 * S = 6.0
+        # For TAN_in_L container, Friedman metric is arm-width s = S = 3.0
         data = {
             "N": 1,
             "inner_token": "TAN",
             "container_token": "L",
             "S": 3.0,
-            "final_metric": 6.0,
+            "final_metric": 3.0,
             "values": [2.0, 2.0, 0.0],
         }
         p = tmp_path / "tan_in_l_cutout.json"

@@ -50,6 +50,7 @@ mod python_bindings {
             time_limit,
             initial_positions,
             target_s,
+            seed_offset: None,
         };
 
         let result = py.allow_threads(|| solve(&config));

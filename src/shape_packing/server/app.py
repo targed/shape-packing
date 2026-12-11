@@ -284,13 +284,16 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
 
     @app.post("/api/v1/workers/deregister", status_code=status.HTTP_200_OK)
     def deregister(
+        request: Request,
         req: WorkerDeregisterRequest,
         authorization: Optional[str] = Header(None),
         conn: sqlite3.Connection = Depends(get_db),
     ) -> Dict[str, Any]:
         """Mark worker node as offline and clear its active leases on graceful shutdown."""
+        _enforce_rate_limit(work_ip_limiter, f"dereg_ip:{get_client_ip(request)}")
         clean_worker_id = req.worker_id.strip() if req.worker_id else ""
         if clean_worker_id:
+            _enforce_rate_limit(work_worker_limiter, f"dereg_w:{clean_worker_id}")
             _require_worker_auth(conn, clean_worker_id, authorization)
             cursor = conn.cursor()
             cursor.execute(
@@ -622,7 +625,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
                 COUNT(*),
                 COALESCE(SUM(CASE WHEN total_attempts > 0 OR best_s IS NOT NULL THEN 1 ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL AND best_s < reference_s - 1e-6 THEN 1 ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL AND ABS(best_s - reference_s) < 1e-4 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL AND best_s >= reference_s - 1e-6 AND ABS(best_s - reference_s) < 1e-4 THEN 1 ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN LOWER(COALESCE(status, '')) = 'proved_optimal' THEN 1 ELSE 0 END), 0)
             FROM problems
             """
@@ -701,6 +704,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
 
     @app.get("/api/v1/problems", status_code=status.HTTP_200_OK)
     def list_problems(
+        request: Request,
         tier: Optional[str] = Query(None),
         problem_status: Optional[str] = Query(None, alias="status"),
         inner: Optional[str] = Query(None),
@@ -710,6 +714,12 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         conn: sqlite3.Connection = Depends(get_db),
     ) -> Dict[str, Any]:
         """List defined problems in the coordinator database with optional tier/shape filters."""
+        _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        cache_key = f"problems:{tier}:{problem_status}:{inner}:{container}:{limit}:{offset}"
+        cached = read_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         where_clauses = []
         params: List[Any] = []
         if tier:
@@ -741,7 +751,9 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             "id": r[0], "inner_token": r[1], "container_token": r[2], "n": r[3],
             "best_s": r[4], "reference_s": r[5], "status": r[6], "tier": r[7], "total_attempts": r[8],
         } for r in rows]
-        return {"total": total, "limit": limit, "offset": offset, "items": items}
+        payload = {"total": total, "limit": limit, "offset": offset, "items": items}
+        read_cache.set(cache_key, payload)
+        return payload
 
     @app.get("/api/v1/leaderboard", status_code=status.HTTP_200_OK)
     def get_leaderboard(
@@ -854,10 +866,12 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
 
     @app.get("/api/v1/problems/{problem_id}", status_code=status.HTTP_200_OK)
     def get_problem_detail(
+        request: Request,
         problem_id: str,
         conn: sqlite3.Connection = Depends(get_db),
     ) -> Dict[str, Any]:
         """Retrieve problem metadata and current record coordinates."""
+        _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
         prob = get_problem(conn, problem_id)
         if not prob:
             raise HTTPException(
@@ -910,10 +924,19 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         fd, tmp_path = tempfile.mkstemp(prefix="shape_packing_backup_", suffix=".db")
         os.close(fd)
         dest_conn = sqlite3.connect(tmp_path)
+        backup_failed = False
         try:
             conn.backup(dest_conn)
+        except Exception:
+            backup_failed = True
+            raise
         finally:
             dest_conn.close()
+            if backup_failed and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
 
         def _stream_and_cleanup():
             try:

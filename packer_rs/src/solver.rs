@@ -48,6 +48,7 @@ pub struct SolveConfig {
     pub time_limit: Option<f64>,
     pub initial_positions: Option<Vec<f64>>,
     pub target_s: Option<f64>,
+    pub seed_offset: Option<u64>,
 }
 
 impl Default for SolveConfig {
@@ -62,6 +63,7 @@ impl Default for SolveConfig {
             time_limit: None,
             initial_positions: None,
             target_s: None,
+            seed_offset: None,
         }
     }
 }
@@ -151,6 +153,7 @@ pub fn solve(config: &SolveConfig) -> SolveResult {
     let best_x = Arc::new(Mutex::new(None::<Vec<f64>>));
 
     let N_f64 = config.inner_polygons as f64;
+    let base_seed = config.seed_offset.unwrap_or_else(rand::random::<u64>);
 
     (0..config.attempts)
         .into_par_iter()
@@ -174,7 +177,8 @@ pub fn solve(config: &SolveConfig) -> SolveResult {
                 container_mode,
             ),
             |(stop, start, upv, upvectors, ucv, uap, best_s, best_x, N_f64, initial_positions, target_s, is_inner_circle, is_container_circle, is_inner_l, is_container_l, container_mode), seed| {
-                let mut rng = ChaCha8Rng::seed_from_u64(seed as u64);
+                let mixed_seed = splitmix64(base_seed.wrapping_add(seed as u64));
+                let mut rng = ChaCha8Rng::seed_from_u64(mixed_seed);
                 let (s, x) = run_attempt_with_mode(
                     &mut rng,
                     *N_f64,
@@ -325,6 +329,14 @@ pub fn parse_polygon_sides(token: &str) -> usize {
     }
 }
 
+#[inline]
+fn splitmix64(mut x: u64) -> u64 {
+    x = x.wrapping_add(0x9e3779b97f4a7c15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
+    x ^ (x >> 31)
+}
+
 /// Computes the published Erich Friedman metric s given the solver container circumradius S.
 pub fn compute_friedman_metric(circumradius_s: f64, inner_shape: &str, container_shape: &str) -> f64 {
     let container_upper = normalize_shape_token(container_shape);
@@ -337,7 +349,13 @@ pub fn compute_friedman_metric(circumradius_s: f64, inner_shape: &str, container
 
     let c_metric = match container_upper.as_str() {
         "CIRCLE" | "TAN" | "DOMINO" | "SEMICIRCLE" | "QUADRANT" | "RHOMBUS" | "PARALLELOGRAM" | "TRAPEZOID" => circumradius_s,
-        "L" => 2.0 * circumradius_s,
+        "L" => {
+            if matches!(inner_upper.as_str(), "4" | "CIRCLE") {
+                2.0 * circumradius_s
+            } else {
+                circumradius_s
+            }
+        }
         _ => 2.0 * circumradius_s * (PI / parse_polygon_sides(&container_upper) as f64).sin(),
     };
 
@@ -368,7 +386,13 @@ pub fn inverse_friedman_metric(friedman_s: f64, inner_shape: &str, container_sha
 
     match container_upper.as_str() {
         "CIRCLE" | "TAN" | "DOMINO" | "SEMICIRCLE" | "QUADRANT" | "RHOMBUS" | "PARALLELOGRAM" | "TRAPEZOID" => c_metric,
-        "L" => c_metric / 2.0,
+        "L" => {
+            if matches!(inner_upper.as_str(), "4" | "CIRCLE") {
+                c_metric / 2.0
+            } else {
+                c_metric
+            }
+        }
         _ => c_metric / (2.0 * (PI / parse_polygon_sides(&container_upper) as f64).sin()),
     }
 }
@@ -2034,6 +2058,17 @@ mod tests {
             compute_friedman_metric(2.0f64.sqrt(), "square", "L"),
             compute_friedman_metric(2.0f64.sqrt(), "4", "L")
         );
+
+        // Non-square/circle *_in_L families use arm-width S (no 2.0x outer-side factor)
+        assert!((compute_friedman_metric(1.0, "DOMINO", "L") - 1.0).abs() < 1e-9);
+        assert!((inverse_friedman_metric(1.0, "DOMINO", "L") - 1.0).abs() < 1e-9);
+        assert!((compute_friedman_metric(0.5, "TAN", "L") - 0.5).abs() < 1e-9);
+        assert!((inverse_friedman_metric(0.5, "TAN", "L") - 0.5).abs() < 1e-9);
+        assert!((compute_friedman_metric(3.0f64.sqrt(), "6", "L") - 3.0f64.sqrt()).abs() < 1e-9);
+        assert!((inverse_friedman_metric(3.0f64.sqrt(), "6", "L") - 3.0f64.sqrt()).abs() < 1e-9);
+        // Triangle in L: unit-side triangle has circumradius 1/sqrt(3); arm width S = sqrt(3)/2 -> s = 0.5
+        assert!((compute_friedman_metric(0.8660254037844386, "3", "L") - 0.5).abs() < 1e-9);
+        assert!((inverse_friedman_metric(0.5, "3", "L") - 0.8660254037844386).abs() < 1e-9);
     }
 
     #[test]
@@ -2079,6 +2114,7 @@ mod tests {
             time_limit: Some(2.0),
             initial_positions: None,
             target_s: None,
+            seed_offset: None,
         };
         assert!(!solve(&invalid_cfg).success);
 
@@ -2093,6 +2129,7 @@ mod tests {
             time_limit: Some(5.0),
             initial_positions: None,
             target_s: None,
+            seed_offset: None,
         };
         let res_semi = solve(&semi_cfg);
         assert!(res_semi.success);
@@ -2109,10 +2146,37 @@ mod tests {
             time_limit: Some(5.0),
             initial_positions: None,
             target_s: None,
+            seed_offset: None,
         };
         let res_quad = solve(&quad_cfg);
         assert!(res_quad.success);
         assert!((res_quad.final_metric - (1.0 + 2.0f64.sqrt())).abs() < 0.02, "Got quad s={}", res_quad.final_metric);
+    }
+
+    #[test]
+    fn test_solve_random_seed_offset_explores_distinct_runs_and_explicit_seed_is_deterministic() {
+        let mut cfg = SolveConfig {
+            inner_polygons: 3,
+            inner_shape: "3".to_string(),
+            container_shape: "4".to_string(),
+            attempts: 2,
+            tolerance: 1e-15,
+            finalstep: 0.001,
+            time_limit: Some(5.0),
+            initial_positions: None,
+            target_s: None,
+            seed_offset: Some(12345),
+        };
+        let det1 = solve(&cfg);
+        let det2 = solve(&cfg);
+        assert!(det1.success && det2.success);
+        assert_eq!(det1.values, det2.values);
+
+        cfg.seed_offset = None;
+        let rand1 = solve(&cfg);
+        let rand2 = solve(&cfg);
+        assert!(rand1.success && rand2.success);
+        assert_ne!(rand1.values, rand2.values, "None seed_offset must sample distinct search trajectories");
     }
 
     #[test]

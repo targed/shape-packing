@@ -37,6 +37,7 @@ pub fn solve_attempt_wasm(
         time_limit: None,
         initial_positions: None,
         target_s: target_circumradius,
+        seed_offset: None,
     };
 
     let result = solve(&config);
