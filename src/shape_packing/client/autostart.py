@@ -51,7 +51,7 @@ class AutostartManager:
         if self.platform == "windows":
             return self._enable_windows(cmd)
         elif self.platform == "darwin":
-            return self._enable_macos(cmd)
+            return self._enable_macos(minimized=minimized)
         elif self.platform == "linux":
             return self._enable_linux(cmd)
         return False
@@ -103,7 +103,7 @@ class AutostartManager:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
                 winreg.DeleteValue(key, APP_NAME)
                 return True
-        except getattr(winreg, "FileNotFoundError", FileNotFoundError):
+        except FileNotFoundError:
             return True
         except Exception:
             return False
@@ -115,9 +115,9 @@ class AutostartManager:
     def _is_enabled_macos(self) -> bool:
         return os.path.exists(self._get_macos_plist_path())
 
-    def _enable_macos(self, cmd: str) -> bool:
+    def _enable_macos(self, minimized: bool = True) -> bool:
         plist_path = self._get_macos_plist_path()
-        os.makedirs(os.path.dirname(plist_path), exist_ok=True)
+        min_arg = "\n        <string>--minimized</string>" if minimized else ""
         content = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -128,8 +128,7 @@ class AutostartManager:
     <array>
         <string>{xml_escape(sys.executable)}</string>
         <string>-m</string>
-        <string>shape_packing.client.gui</string>
-        <string>--minimized</string>
+        <string>shape_packing.client.gui</string>{min_arg}
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -137,6 +136,7 @@ class AutostartManager:
 </plist>
 """
         try:
+            os.makedirs(os.path.dirname(plist_path), exist_ok=True)
             with open(plist_path, "w", encoding="utf-8") as f:
                 f.write(content)
             return True
@@ -162,7 +162,6 @@ class AutostartManager:
 
     def _enable_linux(self, cmd: str) -> bool:
         desktop_path = self._get_linux_desktop_path()
-        os.makedirs(os.path.dirname(desktop_path), exist_ok=True)
         content = f"""[Desktop Entry]
 Type=Application
 Version=1.0
@@ -173,6 +172,7 @@ Terminal=false
 Categories=Utility;Math;Science;
 """
         try:
+            os.makedirs(os.path.dirname(desktop_path), exist_ok=True)
             with open(desktop_path, "w", encoding="utf-8") as f:
                 f.write(content)
             return True
