@@ -47,13 +47,13 @@ export interface PackingSvgData {
 }
 
 export const BLUEPRINT_PALETTE: string[] = [
-  '#38bdf8', // cyan
-  '#0284c7', // sky
-  '#2563eb', // cobalt
-  '#818cf8', // slate blue
-  '#f59e0b', // cadmium
-  '#14b8a6', // teal
-  '#10b981', // emerald
+  '#1d4ed8', // cobalt
+  '#0f766e', // teal
+  '#b45309', // ochre
+  '#334155', // slate ink
+  '#0369a1', // cerulean
+  '#4338ca', // indigo
+  '#047857', // forest
 ];
 
 export const NAMED_SHAPE_SIDES: Record<string, number> = {

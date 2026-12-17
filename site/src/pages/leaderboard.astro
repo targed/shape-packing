@@ -18,14 +18,10 @@ const totalRecords = summary.total_new_bests ?? 0;
 ---
 
 <BaseLayout title="Volunteer Leaderboard | Shape Packing Grid">
-  <div class="space-y-8 max-w-5xl mx-auto">
-    <div class="space-y-3 border-b border-hairline pb-6">
-      <div class="inline-flex items-center gap-2 px-3 py-1 bg-surface-elevated text-blueprint-light border border-hairline rounded-md text-xs font-mono">
-        <span class="w-2 h-2 rounded-md bg-verify"></span>
-        Distributed Volunteer Grid
-      </div>
-      <h1 class="text-3xl font-bold font-display text-slate-100 tracking-tight">Volunteer Leaderboard</h1>
-      <p class="text-sm text-slate-400 max-w-2xl leading-relaxed">
+  <div class="space-y-10 max-w-5xl mx-auto">
+    <div class="space-y-2 border-b border-hairline pb-6">
+      <h1 class="text-3xl sm:text-4xl font-medium font-display text-ink tracking-tight">Volunteer Leaderboard</h1>
+      <p class="text-sm sm:text-base text-ink-secondary max-w-2xl leading-relaxed">
         Live volunteer grid telemetry and contributor rankings. Every compute cycle runs geometric collision checks and gradient descent to push packing bounds forward.
       </p>
     </div>

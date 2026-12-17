@@ -133,10 +133,10 @@ function triggerDownload(blob: Blob, filename: string): void {
 function makeBadge(text: string, tone: 'neutral' | 'sky' | 'amber' | 'emerald' | 'rose'): HTMLSpanElement {
   const span = document.createElement('span');
   const toneMap: Record<string, string> = {
-    neutral: 'bg-surface-elevated text-slate-300 border-hairline',
-    sky: 'bg-blueprint/10 text-blueprint-light border-blueprint/30',
-    amber: 'bg-cadmium/15 text-cadmium-light border-cadmium/40',
-    emerald: 'bg-verify/15 text-verify-light border-verify/40',
+    neutral: 'bg-surface-elevated text-ink-secondary border-hairline',
+    sky: 'bg-blueprint/10 text-blueprint border-blueprint/30',
+    amber: 'bg-cadmium/15 text-cadmium border-cadmium/40',
+    emerald: 'bg-verify/15 text-verify border-verify/40',
     rose: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
   };
   span.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${toneMap[tone]}`;
@@ -453,7 +453,7 @@ export async function initSubmitPage(): Promise<void> {
     if (!item) {
       previewTitle.textContent = 'No packing selected';
       const empty = document.createElement('div');
-      empty.className = 'text-xs font-mono text-slate-400 text-center px-4';
+      empty.className = 'text-xs font-mono text-ink-muted text-center px-4';
       empty.textContent = 'Paste coordinates or drop files on the left to inspect and verify geometry.';
       previewSvgHost.replaceChildren(empty);
       if (submitSelectedBtn) submitSelectedBtn.disabled = true;
@@ -506,10 +506,10 @@ export async function initSubmitPage(): Promise<void> {
       const row = document.createElement('div');
       row.className = 'flex items-center justify-between gap-2 text-xs font-mono py-1 border-b border-hairline/60 last:border-b-0';
       const kSpan = document.createElement('span');
-      kSpan.className = 'text-slate-400';
+      kSpan.className = 'text-ink-muted';
       kSpan.textContent = k;
       const vSpan = document.createElement('span');
-      vSpan.className = 'text-slate-200 font-semibold text-right';
+      vSpan.className = 'text-ink font-semibold text-right';
       vSpan.textContent = v;
       row.append(kSpan, vSpan);
       previewMetrics.appendChild(row);
@@ -523,7 +523,7 @@ export async function initSubmitPage(): Promise<void> {
     }
     for (const w of warnList) {
       const wp = document.createElement('div');
-      wp.className = 'text-[11px] font-mono text-cadmium-light bg-cadmium/10 border border-cadmium/30 rounded-md px-2.5 py-1.5';
+      wp.className = 'text-[11px] font-mono text-cadmium bg-cadmium/10 border border-cadmium/30 rounded-md px-2.5 py-1.5';
       wp.textContent = w;
       previewWarnings.appendChild(wp);
     }
@@ -543,7 +543,7 @@ export async function initSubmitPage(): Promise<void> {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = 5;
-      td.className = 'px-4 py-6 text-center text-xs font-mono text-slate-400';
+      td.className = 'px-4 py-6 text-center text-xs font-mono text-ink-muted';
       td.textContent = 'Queue empty. Stage pasted coordinates or drop files above.';
       tr.appendChild(td);
       queueBody.replaceChildren(tr);
@@ -574,15 +574,15 @@ export async function initSubmitPage(): Promise<void> {
       });
 
       const tdProblem = document.createElement('td');
-      tdProblem.className = 'px-3 py-2.5 font-mono text-xs text-slate-200 font-semibold';
+      tdProblem.className = 'px-3 py-2.5 font-mono text-xs text-ink font-semibold';
       tdProblem.textContent = item.problemId;
 
       const tdFile = document.createElement('td');
-      tdFile.className = 'px-3 py-2.5 font-mono text-[11px] text-slate-400 truncate max-w-[140px]';
+      tdFile.className = 'px-3 py-2.5 font-mono text-[11px] text-ink-muted truncate max-w-[140px]';
       tdFile.textContent = item.label;
 
       const tdMetric = document.createElement('td');
-      tdMetric.className = 'px-3 py-2.5 font-mono text-xs text-right text-slate-200 tabular-nums';
+      tdMetric.className = 'px-3 py-2.5 font-mono text-xs text-right text-ink tabular-nums';
       tdMetric.textContent = item.metricS !== null ? item.metricS.toFixed(6) : 'Auto';
 
       const tdStatus = document.createElement('td');
@@ -606,7 +606,7 @@ export async function initSubmitPage(): Promise<void> {
       tdAct.className = 'px-3 py-2.5 text-right';
       const rmBtn = document.createElement('button');
       rmBtn.type = 'button';
-      rmBtn.className = 'compact-btn min-h-[28px] px-2.5 py-1 rounded-md text-[10px] font-mono bg-surface-elevated hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-hairline cursor-pointer';
+      rmBtn.className = 'compact-btn min-h-[28px] px-2.5 py-1 rounded-md text-[10px] font-mono bg-surface-elevated hover:bg-rose-500/20 text-ink-secondary hover:text-rose-300 border border-hairline cursor-pointer';
       rmBtn.textContent = 'Remove';
       rmBtn.addEventListener('click', (e) => {
         e.stopPropagation();

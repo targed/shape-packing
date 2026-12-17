@@ -44,34 +44,34 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
 <div class="w-full space-y-4">
-  <div class="overflow-x-auto rounded-lg border border-hairline bg-surface/80">
-    <table class="w-full text-left text-sm text-slate-300" data-base={base} data-index-url={clientPaginated ? `${base}/results-index.json` : undefined}>
-      <thead class="bg-canvas/90 text-xs uppercase text-slate-400 border-b border-hairline tracking-wider">
+  <div class="overflow-x-auto border-y border-hairline bg-surface">
+    <table class="w-full text-left text-sm text-ink-secondary" data-base={base} data-index-url={clientPaginated ? `${base}/results-index.json` : undefined}>
+      <thead class="bg-surface-elevated/60 text-xs uppercase text-ink-muted border-b border-hairline tracking-wider">
         <tr>
           <th scope="col" class="px-4 py-3.5 font-semibold">Family</th>
           <th scope="col" class="px-3 py-3.5 font-semibold text-center" aria-sort="none">
-            <button type="button" class="sort-col-btn inline-flex items-center justify-center gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider" data-sort-key="N">
+            <button type="button" class="sort-col-btn inline-flex items-center justify-center gap-1 cursor-pointer hover:text-ink transition-colors uppercase tracking-wider" data-sort-key="N">
               <span>N</span>
-              <span class="sort-indicator text-[10px] text-slate-400" aria-hidden="true"></span>
+              <span class="sort-indicator text-[10px] text-ink-muted" aria-hidden="true"></span>
             </button>
           </th>
           <th scope="col" class="px-4 py-3.5 font-semibold text-center">Benchmark Status</th>
           <th scope="col" class="px-4 py-3.5 font-semibold text-right" aria-sort="none">
-            <button type="button" class="sort-col-btn inline-flex items-center justify-end gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider ml-auto" data-sort-key="known">
+            <button type="button" class="sort-col-btn inline-flex items-center justify-end gap-1 cursor-pointer hover:text-ink transition-colors uppercase tracking-wider ml-auto" data-sort-key="known">
               <span>Previous Best</span>
-              <span class="sort-indicator text-[10px] text-slate-400" aria-hidden="true"></span>
+              <span class="sort-indicator text-[10px] text-ink-muted" aria-hidden="true"></span>
             </button>
           </th>
           <th scope="col" class="px-4 py-3.5 font-semibold text-right" aria-sort="none">
-            <button type="button" class="sort-col-btn inline-flex items-center justify-end gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider ml-auto" data-sort-key="best">
+            <button type="button" class="sort-col-btn inline-flex items-center justify-end gap-1 cursor-pointer hover:text-ink transition-colors uppercase tracking-wider ml-auto" data-sort-key="best">
               <span>Verified Best</span>
-              <span class="sort-indicator text-[10px] text-slate-400" aria-hidden="true"></span>
+              <span class="sort-indicator text-[10px] text-ink-muted" aria-hidden="true"></span>
             </button>
           </th>
           <th scope="col" class="px-4 py-3.5 font-semibold text-center" aria-sort="none">
-            <button type="button" class="sort-col-btn inline-flex items-center justify-center gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider" data-sort-key="diff">
+            <button type="button" class="sort-col-btn inline-flex items-center justify-center gap-1 cursor-pointer hover:text-ink transition-colors uppercase tracking-wider" data-sort-key="diff">
               <span>Solver Result &amp; Gap</span>
-              <span class="sort-indicator text-[10px] text-slate-400" aria-hidden="true"></span>
+              <span class="sort-indicator text-[10px] text-ink-muted" aria-hidden="true"></span>
             </button>
           </th>
           <th scope="col" class="px-4 py-3.5 font-semibold text-right">Visual / Ref</th>
@@ -87,7 +87,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
           return (
             <tr
-              class={`hover:bg-surface-hover/50 transition-colors group ${isCadmium ? 'bg-cadmium/5' : ''}`}
+              class={`hover:bg-surface-elevated/40 transition-colors group ${isCadmium ? 'bg-cadmium/5' : ''}`}
               data-problem-id={problemId}
               data-family={p.problem_family}
               data-status={p.status}
@@ -98,12 +98,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               data-search={`${p.problem_family} N=${p.N} ${p.status} ${p.tier || 'benchmark'} ${p.comparison_status} ${p.known_value ?? ''} ${p.our_best_metric ?? ''}`.toLowerCase()}
             >
               <!-- Family with Mini SVG Shape Badge -->
-              <td class="px-4 py-3 font-sans font-medium text-slate-200">
+              <td class="px-4 py-3 font-sans font-medium text-ink">
                 <div class="flex items-center gap-2.5">
                   <div class="w-5 h-5 shrink-0 flex items-center justify-center" set:html={badgeSvg} />
-                  <a href={`${base}/family/${p.problem_family}`} class="hover:text-blueprint-light transition-colors inline-flex items-center min-h-[24px] gap-1 font-medium text-slate-200">
+                  <a href={`${base}/family/${p.problem_family}`} class="hover:text-blueprint transition-colors inline-flex items-center min-h-[24px] gap-1 font-medium text-ink">
                     <span>{p.problem_family}</span>
-                    <svg class="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-blueprint-light" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg class="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-blueprint" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                     </svg>
                   </a>
@@ -111,10 +111,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               </td>
 
               <!-- N -->
-              <td class="px-3 py-3 text-center font-mono font-semibold text-slate-200 tabular-nums">
+              <td class="px-3 py-3 text-center font-mono font-semibold text-ink tabular-nums">
                 <a
                   href={`${base}/problem?id=${encodeURIComponent(`${p.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`)}`}
-                  class="inline-flex items-center min-h-[24px] hover:text-blueprint-light underline underline-offset-2"
+                  class="inline-flex items-center min-h-[24px] hover:text-blueprint underline underline-offset-2 decoration-hairline hover:decoration-blueprint"
                   title="Inspect problem geometry and live status"
                 >
                   {p.N}
@@ -124,38 +124,38 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <!-- Benchmark Status -->
               <td class="px-4 py-3 text-center font-sans">
                 {p.status === 'proved_optimal' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify-light border border-verify/30">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30">
                     Proved Optimal
                   </span>
                 )}
                 {p.status === 'best_known' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30">
                     Best Known
                   </span>
                 )}
                 {p.status === 'trivial' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-elevated text-slate-400 border border-hairline">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-surface-elevated text-ink-muted border border-hairline">
                     Trivial
                   </span>
                 )}
                 {p.status === 'frontier' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-500/10 text-violet-300 border border-violet-500/30">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-surface-elevated text-ink-secondary border border-hairline">
                     Frontier
                   </span>
                 )}
                 {p.status !== 'proved_optimal' && p.status !== 'best_known' && p.status !== 'trivial' && p.status !== 'frontier' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cadmium/10 text-cadmium-light border border-cadmium/30">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-cadmium/10 text-cadmium border border-cadmium/30">
                     {p.status}
                   </span>
                 )}
               </td>
 
               <!-- Known Ref -->
-              <td class="px-4 py-3 text-right font-mono text-slate-300 tabular-nums">
+              <td class="px-4 py-3 text-right font-mono text-ink-secondary tabular-nums">
                 {p.known_value !== null && p.known_value !== undefined ? (
                   <span>{p.known_value.toFixed(5)}</span>
                 ) : (
-                  <span class="text-slate-400 font-mono">-</span>
+                  <span class="text-ink-muted font-mono">-</span>
                 )}
               </td>
 
@@ -163,15 +163,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <td class="px-4 py-3 text-right font-mono tabular-nums" data-live-cell="best_s">
                 {p.our_best_metric !== null && p.our_best_metric !== undefined ? (
                   <div class="flex flex-col items-end">
-                    <span class={p.comparison_status === 'NEW_BEST' ? 'text-cadmium-light font-bold' : p.comparison_status === 'matches_best_known' ? 'text-verify-light font-semibold' : 'text-blueprint-light'}>
+                    <span class={p.comparison_status === 'NEW_BEST' ? 'text-cadmium font-bold' : p.comparison_status === 'matches_best_known' ? 'text-verify font-semibold' : 'text-blueprint'}>
                       s = {p.our_best_metric.toFixed(5)}
                     </span>
                     {p.our_best_s && (
-                      <span class="text-[10px] text-slate-400 font-normal">S = {p.our_best_s.toFixed(4)}</span>
+                      <span class="text-[10px] text-ink-muted font-normal">S = {p.our_best_s.toFixed(4)}</span>
                     )}
                   </div>
                 ) : (
-                  <span class="text-slate-400 font-mono">-</span>
+                  <span class="text-ink-muted font-mono">-</span>
                 )}
               </td>
 
@@ -179,37 +179,37 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <td class="px-4 py-3 text-center font-sans" data-live-cell="status">
                 {p.comparison_status === 'NEW_BEST' && (
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-cadmium/20 text-cadmium-light border border-cadmium/40">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[10px] font-bold bg-cadmium/15 text-cadmium border border-cadmium/40">
                       NEW BEST
                     </span>
-                    <span class="text-[10px] font-mono text-cadmium-light tabular-nums">{p.diff !== null ? p.diff.toFixed(5) : ''}</span>
+                    <span class="text-[10px] font-mono text-cadmium tabular-nums">{p.diff !== null ? p.diff.toFixed(5) : ''}</span>
                   </div>
                 )}
                 {p.comparison_status === 'matches_best_known' && (
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify-light border border-verify/30">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30">
                       Matches Previous Best
                     </span>
-                    <span class="text-[10px] font-mono text-slate-400 tabular-nums">100.0% match</span>
+                    <span class="text-[10px] font-mono text-ink-muted tabular-nums">100.0% match</span>
                   </div>
                 )}
                 {p.comparison_status === 'worse_than_best_known' && (
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-slate-300 border border-hairline">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-medium bg-surface-elevated text-ink-secondary border border-hairline">
                       Attempted
                     </span>
-                    <span class="text-[10px] font-mono text-blueprint-light tabular-nums">
+                    <span class="text-[10px] font-mono text-blueprint tabular-nums">
                       {p.diff !== null ? `+${p.diff.toFixed(5)}` : ''} ({p.closeness_pct ? `${p.closeness_pct.toFixed(1)}%` : ''})
                     </span>
                   </div>
                 )}
                 {p.comparison_status === 'unattempted' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-slate-400 border border-hairline">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-medium bg-canvas text-ink-muted border border-hairline">
                     Unattempted
                   </span>
                 )}
                 {(p.comparison_status === 'no_best_known' || p.comparison_status === 'frontier_best') && p.attempted && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30">
                     Solved
                   </span>
                 )}
@@ -221,7 +221,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                   {p.solution && (
                     <button
                       type="button"
-                      class="solution-popover-trigger compact-btn min-h-[28px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-blueprint-light bg-blueprint/10 border border-blueprint/30 hover:bg-blueprint/20 hover:border-blueprint/50 transition-colors cursor-pointer [&>*]:pointer-events-none"
+                      class="solution-popover-trigger compact-btn min-h-[28px] inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-[10px] font-mono font-medium text-blueprint bg-blueprint/10 border border-blueprint/30 hover:bg-blueprint/20 transition-colors cursor-pointer [&>*]:pointer-events-none"
                       data-problem-id={problemId}
                       data-has-solution="yes"
                       data-family={p.problem_family}
@@ -231,7 +231,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                       data-metric={p.our_best_metric ?? p.solution.final_metric ?? p.solution.S ?? ''}
                       aria-label={`Preview solution plate for ${p.problem_family} N=${p.N}`}
                     >
-                      <svg class="w-3 h-3 text-blueprint-light" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg class="w-3 h-3 text-blueprint" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                       </svg>
@@ -240,7 +240,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                   )}
                   <a
                     href={`${base}/problem?id=${encodeURIComponent(problemId)}`}
-                    class="compact-btn min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-slate-300 bg-surface-elevated border border-hairline hover:bg-surface-hover hover:text-white transition-colors"
+                    class="compact-btn min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-sm text-[10px] font-mono font-medium text-ink bg-surface-elevated border border-hairline hover:bg-surface-hover transition-colors"
                     title={`Inspect ${p.problem_family} N=${p.N}`}
                   >
                     Inspect
@@ -251,12 +251,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                       target="_blank"
                       rel="noopener noreferrer"
                       title={p.source_note || 'Reference Page'}
-                      class="compact-btn inline-flex items-center min-h-[28px] px-2.5 py-1 text-xs text-slate-400 hover:text-white transition-colors underline underline-offset-2 font-sans"
+                      class="compact-btn inline-flex items-center min-h-[28px] px-2.5 py-1 text-xs text-ink-muted hover:text-ink transition-colors underline underline-offset-2 font-sans"
                     >
                       Ref &rarr;
                     </a>
                   ) : (
-                    <span class="text-slate-400 font-mono">-</span>
+                    <span class="text-ink-muted font-mono">-</span>
                   )}
                 </div>
               </td>
@@ -264,12 +264,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           );
         })}
         <tr id="results-empty-state" class="hidden">
-          <td colspan="7" class="px-4 py-8 text-center font-mono text-xs text-slate-400">
+          <td colspan="7" class="px-4 py-8 text-center font-mono text-xs text-ink-muted">
             No problems match the active filters.
             <button
               id="empty-reset-filters"
               type="button"
-              class="ml-2 px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-slate-200 cursor-pointer"
+              class="ml-2 px-3 py-1.5 rounded-sm bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink cursor-pointer"
             >
               Reset all filters
             </button>
@@ -287,20 +287,20 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   aria-modal="true"
   aria-labelledby="popover-title"
   data-base={base}
-  class="hidden fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 backdrop-blur-sm p-4"
+  class="hidden fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-4"
 >
-  <div class="w-full max-w-sm bg-surface border border-hairline rounded-lg p-4 space-y-3 text-left">
+  <div class="w-full max-w-sm bg-surface border border-hairline p-4 space-y-3 text-left">
     <div class="flex items-center justify-between gap-2 border-b border-hairline pb-2.5">
       <div class="flex items-center gap-1.5 min-w-0">
         <span id="popover-badge-icon" class="w-4 h-4 shrink-0 flex items-center justify-center"></span>
-        <span id="popover-title" class="font-mono text-xs text-white font-semibold truncate"></span>
+        <span id="popover-title" class="font-mono text-xs text-ink font-semibold truncate"></span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <span id="popover-status-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold shrink-0"></span>
+        <span id="popover-status-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-sm font-semibold shrink-0"></span>
         <button
           type="button"
           id="modal-close-preview"
-          class="px-2 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-slate-300 hover:text-white font-mono text-[11px] cursor-pointer transition-colors"
+          class="px-2 py-1 rounded-sm bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink font-mono text-[11px] cursor-pointer transition-colors"
           aria-label="Close plate preview"
         >
           Close
@@ -308,25 +308,25 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       </div>
     </div>
 
-    <div class="w-full aspect-square relative flex items-center justify-center bg-canvas border border-hairline rounded-md p-2 overflow-hidden">
-      <div class="absolute top-1.5 left-2 pointer-events-none font-mono text-[9px] text-slate-400 tracking-wider select-none z-10">
+    <div class="w-full aspect-square relative flex items-center justify-center bg-surface border border-hairline p-2 overflow-hidden">
+      <div class="absolute top-1.5 left-2 pointer-events-none font-mono text-[9px] text-ink-muted tracking-wider select-none z-10">
         (0, 0)
       </div>
-      <div id="popover-dimensions" class="absolute bottom-1.5 right-2 pointer-events-none font-mono text-[9px] text-slate-400 tracking-wider select-none z-10">
+      <div id="popover-dimensions" class="absolute bottom-1.5 right-2 pointer-events-none font-mono text-[9px] text-ink-muted tracking-wider select-none z-10">
         0.00 x 0.00
       </div>
       <div id="popover-svg-container" class="w-full h-full flex items-center justify-center"></div>
     </div>
 
-    <div class="flex items-center justify-between text-[11px] font-mono text-slate-300 pt-0.5">
+    <div class="flex items-center justify-between text-[11px] font-mono text-ink-secondary pt-0.5">
       <div>
-        <span class="text-slate-400">Metric: </span>
-        <span id="popover-metric" class="font-semibold text-white"></span>
+        <span class="text-ink-muted">Metric: </span>
+        <span id="popover-metric" class="font-semibold text-ink"></span>
       </div>
       <a
         id="modal-inspect-link"
         href={`${base}/problem`}
-        class="text-blueprint-light hover:text-white underline underline-offset-2 font-semibold"
+        class="text-blueprint hover:underline underline-offset-2 font-semibold"
       >
         Inspect Problem &rarr;
       </a>

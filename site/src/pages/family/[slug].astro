@@ -88,16 +88,16 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
     <!-- Header -->
     <div class="border-b border-hairline pb-6 space-y-4">
       <!-- Breadcrumb -->
-      <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
-        <a href={`${base}/results`} class="hover:text-blueprint-light transition-colors text-slate-300">Results</a>
-        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <div class="flex items-center gap-2 text-xs font-mono text-ink-muted">
+        <a href={`${base}/results`} class="hover:text-blueprint transition-colors text-ink-secondary">Results</a>
+        <svg class="w-3.5 h-3.5 text-ink-muted shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
         </svg>
-        <a href={`${base}/family`} class="hover:text-blueprint-light transition-colors text-slate-300">Families</a>
-        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <a href={`${base}/family`} class="hover:text-blueprint transition-colors text-ink-secondary">Families</a>
+        <svg class="w-3.5 h-3.5 text-ink-muted shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
         </svg>
-        <span class="text-slate-100 font-semibold">{family.slug}</span>
+        <span class="text-ink font-semibold">{family.slug}</span>
       </div>
 
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -105,15 +105,15 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
           <div class="flex items-center gap-3">
             <div class="w-8 h-8 rounded-md bg-canvas border border-hairline flex items-center justify-center p-1 shrink-0" set:html={badgeSvg} />
             <div>
-              <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-100 tracking-tight">
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
                 {family.name}
               </h1>
-              <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 font-mono mt-1">
-                <span>Code: <code class="text-blueprint-light font-semibold">{family.slug}</code></span>
-                <span class="text-slate-600">&bull;</span>
-                <span>Inner Shape: <span class="text-slate-200 font-sans">{family.inner_shape}</span></span>
-                <span class="text-slate-600">&bull;</span>
-                <span>Container: <span class="text-slate-200 font-sans">{family.container_shape}</span></span>
+              <div class="flex flex-wrap items-center gap-2 text-xs text-ink-muted font-mono mt-1">
+                <span>Code: <code class="text-blueprint font-semibold">{family.slug}</code></span>
+                <span class="text-ink-muted">&bull;</span>
+                <span>Inner Shape: <span class="text-ink font-sans">{family.inner_shape}</span></span>
+                <span class="text-ink-muted">&bull;</span>
+                <span>Container: <span class="text-ink font-sans">{family.container_shape}</span></span>
               </div>
             </div>
           </div>
@@ -126,18 +126,18 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
               Frontier Family
             </span>
           )}
-          <span class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-slate-300">
-            <strong class="text-slate-100 font-semibold">{familyProblems.length}</strong> Problems
+          <span class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-ink-secondary">
+            <strong class="text-ink font-semibold">{familyProblems.length}</strong> Problems
           </span>
-          <span class="px-3 py-1.5 rounded-md bg-verify/10 text-verify-light border border-verify/30">
-            <strong class="text-verify-light font-semibold">{family.proved_optimal_count}</strong> Proved Optimal
+          <span class="px-3 py-1.5 rounded-md bg-verify/10 text-verify border border-verify/30">
+            <strong class="text-verify font-semibold">{family.proved_optimal_count}</strong> Proved Optimal
           </span>
           {newBestCount > 0 ? (
-            <span class="px-3 py-1.5 rounded-md bg-cadmium/10 text-cadmium-light border border-cadmium/30 font-semibold">
-              <strong class="text-cadmium-light font-bold">{newBestCount}</strong> Improved Bounds
+            <span class="px-3 py-1.5 rounded-md bg-cadmium/10 text-cadmium border border-cadmium/30 font-semibold">
+              <strong class="text-cadmium font-bold">{newBestCount}</strong> Improved Bounds
             </span>
           ) : (
-            <span class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-slate-400">
+            <span class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-ink-muted">
               0 Improved Bounds
             </span>
           )}
@@ -158,12 +158,12 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
     <section class="space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-slate-100 tracking-tight">Best Packing Visualizations</h2>
-          <p class="text-xs text-slate-400 mt-0.5">
+          <h2 class="text-lg font-bold text-ink tracking-tight">Best Packing Visualizations</h2>
+          <p class="text-xs text-ink-muted mt-0.5">
             Architectural plates for solved instances plotted inside verified container boundaries.
           </p>
         </div>
-        <span class="font-mono text-xs text-slate-400">
+        <span class="font-mono text-xs text-ink-muted">
           {solvedProblems.length} Solved Plate{solvedProblems.length === 1 ? '' : 's'}
         </span>
       </div>
@@ -192,7 +192,7 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
                 type="button"
                 aria-expanded="false"
                 data-total-count={solvedProblems.length}
-                class="px-4 py-2 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono font-semibold text-blueprint-light transition-colors cursor-pointer"
+                class="px-4 py-2 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono font-semibold text-blueprint transition-colors cursor-pointer"
               >
                 Show all {solvedProblems.length} plates
               </button>
@@ -200,7 +200,7 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
           )}
         </div>
       ) : (
-        <div class="bg-surface border border-hairline rounded-lg p-6 text-center text-xs font-mono text-slate-400">
+        <div class="bg-surface border border-hairline rounded-lg p-6 text-center text-xs font-mono text-ink-muted">
           No verified packing solution plates recorded yet for this family. All instances are queued for compute.
         </div>
       )}
@@ -210,14 +210,14 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
     {reqData && (
       <section class="space-y-3">
         <details class="group bg-surface border border-hairline rounded-lg overflow-hidden transition-all">
-          <summary class="flex items-center justify-between p-4 cursor-pointer select-none bg-surface hover:bg-surface-elevated transition-colors text-xs font-mono font-semibold text-slate-200">
+          <summary class="flex items-center justify-between p-4 cursor-pointer select-none bg-surface hover:bg-surface-elevated transition-colors text-xs font-mono font-semibold text-ink">
             <div class="flex items-center gap-2.5">
-              <svg class="w-4 h-4 text-blueprint-light transition-transform group-open:rotate-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg class="w-4 h-4 text-blueprint transition-transform group-open:rotate-90 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
               </svg>
               <span>REQUIREMENT SPECIFICATION: {family.name.toUpperCase()} ({family.slug})</span>
             </div>
-            <span class="text-[11px] text-slate-400 font-normal">
+            <span class="text-[11px] text-ink-muted font-normal">
               {reqData.original_filename || `${family.slug}.md`} &bull; Click to toggle
             </span>
           </summary>
@@ -225,7 +225,7 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
             {specBlocks.map((block) => {
               if (block.kind === 'title') {
                 return (
-                  <h3 class="text-sm font-mono font-bold text-slate-100 border-b border-hairline pb-2">
+                  <h3 class="text-sm font-mono font-bold text-ink border-b border-hairline pb-2">
                     {block.body}
                   </h3>
                 );
@@ -233,17 +233,17 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
               if (block.kind === 'section') {
                 return (
                   <div class="bg-surface-elevated border border-hairline rounded-md p-3.5 space-y-1.5">
-                    <div class="text-xs font-mono font-semibold text-blueprint-light tracking-wide">
+                    <div class="text-xs font-mono font-semibold text-blueprint tracking-wide">
                       {block.heading}
                     </div>
                     {block.body && (
-                      <pre class="font-mono text-xs text-slate-300 whitespace-pre-wrap overflow-x-auto leading-relaxed m-0">{block.body}</pre>
+                      <pre class="font-mono text-xs text-ink-secondary whitespace-pre-wrap overflow-x-auto leading-relaxed m-0">{block.body}</pre>
                     )}
                   </div>
                 );
               }
               return (
-                <pre class="bg-surface-elevated border border-hairline rounded-md p-3.5 font-mono text-xs text-slate-300 whitespace-pre-wrap overflow-x-auto leading-relaxed m-0">{block.body}</pre>
+                <pre class="bg-surface-elevated border border-hairline rounded-md p-3.5 font-mono text-xs text-ink-secondary whitespace-pre-wrap overflow-x-auto leading-relaxed m-0">{block.body}</pre>
               );
             })}
           </div>
@@ -262,12 +262,12 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
     >
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h2 class="text-lg font-bold text-slate-100 tracking-tight">Benchmark Results Table</h2>
-          <p class="text-xs text-slate-400 mt-0.5">
+          <h2 class="text-lg font-bold text-ink tracking-tight">Benchmark Results Table</h2>
+          <p class="text-xs text-ink-muted mt-0.5">
             Numerical comparison metrics, verification statuses, and live coordinator updates for all family instances.
           </p>
         </div>
-        <div class="flex items-center gap-3 font-mono text-xs text-slate-400">
+        <div class="flex items-center gap-3 font-mono text-xs text-ink-muted">
           <span id="family-live-status">Connecting to coordinator...</span>
           <span>Showing {familyProblems.length} Instances</span>
         </div>

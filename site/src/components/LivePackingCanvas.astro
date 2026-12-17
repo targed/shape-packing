@@ -9,16 +9,16 @@
     <!-- Top HUD bar (non-overlapping flex layout) -->
     <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none z-10">
       <!-- Status pill -->
-      <div class="flex items-center gap-1.5 bg-surface-elevated/90 backdrop-blur-sm px-2.5 py-1 rounded-md border border-hairline text-xs font-mono text-slate-300 truncate min-w-0">
+      <div class="flex items-center gap-1.5 bg-surface-elevated/90 backdrop-blur-sm px-2.5 py-1 rounded-md border border-hairline text-xs font-mono text-ink-secondary truncate min-w-0">
         <span id="canvas-status-dot" class="w-1.5 h-1.5 rounded-sm bg-slate-500 shrink-0"></span>
         <span id="canvas-status-label" class="truncate">Worker Idle</span>
       </div>
 
       <!-- Inspect History Banner -->
-      <div id="canvas-inspect-banner" class="hidden shrink-0 pointer-events-auto flex items-center gap-2 bg-surface-elevated/95 backdrop-blur-sm px-2.5 py-1 rounded-md border border-blueprint/40 text-xs font-mono text-blueprint-light">
+      <div id="canvas-inspect-banner" class="hidden shrink-0 pointer-events-auto flex items-center gap-2 bg-surface-elevated/95 backdrop-blur-sm px-2.5 py-1 rounded-md border border-blueprint/40 text-xs font-mono text-blueprint">
         <span class="w-1.5 h-1.5 rounded-sm bg-blueprint-light"></span>
         <span>Inspecting History</span>
-        <button id="btn-resume-live" class="compact-btn min-h-[28px] ml-1 px-2.5 py-1 rounded-md bg-blueprint-dark hover:bg-blueprint text-white font-semibold text-[10px] cursor-pointer transition">
+        <button id="btn-resume-live" class="compact-btn min-h-[28px] ml-1 px-2.5 py-1 rounded-md bg-blueprint hover:bg-blueprint-dark text-white font-semibold text-[10px] cursor-pointer transition">
           Resume Live
         </button>
       </div>
@@ -27,23 +27,23 @@
     <!-- Active Problem and Scale Overlay -->
     <div id="canvas-overlay" class="absolute bottom-2.5 left-2.5 right-2.5 flex justify-between items-center bg-surface-elevated/90 backdrop-blur-sm px-3 py-1.5 rounded-md border border-hairline text-xs font-mono">
       <div class="flex flex-col">
-        <span class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Active Problem</span>
-        <span id="canvas-problem-name" class="font-bold text-slate-200">None</span>
+        <span class="text-[9px] uppercase tracking-wider text-ink-muted font-semibold">Active Problem</span>
+        <span id="canvas-problem-name" class="font-bold text-ink">None</span>
       </div>
       <div class="flex flex-col text-right">
-        <span class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Current Scale (s)</span>
-        <span id="canvas-scale-value" class="font-bold text-cadmium-light">--</span>
+        <span class="text-[9px] uppercase tracking-wider text-ink-muted font-semibold">Current Scale (s)</span>
+        <span id="canvas-scale-value" class="font-bold text-cadmium">--</span>
       </div>
     </div>
   </div>
 
   <!-- Oscilloscope Footer -->
-  <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 px-1">
+  <div class="flex items-center justify-between text-[11px] font-mono text-ink-muted px-1">
     <span class="flex items-center gap-1.5">
       <span class="w-1.5 h-1.5 rounded-sm bg-blueprint-light"></span>
       Continuous Wasm Oscilloscope
     </span>
-    <span class="text-slate-400">Cartesian (x, y, &theta;)</span>
+    <span class="text-ink-muted">Cartesian (x, y, &theta;)</span>
   </div>
 </div>
 
@@ -92,7 +92,7 @@
   function drawDraftingGrid(w: number, h: number) {
     if (!ctx) return;
     const step = 40;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.strokeStyle = 'rgba(17, 19, 21, 0.06)';
     ctx.lineWidth = 1;
 
     for (let x = 0; x <= w; x += step) {
@@ -115,11 +115,11 @@
     const h = LOGICAL_SIZE;
     ctx.clearRect(0, 0, w, h);
 
-    // Drafting coordinate grid lines in rgba(255, 255, 255, 0.05)
+    // Drafting coordinate grid lines in rgba(17, 19, 21, 0.06)
     drawDraftingGrid(w, h);
 
-    // Origin crosshairs in rgba(255, 255, 255, 0.15)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    // Origin crosshairs in rgba(17, 19, 21, 0.18)
+    ctx.strokeStyle = 'rgba(17, 19, 21, 0.18)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h / 2);
@@ -133,7 +133,7 @@
 
     // Corner crosshairs / precision ticks
     const tickLen = 8;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.strokeStyle = 'rgba(17, 19, 21, 0.35)';
     ctx.lineWidth = 1;
     // Top-left
     ctx.beginPath();
@@ -198,7 +198,7 @@
 
     ctx.clearRect(0, 0, w, h);
 
-    // Drafting coordinate grid lines in rgba(255, 255, 255, 0.05)
+    // Drafting coordinate grid lines in rgba(17, 19, 21, 0.06)
     drawDraftingGrid(w, h);
 
     // Determine actual geometric container scale factor S
@@ -304,10 +304,10 @@
       return h / 2 - (y - midY) * viewScale; // Inverted Y-axis: Cartesian +Y maps UP
     }
 
-    // Origin crosshairs through origin (0, 0) in rgba(255, 255, 255, 0.15)
+    // Origin crosshairs through origin (0, 0) in rgba(17, 19, 21, 0.18)
     const originX = toCanvasX(0);
     const originY = toCanvasY(0);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.strokeStyle = 'rgba(17, 19, 21, 0.18)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, originY);

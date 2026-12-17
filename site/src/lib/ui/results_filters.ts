@@ -80,7 +80,7 @@ function appendSafeBadgeSvg(container: HTMLElement, innerToken: string, containe
 
 function createChevronSvg(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', 'w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-blueprint-light');
+  svg.setAttribute('class', 'w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-blueprint');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('stroke', 'currentColor');
@@ -95,7 +95,7 @@ function createChevronSvg(): SVGSVGElement {
 
 function createEyeSvg(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', 'w-3 h-3 text-blueprint-light');
+  svg.setAttribute('class', 'w-3 h-3 text-blueprint');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('stroke', 'currentColor');
@@ -134,7 +134,7 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
 
   // Col 1: Family with Mini SVG Shape Badge
   const tdFam = document.createElement('td');
-  tdFam.className = 'px-4 py-3 font-sans font-medium text-slate-200';
+  tdFam.className = 'px-4 py-3 font-sans font-medium text-ink';
   const famWrap = document.createElement('div');
   famWrap.className = 'flex items-center gap-2.5';
   const badgeWrap = document.createElement('div');
@@ -142,7 +142,7 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   appendSafeBadgeSvg(badgeWrap, p.inner_token, p.container_token, isCadmium);
   const famLink = document.createElement('a');
   famLink.href = `${base}/family/${encodeURIComponent(p.problem_family)}`;
-  famLink.className = 'hover:text-blueprint-light transition-colors inline-flex items-center min-h-[24px] gap-1 font-medium text-slate-200';
+  famLink.className = 'hover:text-blueprint transition-colors inline-flex items-center min-h-[24px] gap-1 font-medium text-ink';
   const famSpan = document.createElement('span');
   famSpan.textContent = p.problem_family;
   famLink.append(famSpan, createChevronSvg());
@@ -151,10 +151,10 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
 
   // Col 2: N
   const tdN = document.createElement('td');
-  tdN.className = 'px-3 py-3 text-center font-mono font-semibold text-slate-200 tabular-nums';
+  tdN.className = 'px-3 py-3 text-center font-mono font-semibold text-ink tabular-nums';
   const nLink = document.createElement('a');
   nLink.href = `${base}/problem?id=${encodeURIComponent(problemId)}`;
-  nLink.className = 'inline-flex items-center min-h-[24px] hover:text-blueprint-light underline underline-offset-2';
+  nLink.className = 'inline-flex items-center min-h-[24px] hover:text-blueprint underline underline-offset-2';
   nLink.title = 'Inspect problem geometry and live status';
   nLink.textContent = String(p.N);
   tdN.appendChild(nLink);
@@ -164,33 +164,33 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   tdStatus.className = 'px-4 py-3 text-center font-sans';
   const statusBadge = document.createElement('span');
   if (p.status === 'proved_optimal') {
-    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify-light border border-verify/30';
+    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30';
     statusBadge.textContent = 'Proved Optimal';
   } else if (p.status === 'best_known') {
-    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30';
+    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30';
     statusBadge.textContent = 'Best Known';
   } else if (p.status === 'trivial') {
-    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-elevated text-slate-400 border border-hairline';
+    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-elevated text-ink-muted border border-hairline';
     statusBadge.textContent = 'Trivial';
   } else if (p.status === 'frontier') {
     statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-500/10 text-violet-300 border border-violet-500/30';
     statusBadge.textContent = 'Frontier';
   } else {
-    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cadmium/10 text-cadmium-light border border-cadmium/30';
+    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cadmium/10 text-cadmium border border-cadmium/30';
     statusBadge.textContent = p.status;
   }
   tdStatus.appendChild(statusBadge);
 
   // Col 4: Previous Best
   const tdKnown = document.createElement('td');
-  tdKnown.className = 'px-4 py-3 text-right font-mono text-slate-300 tabular-nums';
+  tdKnown.className = 'px-4 py-3 text-right font-mono text-ink-secondary tabular-nums';
   if (p.known_value !== null && p.known_value !== undefined) {
     const knownSpan = document.createElement('span');
     knownSpan.textContent = p.known_value.toFixed(5);
     tdKnown.appendChild(knownSpan);
   } else {
     const dashSpan = document.createElement('span');
-    dashSpan.className = 'text-slate-400 font-mono';
+    dashSpan.className = 'text-ink-muted font-mono';
     dashSpan.textContent = '-';
     tdKnown.appendChild(dashSpan);
   }
@@ -205,22 +205,22 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     const metricSpan = document.createElement('span');
     metricSpan.className =
       p.comparison_status === 'NEW_BEST'
-        ? 'text-cadmium-light font-bold'
+        ? 'text-cadmium font-bold'
         : p.comparison_status === 'matches_best_known'
-          ? 'text-verify-light font-semibold'
-          : 'text-blueprint-light';
+          ? 'text-verify font-semibold'
+          : 'text-blueprint';
     metricSpan.textContent = `s = ${p.our_best_metric.toFixed(5)}`;
     wrap.appendChild(metricSpan);
     if (p.our_best_s) {
       const sSpan = document.createElement('span');
-      sSpan.className = 'text-[10px] text-slate-400 font-normal';
+      sSpan.className = 'text-[10px] text-ink-muted font-normal';
       sSpan.textContent = `S = ${p.our_best_s.toFixed(4)}`;
       wrap.appendChild(sSpan);
     }
     tdBest.appendChild(wrap);
   } else {
     const dashSpan = document.createElement('span');
-    dashSpan.className = 'text-slate-400 font-mono';
+    dashSpan.className = 'text-ink-muted font-mono';
     dashSpan.textContent = '-';
     tdBest.appendChild(dashSpan);
   }
@@ -233,10 +233,10 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     const wrap = document.createElement('div');
     wrap.className = 'flex flex-col items-center gap-0.5';
     const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-cadmium/20 text-cadmium-light border border-cadmium/40';
+    badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-cadmium/20 text-cadmium border border-cadmium/40';
     badge.textContent = 'NEW BEST';
     const diffSpan = document.createElement('span');
-    diffSpan.className = 'text-[10px] font-mono text-cadmium-light tabular-nums';
+    diffSpan.className = 'text-[10px] font-mono text-cadmium tabular-nums';
     diffSpan.textContent = p.diff !== null ? p.diff.toFixed(5) : '';
     wrap.append(badge, diffSpan);
     tdComp.appendChild(wrap);
@@ -244,10 +244,10 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     const wrap = document.createElement('div');
     wrap.className = 'flex flex-col items-center gap-0.5';
     const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify-light border border-verify/30';
+    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30';
     badge.textContent = 'Matches Previous Best';
     const sub = document.createElement('span');
-    sub.className = 'text-[10px] font-mono text-slate-400 tabular-nums';
+    sub.className = 'text-[10px] font-mono text-ink-muted tabular-nums';
     sub.textContent = '100.0% match';
     wrap.append(badge, sub);
     tdComp.appendChild(wrap);
@@ -255,10 +255,10 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     const wrap = document.createElement('div');
     wrap.className = 'flex flex-col items-center gap-0.5';
     const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-slate-300 border border-hairline';
+    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-ink-secondary border border-hairline';
     badge.textContent = 'Attempted';
     const sub = document.createElement('span');
-    sub.className = 'text-[10px] font-mono text-blueprint-light tabular-nums';
+    sub.className = 'text-[10px] font-mono text-blueprint tabular-nums';
     const diffPart = p.diff !== null ? `+${p.diff.toFixed(5)}` : '';
     const pctPart = p.closeness_pct ? `${p.closeness_pct.toFixed(1)}%` : '';
     sub.textContent = `${diffPart} (${pctPart})`;
@@ -266,12 +266,12 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     tdComp.appendChild(wrap);
   } else if (p.comparison_status === 'unattempted') {
     const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-slate-400 border border-hairline';
+    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-ink-muted border border-hairline';
     badge.textContent = 'Unattempted';
     tdComp.appendChild(badge);
   } else if ((p.comparison_status === 'no_best_known' || p.comparison_status === 'frontier_best') && p.attempted) {
     const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30';
+    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30';
     badge.textContent = 'Solved';
     tdComp.appendChild(badge);
   }
@@ -286,7 +286,7 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     const plateBtn = document.createElement('button');
     plateBtn.type = 'button';
     plateBtn.className =
-      'solution-popover-trigger compact-btn min-h-[28px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-blueprint-light bg-blueprint/10 border border-blueprint/30 hover:bg-blueprint/20 hover:border-blueprint/50 transition-colors cursor-pointer [&>*]:pointer-events-none';
+      'solution-popover-trigger compact-btn min-h-[28px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-blueprint bg-blueprint/10 border border-blueprint/30 hover:bg-blueprint/20 hover:border-blueprint/50 transition-colors cursor-pointer [&>*]:pointer-events-none';
     plateBtn.setAttribute('data-problem-id', problemId);
     plateBtn.setAttribute('data-has-solution', 'yes');
     plateBtn.setAttribute('data-family', p.problem_family);
@@ -304,7 +304,7 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   const inspectLink = document.createElement('a');
   inspectLink.href = `${base}/problem?id=${encodeURIComponent(problemId)}`;
   inspectLink.className =
-    'compact-btn min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-slate-300 bg-surface-elevated border border-hairline hover:bg-surface-hover hover:text-white transition-colors';
+    'compact-btn min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-ink-secondary bg-surface-elevated border border-hairline hover:bg-surface-hover hover:text-ink transition-colors';
   inspectLink.title = `Inspect ${p.problem_family} N=${p.N}`;
   inspectLink.textContent = 'Inspect';
   actionWrap.appendChild(inspectLink);
@@ -315,12 +315,12 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     refLink.target = '_blank';
     refLink.rel = 'noopener noreferrer';
     refLink.title = p.source_note || 'Reference Page';
-    refLink.className = 'compact-btn inline-flex items-center min-h-[28px] px-2.5 py-1 text-xs text-slate-400 hover:text-white transition-colors underline underline-offset-2 font-sans';
+    refLink.className = 'compact-btn inline-flex items-center min-h-[28px] px-2.5 py-1 text-xs text-ink-muted hover:text-ink transition-colors underline underline-offset-2 font-sans';
     refLink.textContent = 'Ref \u2192';
     actionWrap.appendChild(refLink);
   } else {
     const dash = document.createElement('span');
-    dash.className = 'text-slate-400 font-mono';
+    dash.className = 'text-ink-muted font-mono';
     dash.textContent = '-';
     actionWrap.appendChild(dash);
   }
@@ -720,18 +720,18 @@ export function initResultsFilters(): void {
 
       if (isSelected) {
         if (tabKey === 'NEW_BEST') {
-          tab.classList.add('bg-cadmium/10', 'border-cadmium', 'text-cadmium-light');
+          tab.classList.add('bg-cadmium/10', 'border-cadmium', 'text-cadmium');
         } else if (tabKey === 'proved_optimal') {
-          tab.classList.add('bg-verify/10', 'border-verify', 'text-verify-light');
+          tab.classList.add('bg-verify/10', 'border-verify', 'text-verify');
         } else if (tabKey === 'priority') {
-          tab.classList.add('bg-blueprint/10', 'border-blueprint', 'text-blueprint-light');
+          tab.classList.add('bg-blueprint/10', 'border-blueprint', 'text-blueprint');
         } else if (tabKey === 'frontier') {
           tab.classList.add('bg-violet-500/10', 'border-violet-500', 'text-violet-300');
         } else {
-          tab.classList.add('bg-surface', 'border-slate-600', 'text-white');
+          tab.classList.add('bg-surface', 'border-ink/40', 'text-ink');
         }
       } else {
-        tab.classList.add('bg-surface/50', 'border-hairline', 'text-slate-400', 'hover:text-slate-200', 'hover:border-slate-600');
+        tab.classList.add('bg-surface/50', 'border-hairline', 'text-ink-muted', 'hover:text-ink', 'hover:border-ink/40');
       }
     });
 
@@ -871,7 +871,7 @@ export function initResultsFilters(): void {
     if (!livePayload) {
       if (liveStatusEl) {
         liveStatusEl.textContent = 'Static snapshot (coordinator offline)';
-        liveStatusEl.className = 'font-mono text-[11px] text-slate-400';
+        liveStatusEl.className = 'font-mono text-[11px] text-ink-muted';
       }
       return;
     }
@@ -883,7 +883,7 @@ export function initResultsFilters(): void {
     }
     if (liveStatusEl) {
       liveStatusEl.textContent = 'Live coordinator synced';
-      liveStatusEl.className = 'font-mono text-[11px] text-verify-light';
+      liveStatusEl.className = 'font-mono text-[11px] text-verify';
     }
   });
 }

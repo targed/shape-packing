@@ -127,28 +127,28 @@ function isTiePoint(p: Problem): boolean {
   <!-- Header & Controls -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-hairline pb-4">
     <div>
-      <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+      <h2 class="text-base font-bold text-ink flex items-center gap-2">
         <span>Benchmark Curve (N vs. s)</span>
       </h2>
-      <p class="text-xs text-slate-400 mt-0.5">
+      <p class="text-xs text-ink-muted mt-0.5">
         Comparing previous best reference metrics against verified solver best bounds.
       </p>
     </div>
 
     <!-- Quick stats tags -->
     <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
-      <span class="px-2.5 py-1 rounded-md bg-canvas border border-hairline text-slate-300">
+      <span class="px-2.5 py-1 rounded-md bg-canvas border border-hairline text-ink-secondary">
         N &in; [{minN}, {maxN}]
       </span>
-      <span class="px-2.5 py-1 rounded-md bg-canvas border border-hairline text-slate-300">
+      <span class="px-2.5 py-1 rounded-md bg-canvas border border-hairline text-ink-secondary">
         s &in; [{minVal.toFixed(2)}, {maxVal.toFixed(2)}]
       </span>
       {newBestCount > 0 ? (
-        <span class="px-2.5 py-1 rounded-md bg-cadmium/10 text-cadmium-light border border-cadmium/40 font-semibold">
+        <span class="px-2.5 py-1 rounded-md bg-cadmium/10 text-cadmium border border-cadmium/40 font-semibold">
           {newBestCount} Improved Bounds
         </span>
       ) : (
-        <span class="px-2.5 py-1 rounded-md bg-canvas border border-hairline text-slate-400">
+        <span class="px-2.5 py-1 rounded-md bg-canvas border border-hairline text-ink-muted">
           0 Improved Bounds
         </span>
       )}
@@ -170,7 +170,7 @@ function isTiePoint(p: Problem): boolean {
             y1={t.y}
             x2={marginLeft + plotWidth}
             y2={t.y}
-            stroke="rgba(255, 255, 255, 0.08)"
+            stroke="rgba(17, 19, 21, 0.10)"
             stroke-width="1"
           />
           <text
@@ -263,7 +263,7 @@ function isTiePoint(p: Problem): boolean {
         <path
           d={solverPathD}
           fill="none"
-          stroke="#0284c7"
+          stroke="#1d4ed8"
           stroke-width="2"
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -322,7 +322,7 @@ function isTiePoint(p: Problem): boolean {
                 cy={cy}
                 r="6.5"
                 fill="none"
-                stroke="#f59e0b"
+                stroke="#b45309"
                 stroke-width="1.25"
                 stroke-opacity="0.45"
                 class="pointer-events-none"
@@ -332,7 +332,7 @@ function isTiePoint(p: Problem): boolean {
                 cx={cx}
                 cy={cy}
                 r="3.5"
-                fill="#f59e0b"
+                fill="#b45309"
                 stroke="#ffffff"
                 stroke-width="1.5"
                 class="pointer-events-none"
@@ -362,8 +362,8 @@ function isTiePoint(p: Problem): boolean {
               cx={cx}
               cy={cy}
               r="2.5"
-              fill="#0284c7"
-              stroke="#38bdf8"
+              fill="#1d4ed8"
+              stroke="#1d4ed8"
               stroke-width="1"
               class="pointer-events-none"
             />
@@ -386,7 +386,7 @@ function isTiePoint(p: Problem): boolean {
   </div>
 
   <!-- Legend -->
-  <div class="flex flex-wrap items-center justify-between gap-4 pt-1 font-mono text-xs text-slate-300">
+  <div class="flex flex-wrap items-center justify-between gap-4 pt-1 font-mono text-xs text-ink-secondary">
     <div class="flex flex-wrap items-center gap-5">
       <!-- Reference Legend -->
       <div class="flex items-center gap-2">
@@ -400,8 +400,8 @@ function isTiePoint(p: Problem): boolean {
       <!-- Verified Best Legend -->
       <div class="flex items-center gap-2">
         <svg class="w-5 h-2" viewBox="0 0 20 8">
-          <line x1="0" y1="4" x2="20" y2="4" stroke="#0284c7" stroke-width="2" />
-          <circle cx="10" cy="4" r="2.5" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
+          <line x1="0" y1="4" x2="20" y2="4" stroke="#1d4ed8" stroke-width="2" />
+          <circle cx="10" cy="4" r="2.5" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1" />
         </svg>
         <span>Verified Best Bound</span>
       </div>
@@ -409,13 +409,13 @@ function isTiePoint(p: Problem): boolean {
       <!-- New Record Legend -->
       <div class="flex items-center gap-2">
         <svg class="w-5 h-2" viewBox="0 0 20 8">
-          <circle cx="10" cy="4" r="3.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1" />
+          <circle cx="10" cy="4" r="3.5" fill="#b45309" stroke="#ffffff" stroke-width="1" />
         </svg>
-        <span class="text-cadmium-light font-semibold">Improved Bound</span>
+        <span class="text-cadmium font-semibold">Improved Bound</span>
       </div>
     </div>
 
-    <div id="curve-point-readout" class="text-[11px] text-slate-300 font-mono" aria-live="polite">
+    <div id="curve-point-readout" class="text-[11px] text-ink-secondary font-mono" aria-live="polite">
       Hover or focus data points to inspect numerical metrics
     </div>
   </div>
@@ -423,9 +423,9 @@ function isTiePoint(p: Problem): boolean {
 
 <style>
   .curve-hit-target:focus-visible {
-    outline: 2px solid #38bdf8;
+    outline: 2px solid #1d4ed8;
     outline-offset: 2px;
-    stroke: #38bdf8;
+    stroke: #1d4ed8;
     stroke-width: 2;
   }
 </style>

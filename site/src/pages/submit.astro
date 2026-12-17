@@ -11,14 +11,14 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   <div id="submit-page-root" data-base={base} class="max-w-6xl mx-auto space-y-6">
     <!-- Header Plate -->
     <div class="border-b border-hairline pb-5 space-y-3">
-      <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-elevated text-blueprint-light border border-hairline text-xs font-mono font-medium">
+      <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-elevated text-blueprint border border-hairline text-xs font-mono font-medium">
         <span class="w-1.5 h-1.5 rounded-sm bg-blueprint-light"></span>
         Open Community Archive Submission
       </div>
-      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight font-display">
+      <h1 class="text-2xl sm:text-3xl font-medium text-ink tracking-tight font-display">
         Submit &amp; Verify Packing Coordinates
       </h1>
-      <p class="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
+      <p class="text-xs sm:text-sm text-ink-secondary max-w-3xl leading-relaxed">
         Bring packings discovered with your own solver or maintained on external archives such as Erich Friedman's Packing Center or Packomania. Every upload runs through live SVG preview and server-side Separating Axis Theorem (SAT) geometric verification. Both new tighter bounds and missing reference geometries are welcomed for any supported problem.
       </p>
     </div>
@@ -29,11 +29,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         <!-- 1. Paste & Multi-File Drop -->
         <section class="bg-surface border border-hairline rounded-lg p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
-            <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider">1. Paste Coordinates or Drop Files</h2>
+            <h2 class="text-sm font-medium text-ink font-display uppercase tracking-wider">1. Paste Coordinates or Drop Files</h2>
             <button
               id="btn-load-example"
               type="button"
-              class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-[11px] font-mono text-slate-300 cursor-pointer"
+              class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-[11px] font-mono text-ink-secondary cursor-pointer"
             >
               Load Sample JSON
             </button>
@@ -44,18 +44,18 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             id="submit-raw-input"
             rows="7"
             placeholder="Supports:&#10;- Shape Packing JSON ({ N, final_metric, values: [...] } or { positions: [...] })&#10;- JSON coordinate arrays ([[cx, cy, a], ...] or [cx0, cy0, a0, ...])&#10;- Plain text / CSV / TSV / Packomania rows (x y, x y a, or i x y a)"
-            class="w-full bg-canvas border border-hairline rounded-md p-3 text-xs font-mono text-slate-200 placeholder-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            class="w-full bg-canvas border border-hairline rounded-md p-3 text-xs font-mono text-ink placeholder-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           ></textarea>
 
           <div class="flex flex-wrap items-center gap-3">
             <button
               id="btn-stage-pasted"
               type="button"
-              class="px-4 py-2 rounded-md bg-blueprint-dark hover:bg-blueprint text-white text-xs font-mono font-semibold cursor-pointer transition-colors"
+              class="px-4 py-2 rounded-md bg-blueprint hover:bg-blueprint-dark text-white text-xs font-mono font-semibold cursor-pointer transition-colors"
             >
               Parse &amp; Preview Input
             </button>
-            <span class="text-[11px] text-slate-400 font-mono">or drag &amp; drop up to multiple .json / .txt / .csv files below</span>
+            <span class="text-[11px] text-ink-muted font-mono">or drag &amp; drop up to multiple .json / .txt / .csv files below</span>
           </div>
 
           <div
@@ -72,43 +72,43 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               accept=".json,.txt,.csv,.tsv"
               class="hidden"
             />
-            <div class="text-xs font-mono text-slate-300">Drop packing files here, or click to browse</div>
-            <div class="text-[11px] font-mono text-slate-400 mt-1">
+            <div class="text-xs font-mono text-ink-secondary">Drop packing files here, or click to browse</div>
+            <div class="text-[11px] font-mono text-ink-muted mt-1">
               Batch filenames like 10_CIRCLE_in_4.json or cno12.txt auto-detect problem IDs
             </div>
           </div>
 
-          <div id="submit-inline-alert" role="alert" class="hidden rounded-md border border-cadmium/50 bg-cadmium/10 px-3 py-2 text-xs font-mono text-cadmium-light"></div>
+          <div id="submit-inline-alert" role="alert" class="hidden rounded-md border border-cadmium/50 bg-cadmium/10 px-3 py-2 text-xs font-mono text-cadmium"></div>
         </section>
 
         <!-- 2. Problem & Conversion Controls -->
         <section class="bg-surface border border-hairline rounded-lg p-5 space-y-4">
           <div class="flex items-center justify-between border-b border-hairline pb-3">
-            <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider">2. Problem &amp; Format Conversion</h2>
-            <span class="text-[11px] font-mono text-slate-400">Auto-detects JSON &amp; tables</span>
+            <h2 class="text-sm font-medium text-ink font-display uppercase tracking-wider">2. Problem &amp; Format Conversion</h2>
+            <span class="text-[11px] font-mono text-ink-muted">Auto-detects JSON &amp; tables</span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div class="sm:col-span-6 space-y-1">
-              <label for="submit-family" class="block text-xs font-mono text-slate-300">Shape Family</label>
+              <label for="submit-family" class="block text-xs font-mono text-ink-secondary">Shape Family</label>
               <select
                 id="submit-family"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               ></select>
             </div>
             <div class="sm:col-span-2 space-y-1">
-              <label for="submit-n" class="block text-xs font-mono text-slate-300">N</label>
+              <label for="submit-n" class="block text-xs font-mono text-ink-secondary">N</label>
               <input
                 id="submit-n"
                 type="number"
                 min="1"
                 max="200"
                 value="3"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               />
             </div>
             <div class="sm:col-span-4 space-y-1">
-              <label for="submit-metric-s" class="block text-xs font-mono text-slate-300">Container Metric (s)</label>
+              <label for="submit-metric-s" class="block text-xs font-mono text-ink-secondary">Container Metric (s)</label>
               <div class="flex gap-1.5">
                 <input
                   id="submit-metric-s"
@@ -116,13 +116,13 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                   step="any"
                   min="0"
                   placeholder="Auto"
-                  class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                  class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 />
                 <button
                   id="btn-auto-estimate"
                   type="button"
                   title="Estimate tightest enclosing container metric from coordinates"
-                  class="px-2.5 py-2 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-[11px] font-mono text-blueprint-light cursor-pointer shrink-0"
+                  class="px-2.5 py-2 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-[11px] font-mono text-blueprint cursor-pointer shrink-0"
                 >
                   Fit
                 </button>
@@ -131,7 +131,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           </div>
 
           <div id="submit-unit-r-wrap" class="hidden space-y-1">
-            <label for="submit-unit-r" class="block text-xs font-mono text-cadmium-light">
+            <label for="submit-unit-r" class="block text-xs font-mono text-cadmium">
               Inner Scale / Radius inside Unit Container (r)
             </label>
             <input
@@ -140,30 +140,30 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               step="any"
               min="0"
               placeholder="e.g. 0.41421356237"
-              class="w-full bg-surface-elevated border border-cadmium/40 rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cadmium-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              class="w-full bg-surface-elevated border border-cadmium/40 rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cadmium-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             />
           </div>
 
           <details id="submit-format-overrides" class="bg-canvas border border-hairline rounded-md p-3">
-            <summary class="text-xs font-mono text-slate-300 cursor-pointer select-none">
+            <summary class="text-xs font-mono text-ink-secondary cursor-pointer select-none">
               Conversion &amp; Family Filter Overrides (Radians, Unit Inner Shape)
             </summary>
             <div class="mt-3 pt-3 border-t border-hairline grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div class="space-y-1">
-                <label for="submit-family-filter" class="block text-xs font-mono text-slate-300">Filter Families</label>
+                <label for="submit-family-filter" class="block text-xs font-mono text-ink-secondary">Filter Families</label>
                 <input
                   id="submit-family-filter"
                   type="text"
                   placeholder="e.g. rhombus, circle..."
-                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 />
               </div>
 
               <div class="space-y-1">
-                <label for="submit-angle-unit" class="block text-xs font-mono text-slate-300">Angle Unit</label>
+                <label for="submit-angle-unit" class="block text-xs font-mono text-ink-secondary">Angle Unit</label>
                 <select
                   id="submit-angle-unit"
-                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 >
                   <option value="rad" selected>Radians (native)</option>
                   <option value="deg">Degrees (auto-convert)</option>
@@ -171,10 +171,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               </div>
 
               <div class="space-y-1">
-                <label for="submit-scale-mode" class="block text-xs font-mono text-slate-300">Coordinate Convention</label>
+                <label for="submit-scale-mode" class="block text-xs font-mono text-ink-secondary">Coordinate Convention</label>
                 <select
                   id="submit-scale-mode"
-                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                  class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 >
                   <option value="native" selected>Unit Inner Shape (native)</option>
                   <option value="unit_container">Unit Container (S=1 / Packomania)</option>
@@ -183,7 +183,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             </div>
           </details>
 
-          <p class="text-[11px] font-mono text-slate-400">
+          <p class="text-[11px] font-mono text-ink-muted">
             Visual &amp; bounding-span preview; server-side SAT overlap verification runs on submit.
           </p>
         </section>
@@ -191,7 +191,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         <!-- 3. Staged Batch Queue -->
         <section class="bg-surface border border-hairline rounded-lg overflow-hidden">
           <div class="px-5 py-3.5 border-b border-hairline flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs font-mono font-semibold text-slate-200">
+            <div class="text-xs font-mono font-semibold text-ink">
               3. Staging Queue (<span id="submit-queue-count">0</span>)
             </div>
             <div class="flex items-center gap-2">
@@ -214,16 +214,16 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                 id="btn-clear-queue"
                 type="button"
                 disabled
-                class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed border border-hairline text-slate-300 text-xs font-mono cursor-pointer transition-colors"
+                class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed border border-hairline text-ink-secondary text-xs font-mono cursor-pointer transition-colors"
               >
                 Clear
               </button>
             </div>
           </div>
-          <div id="submit-batch-progress" class="hidden px-5 py-2.5 bg-canvas/80 border-b border-hairline text-xs font-mono text-blueprint-light"></div>
+          <div id="submit-batch-progress" class="hidden px-5 py-2.5 bg-canvas/80 border-b border-hairline text-xs font-mono text-blueprint"></div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
-              <thead class="bg-canvas text-[11px] font-mono uppercase text-slate-400 border-b border-hairline">
+              <thead class="bg-canvas text-[11px] font-mono uppercase text-ink-muted border-b border-hairline">
                 <tr>
                   <th class="px-3 py-2.5">Problem</th>
                   <th class="px-3 py-2.5">Source</th>
@@ -240,42 +240,42 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         <!-- 4. Contributor & Source Attribution -->
         <section class="bg-surface border border-hairline rounded-lg p-5 space-y-4">
           <div class="flex items-center justify-between border-b border-hairline pb-3">
-            <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider">4. Credit &amp; Source Attribution</h2>
-            <span class="text-[11px] font-mono text-slate-400">Zero CLI required</span>
+            <h2 class="text-sm font-medium text-ink font-display uppercase tracking-wider">4. Credit &amp; Source Attribution</h2>
+            <span class="text-[11px] font-mono text-ink-muted">Zero CLI required</span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="space-y-1">
-              <label for="submit-username" class="block text-xs font-mono text-slate-300">Contributor / Researcher Handle</label>
+              <label for="submit-username" class="block text-xs font-mono text-ink-secondary">Contributor / Researcher Handle</label>
               <input
                 id="submit-username"
                 type="text"
                 maxlength="64"
                 placeholder="community_contributor"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               />
             </div>
 
             <div class="space-y-1">
-              <label for="submit-source-note" class="block text-xs font-mono text-slate-300">Attribution Note (Optional)</label>
+              <label for="submit-source-note" class="block text-xs font-mono text-ink-secondary">Attribution Note (Optional)</label>
               <input
                 id="submit-source-note"
                 type="text"
                 maxlength="240"
                 placeholder="e.g. Packomania / SCIP / GPU SA / Claude + L-BFGS"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               />
             </div>
           </div>
 
           <div class="space-y-1">
-            <label for="submit-source-url" class="block text-xs font-mono text-slate-300">Reference Source URL (Optional, https://)</label>
+            <label for="submit-source-url" class="block text-xs font-mono text-ink-secondary">Reference Source URL (Optional, https://)</label>
             <input
               id="submit-source-url"
               type="url"
               maxlength="500"
               placeholder="https://erich-friedman.github.io/packing/..."
-              class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             />
           </div>
         </section>
@@ -286,8 +286,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         <section class="bg-surface border border-hairline rounded-lg p-5 space-y-4">
           <div class="flex items-center justify-between gap-2 border-b border-hairline pb-3">
             <div class="min-w-0">
-              <h2 class="text-sm font-bold text-white font-display uppercase tracking-wider">Live Packing Preview</h2>
-              <div id="preview-title" class="text-xs font-mono text-slate-400 truncate mt-0.5">No packing selected</div>
+              <h2 class="text-sm font-medium text-ink font-display uppercase tracking-wider">Live Packing Preview</h2>
+              <div id="preview-title" class="text-xs font-mono text-ink-muted truncate mt-0.5">No packing selected</div>
             </div>
             <div id="preview-badge-host" class="shrink-0"></div>
           </div>
@@ -312,29 +312,29 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
         <!-- Verification Receipt Card -->
         <section id="submit-receipt-card" class="hidden bg-surface border border-verify/40 rounded-lg p-5 space-y-3">
-          <div class="text-xs font-mono font-bold uppercase tracking-wider text-verify-light">
+          <div class="text-xs font-mono font-bold uppercase tracking-wider text-verify">
             Verified &amp; Archived Receipt
           </div>
-          <p id="submit-receipt-summary" class="text-xs font-mono text-slate-200"></p>
+          <p id="submit-receipt-summary" class="text-xs font-mono text-ink"></p>
           <div class="flex flex-wrap gap-2">
             <button
               id="btn-receipt-svg"
               type="button"
-              class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-blueprint-light cursor-pointer"
+              class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-blueprint cursor-pointer"
             >
               Download SVG
             </button>
             <button
               id="btn-receipt-json"
               type="button"
-              class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-slate-200 cursor-pointer"
+              class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-ink cursor-pointer"
             >
               Download JSON
             </button>
             <button
               id="btn-receipt-copy"
               type="button"
-              class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-slate-200 cursor-pointer"
+              class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-xs font-mono text-ink cursor-pointer"
             >
               Copy cx cy a Table
             </button>
@@ -343,10 +343,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
         <!-- Activity Log -->
         <section class="bg-surface border border-hairline rounded-lg p-4 space-y-2">
-          <div class="text-xs font-mono uppercase tracking-wider text-slate-400">Submission Activity</div>
+          <div class="text-xs font-mono uppercase tracking-wider text-ink-muted">Submission Activity</div>
           <div
             id="submit-status-log"
-            class="bg-canvas border border-hairline rounded-md p-3 h-36 overflow-y-auto font-mono text-[11px] text-slate-300 space-y-1"
+            class="bg-canvas border border-hairline rounded-md p-3 h-36 overflow-y-auto font-mono text-[11px] text-ink-secondary space-y-1"
           >
             <div>Ready to parse, preview, and verify packing coordinates.</div>
           </div>
@@ -354,24 +354,24 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
         <!-- Advanced Coordinator Accordion -->
         <details class="bg-surface border border-hairline rounded-lg p-4 text-xs">
-          <summary class="font-mono text-slate-300 cursor-pointer select-none">
+          <summary class="font-mono text-ink-secondary cursor-pointer select-none">
             Coordinator &amp; Session Settings
           </summary>
           <div class="mt-3 space-y-3 pt-3 border-t border-hairline">
             <div class="space-y-1">
-              <label for="submit-server-url" class="block font-mono text-slate-400">Coordinator Endpoint</label>
+              <label for="submit-server-url" class="block font-mono text-ink-muted">Coordinator Endpoint</label>
               <input
                 id="submit-server-url"
                 type="url"
-                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-1.5 text-xs font-mono text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                class="w-full bg-surface-elevated border border-hairline rounded-md px-2.5 py-1.5 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               />
             </div>
-            <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-slate-400">
-              <span>Session ID: <code id="submit-worker-id-badge" class="text-slate-200"></code></span>
+            <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-ink-muted">
+              <span>Session ID: <code id="submit-worker-id-badge" class="text-ink"></code></span>
               <button
                 id="btn-reset-auth"
                 type="button"
-                class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-slate-300 cursor-pointer"
+                class="px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink-secondary cursor-pointer"
               >
                 Reset Session
               </button>

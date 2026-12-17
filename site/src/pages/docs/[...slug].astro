@@ -39,14 +39,13 @@ const category = docCategories[doc.slug] || 'Guide';
 <BaseLayout title={`${doc.data.title} | Documentation`}>
   <div class="max-w-4xl mx-auto space-y-8">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-hairline pb-4">
-      <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
-        <a href={`${base}/docs`} class="text-slate-400 hover:text-blueprint-light transition-colors">Docs</a>
-        <span class="text-slate-600">/</span>
-        <span class="text-slate-200 font-medium">{doc.data.title}</span>
+      <div class="flex items-center gap-2 text-xs font-mono text-ink-muted">
+        <a href={`${base}/docs`} class="text-ink-secondary hover:text-blueprint transition-colors">Docs</a>
+        <span>/</span>
+        <span class="text-ink font-medium">{doc.data.title}</span>
       </div>
-      <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-surface-elevated text-blueprint-light border border-hairline text-xs font-mono self-start sm:self-auto">
-        <span class="text-slate-400">Category:</span>
-        <span class="text-slate-200 font-semibold">{category}</span>
+      <div class="font-mono text-xs text-ink-muted self-start sm:self-auto">
+        <span>{category}</span>
       </div>
     </div>
 
@@ -57,10 +56,10 @@ const category = docCategories[doc.slug] || 'Guide';
           <a
             href={`${base}/docs/${sibling.slug}`}
             aria-current={isCurrent ? 'page' : undefined}
-            class={`min-h-[32px] inline-flex items-center px-3 py-1 rounded-md text-xs font-mono border transition-colors ${
+            class={`min-h-[32px] inline-flex items-center px-3 py-1 rounded-sm text-xs font-mono border transition-colors ${
               isCurrent
-                ? 'bg-blueprint-dark text-white border-blueprint font-semibold'
-                : 'bg-surface border-hairline text-slate-300 hover:text-white hover:border-blueprint/50'
+                ? 'bg-blueprint text-white border-blueprint font-medium'
+                : 'bg-surface border-hairline text-ink-secondary hover:text-ink hover:bg-surface-elevated'
             }`}
           >
             {sibling.title}
@@ -69,8 +68,8 @@ const category = docCategories[doc.slug] || 'Guide';
       })}
     </nav>
 
-    <div class="bg-surface border border-hairline rounded-lg p-6 sm:p-8">
-      <article class="doc-article prose prose-invert max-w-none prose-headings:font-display prose-headings:text-slate-100 prose-headings:tracking-tight prose-p:text-slate-300 prose-p:leading-relaxed prose-a:text-blueprint-light hover:prose-a:text-blueprint prose-a:no-underline hover:prose-a:underline prose-code:text-blueprint-light prose-code:font-mono prose-code:bg-surface-elevated prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-sm prose-code:before:content-none prose-code:after:content-none prose-pre:bg-canvas prose-pre:border prose-pre:border-hairline prose-pre:rounded-lg prose-pre:p-4 prose-th:text-slate-200 prose-th:font-mono prose-th:border-b prose-th:border-hairline prose-td:text-slate-300 prose-td:border-b prose-td:border-hairline prose-hr:border-hairline prose-li:text-slate-300">
+    <div class="bg-surface border border-hairline p-6 sm:p-10">
+      <article class="doc-article prose max-w-none prose-headings:font-display prose-headings:text-ink prose-headings:tracking-tight prose-p:text-ink-secondary prose-p:leading-relaxed prose-a:text-blueprint hover:prose-a:underline prose-code:text-blueprint prose-code:font-mono prose-code:bg-surface-elevated prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-sm prose-code:before:content-none prose-code:after:content-none prose-pre:bg-canvas prose-pre:border prose-pre:border-hairline prose-pre:rounded-sm prose-pre:p-4 prose-th:text-ink prose-th:font-mono prose-th:border-b prose-th:border-hairline prose-td:text-ink-secondary prose-td:border-b prose-td:border-hairline prose-hr:border-hairline prose-li:text-ink-secondary">
         <Content />
       </article>
     </div>
@@ -80,10 +79,10 @@ const category = docCategories[doc.slug] || 'Guide';
         {prevDoc ? (
           <a
             href={`${base}/docs/${prevDoc.slug}`}
-            class="bg-surface border border-hairline hover:border-blueprint/50 rounded-lg p-3.5 transition-colors flex flex-col gap-1"
+            class="bg-surface border border-hairline hover:bg-surface-elevated p-4 transition-colors flex flex-col gap-1"
           >
-            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">&larr; Previous Guide</span>
-            <span class="text-xs font-display font-semibold text-slate-200">{prevDoc.data.title}</span>
+            <span class="text-[10px] font-mono uppercase tracking-wider text-ink-muted">&larr; Previous Guide</span>
+            <span class="text-sm font-display font-medium text-ink">{prevDoc.data.title}</span>
           </a>
         ) : (
           <div class="hidden sm:block" />
@@ -91,10 +90,10 @@ const category = docCategories[doc.slug] || 'Guide';
         {nextDoc ? (
           <a
             href={`${base}/docs/${nextDoc.slug}`}
-            class="bg-surface border border-hairline hover:border-blueprint/50 rounded-lg p-3.5 transition-colors flex flex-col gap-1 sm:items-end sm:text-right"
+            class="bg-surface border border-hairline hover:bg-surface-elevated p-4 transition-colors flex flex-col gap-1 sm:items-end sm:text-right"
           >
-            <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Next Guide &rarr;</span>
-            <span class="text-xs font-display font-semibold text-slate-200">{nextDoc.data.title}</span>
+            <span class="text-[10px] font-mono uppercase tracking-wider text-ink-muted">Next Guide &rarr;</span>
+            <span class="text-sm font-display font-medium text-ink">{nextDoc.data.title}</span>
           </a>
         ) : (
           <div class="hidden sm:block" />
@@ -104,14 +103,14 @@ const category = docCategories[doc.slug] || 'Guide';
       <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
         <a
           href={`${base}/docs`}
-          class="text-xs font-mono font-semibold text-slate-300 hover:text-white bg-surface-elevated hover:bg-surface-hover border border-hairline px-3.5 py-2 rounded-md transition-colors flex items-center gap-1.5"
+          class="text-xs font-mono font-medium text-ink bg-surface hover:bg-surface-elevated border border-hairline px-3.5 py-2 rounded-sm transition-colors flex items-center gap-1.5"
         >
           <span>&larr;</span>
           <span>Back to Docs Hub</span>
         </a>
         <a
           href={`${base}/results`}
-          class="text-xs font-mono font-semibold text-blueprint-light hover:text-white bg-blueprint/10 hover:bg-blueprint/20 border border-blueprint/30 px-3.5 py-2 rounded-md transition-colors flex items-center gap-1.5"
+          class="text-xs font-mono font-medium text-white bg-blueprint hover:bg-blueprint-dark px-3.5 py-2 rounded-sm transition-colors flex items-center gap-1.5"
         >
           <span>View Results Dashboard</span>
           <span>&rarr;</span>
@@ -123,89 +122,81 @@ const category = docCategories[doc.slug] || 'Guide';
 
 <style is:global>
   .doc-article h1 {
-    font-family: "Space Grotesk", system-ui, sans-serif;
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: #f8fafc;
+    font-family: "Newsreader", Georgia, serif;
+    font-size: 2rem;
+    font-weight: 500;
+    color: #111315;
     letter-spacing: -0.02em;
     margin-top: 1.5rem;
     margin-bottom: 1rem;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(17, 19, 21, 0.12);
   }
   .doc-article h2 {
-    font-family: "Space Grotesk", system-ui, sans-serif;
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: #e2e8f0;
+    font-family: "Newsreader", Georgia, serif;
+    font-size: 1.5rem;
+    font-weight: 500;
+    color: #111315;
     letter-spacing: -0.015em;
     margin-top: 2rem;
     margin-bottom: 0.75rem;
   }
   .doc-article h3 {
-    font-family: "Space Grotesk", system-ui, sans-serif;
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: #cbd5e1;
+    font-family: "Newsreader", Georgia, serif;
+    font-size: 1.2rem;
+    font-weight: 500;
+    color: #111315;
     margin-top: 1.5rem;
     margin-bottom: 0.5rem;
   }
   .doc-article p {
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-    font-size: 0.925rem;
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    font-size: 0.95rem;
     line-height: 1.7;
-    color: #94a3b8;
+    color: #4b525c;
     margin-top: 0.75rem;
     margin-bottom: 1rem;
   }
-  .doc-article ul {
-    list-style-type: disc;
-    padding-left: 1.5rem;
-    margin-top: 0.75rem;
-    margin-bottom: 1.25rem;
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-    font-size: 0.925rem;
-    line-height: 1.7;
-    color: #94a3b8;
-  }
+  .doc-article ul,
   .doc-article ol {
-    list-style-type: decimal;
     padding-left: 1.5rem;
     margin-top: 0.75rem;
     margin-bottom: 1.25rem;
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-    font-size: 0.925rem;
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    font-size: 0.95rem;
     line-height: 1.7;
-    color: #94a3b8;
+    color: #4b525c;
   }
+  .doc-article ul { list-style-type: disc; }
+  .doc-article ol { list-style-type: decimal; }
   .doc-article li {
     margin-bottom: 0.35rem;
-    color: #cbd5e1;
+    color: #4b525c;
   }
   .doc-article li strong {
-    color: #f1f5f9;
+    color: #111315;
   }
   .doc-article code:not(pre code) {
     font-family: "IBM Plex Mono", monospace;
-    font-size: 0.8rem;
-    color: #38bdf8;
-    background-color: #1a2234;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 0.15rem 0.35rem;
+    font-size: 0.825rem;
+    color: #1d4ed8;
+    background-color: #efede7;
+    border: 1px solid rgba(17, 19, 21, 0.12);
+    padding: 0.1rem 0.35rem;
     border-radius: 4px;
   }
   .doc-article pre {
     font-family: "IBM Plex Mono", monospace;
-    font-size: 0.8rem;
+    font-size: 0.825rem;
     line-height: 1.6;
-    background-color: #0b0f17;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
+    background-color: #f7f6f2;
+    border: 1px solid rgba(17, 19, 21, 0.12);
+    border-radius: 4px;
     padding: 1.25rem;
     margin-top: 1rem;
     margin-bottom: 1.5rem;
     overflow-x: auto;
-    color: #e2e8f0;
+    color: #111315;
   }
   .doc-article table {
     width: 100%;
@@ -214,46 +205,44 @@ const category = docCategories[doc.slug] || 'Guide';
     font-size: 0.8rem;
     font-family: "IBM Plex Mono", monospace;
     border-collapse: collapse;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
-    overflow: hidden;
+    border: 1px solid rgba(17, 19, 21, 0.12);
   }
   .doc-article th {
-    background-color: #1a2234;
-    color: #e2e8f0;
+    background-color: #efede7;
+    color: #111315;
     font-weight: 600;
     text-align: left;
     padding: 0.6rem 0.85rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(17, 19, 21, 0.12);
   }
   .doc-article td {
-    background-color: #111827;
-    color: #94a3b8;
+    background-color: #ffffff;
+    color: #4b525c;
     padding: 0.55rem 0.85rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(17, 19, 21, 0.12);
   }
   .doc-article a {
-    color: #38bdf8;
+    color: #1d4ed8;
     text-decoration: none;
   }
   .doc-article a:hover {
     text-decoration: underline;
   }
   .doc-article blockquote {
-    border-left: 3px solid #0284c7;
+    border-left: 3px solid #1d4ed8;
     padding-left: 1rem;
     margin: 1.25rem 0;
     font-style: italic;
-    color: #94a3b8;
+    color: #4b525c;
   }
   .doc-article hr {
-    border-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(17, 19, 21, 0.12);
     margin: 2rem 0;
   }
   .mermaid-chart {
-    background: #0b0f17;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
+    background: #f7f6f2;
+    border: 1px solid rgba(17, 19, 21, 0.12);
+    border-radius: 4px;
     padding: 1.5rem;
     margin: 1.5rem 0;
     overflow-x: auto;
@@ -271,17 +260,23 @@ const category = docCategories[doc.slug] || 'Guide';
 
   mermaid.initialize({
     startOnLoad: false,
-    theme: 'dark',
+    theme: 'base',
+    flowchart: {
+      htmlLabels: true,
+      nodeSpacing: 40,
+      rankSpacing: 45,
+      padding: 16,
+    },
     themeVariables: {
-      darkMode: true,
-      background: '#0b0f17',
-      primaryColor: '#111827',
-      primaryBorderColor: '#0284c7',
-      primaryTextColor: '#f8fafc',
-      lineColor: '#64748b',
-      secondaryColor: '#1a2234',
-      tertiaryColor: '#0b0f17',
-      fontFamily: '"Space Grotesk", system-ui, sans-serif',
+      darkMode: false,
+      background: '#f7f6f2',
+      primaryColor: '#ffffff',
+      primaryBorderColor: '#1d4ed8',
+      primaryTextColor: '#111315',
+      lineColor: '#4b525c',
+      secondaryColor: '#efede7',
+      tertiaryColor: '#f7f6f2',
+      fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
       fontSize: '13px',
     },
   });

@@ -16,18 +16,19 @@ describe('Design System Foundations', () => {
     assert.ok(themeExtend, 'theme.extend is defined');
     
     // Check colors
-    assert.equal(themeExtend.colors.canvas, '#0b0f17');
-    assert.equal(themeExtend.colors.surface.DEFAULT, '#111827');
-    assert.equal(themeExtend.colors.surface.elevated, '#1a2234');
-    assert.equal(themeExtend.colors.surface.hover, '#1e293b');
-    assert.equal(themeExtend.colors.blueprint.DEFAULT, '#0284c7');
-    assert.equal(themeExtend.colors.cadmium.DEFAULT, '#f59e0b');
-    assert.equal(themeExtend.colors.verify.DEFAULT, '#10b981');
-    assert.equal(themeExtend.colors.hairline, 'rgba(255, 255, 255, 0.08)');
+    assert.equal(themeExtend.colors.canvas, '#f7f6f2');
+    assert.equal(themeExtend.colors.surface.DEFAULT, '#ffffff');
+    assert.equal(themeExtend.colors.surface.elevated, '#efede7');
+    assert.equal(themeExtend.colors.surface.hover, '#e6e3db');
+    assert.equal(themeExtend.colors.ink.DEFAULT, '#111315');
+    assert.equal(themeExtend.colors.blueprint.DEFAULT, '#1d4ed8');
+    assert.equal(themeExtend.colors.cadmium.DEFAULT, '#b45309');
+    assert.equal(themeExtend.colors.verify.DEFAULT, '#047857');
+    assert.equal(themeExtend.colors.hairline, 'rgba(17, 19, 21, 0.12)');
 
     // Check fonts
-    assert.ok(themeExtend.fontFamily.display[0].includes('Space Grotesk'));
-    assert.ok(themeExtend.fontFamily.sans[0].includes('Plus Jakarta Sans'));
+    assert.ok(themeExtend.fontFamily.display[0].includes('Newsreader'));
+    assert.ok(themeExtend.fontFamily.sans[0].includes('IBM Plex Sans'));
     assert.ok(themeExtend.fontFamily.mono[0].includes('IBM Plex Mono'));
 
     // Check border radii
@@ -43,10 +44,11 @@ describe('Design System Foundations', () => {
 
     // Google Fonts link
     assert.ok(content.includes('family=IBM+Plex+Mono'));
-    assert.ok(content.includes('family=Plus+Jakarta+Sans'));
-    assert.ok(content.includes('family=Space+Grotesk'));
+    assert.ok(content.includes('family=IBM+Plex+Sans'));
+    assert.ok(content.includes('family=Newsreader'));
 
     // Architectural theme elements
+    assert.ok(!content.includes('<html lang="en" class="dark">'), 'Light archival theme should not force class="dark"');
     assert.ok(content.includes('bg-canvas'));
     assert.ok(content.includes('border-hairline'));
 
@@ -74,9 +76,9 @@ describe('Design System Foundations', () => {
 
     assert.ok(fs.existsSync(faviconPath), 'site/public/favicon.svg exists');
     assert.ok(content.includes('favicon.svg'), 'BaseLayout.astro links favicon.svg');
-    assert.ok(content.includes('--blueprint-light: #38bdf8;'), 'BaseLayout.astro defines --blueprint-light CSS token');
+    assert.ok(content.includes('--blueprint-light: #1d4ed8;'), 'BaseLayout.astro defines --blueprint-light CSS token');
     assert.ok(content.includes('var(--blueprint-light)'), ':focus-visible uses var(--blueprint-light)');
-    assert.ok(content.includes('/docs/overview'), 'Header v2.4 badge links to /docs/overview');
+    assert.ok(!content.includes('v2.4'), 'Header removes arbitrary v2.4 badge clutter');
 
     assert.ok(content.includes('id="mobile-nav-toggle"'), 'BaseLayout.astro should include mobile-nav-toggle button');
     assert.ok(content.includes('id="mobile-nav"'), 'BaseLayout.astro should include mobile-nav drawer');

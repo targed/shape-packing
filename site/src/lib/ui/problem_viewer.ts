@@ -76,7 +76,7 @@ function setStageMessage(message: string): void {
   const stage = document.getElementById('pv-svg-stage');
   if (!stage) return;
   const box = document.createElement('div');
-  box.className = 'text-xs font-mono text-slate-400 text-center p-6';
+  box.className = 'text-xs font-mono text-ink-muted text-center p-6';
   box.textContent = message;
   stage.replaceChildren(box);
 }
@@ -130,10 +130,10 @@ function renderProblemDetail(prob: ProblemDetail): void {
     if (typeof prob.best_s === 'number' && typeof prob.reference_s === 'number') {
       const diff = prob.best_s - prob.reference_s;
       deltaEl.textContent = diff <= 0 ? diff.toFixed(6) : `+${diff.toFixed(6)}`;
-      deltaEl.className = diff < -1e-6 ? 'font-mono text-sm font-bold text-verify-light' : 'font-mono text-sm font-semibold text-slate-300';
+      deltaEl.className = diff < -1e-6 ? 'font-mono text-sm font-bold text-verify' : 'font-mono text-sm font-semibold text-ink-secondary';
     } else {
       deltaEl.textContent = '--';
-      deltaEl.className = 'font-mono text-sm font-semibold text-slate-400';
+      deltaEl.className = 'font-mono text-sm font-semibold text-ink-muted';
     }
   }
 

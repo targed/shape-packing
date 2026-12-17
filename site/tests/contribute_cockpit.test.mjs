@@ -16,8 +16,8 @@ describe('Volunteer Contributor Cockpit (Task 6)', () => {
 
     // Header badge
     assert.ok(
-      content.includes('bg-surface-elevated text-verify-light border border-hairline'),
-      'Header volunteer grid badge uses bg-surface-elevated and text-verify-light'
+      content.includes('bg-surface-elevated text-verify border border-hairline'),
+      'Header volunteer grid badge uses bg-surface-elevated and text-verify'
     );
     assert.ok(content.includes('Distributed Volunteer Grid'), 'Includes Distributed Volunteer Grid badge');
 
@@ -30,16 +30,16 @@ describe('Volunteer Contributor Cockpit (Task 6)', () => {
     assert.ok(content.includes('reconfigure'), 'Option 1 includes reconfigure command');
     assert.ok(content.includes('autostart enable'), 'Option 1 includes autostart enable command');
     assert.ok(
-      content.includes('bg-blueprint-dark hover:bg-blueprint text-white rounded-md font-semibold text-xs'),
-      'Download button styled with bg-blueprint-dark hover:bg-blueprint text-white rounded-md font-semibold text-xs'
+      content.includes('bg-blueprint hover:bg-blueprint-dark text-white rounded-md font-semibold text-xs'),
+      'Download button styled with bg-blueprint hover:bg-blueprint-dark text-white rounded-md font-semibold text-xs'
     );
 
     // Option 2: In-Browser Web Cruncher
     assert.ok(content.includes('Option 2: In-Browser Web Cruncher (Zero Install)'), 'Includes Option 2 card title');
     assert.ok(content.includes('Browser WebAssembly Engine'), 'Option 2 mentions WebAssembly engine');
     assert.ok(
-      content.includes('bg-surface-elevated hover:bg-surface-hover text-verify-light border border-hairline rounded-md'),
-      'Quick-jump button styled with bg-surface-elevated hover:bg-surface-hover text-verify-light border border-hairline rounded-md'
+      content.includes('bg-surface-elevated hover:bg-surface-hover text-verify border border-hairline rounded-md'),
+      'Quick-jump button styled with bg-surface-elevated hover:bg-surface-hover text-verify border border-hairline rounded-md'
     );
 
     // Unifying Banner
@@ -60,8 +60,8 @@ describe('Volunteer Contributor Cockpit (Task 6)', () => {
     assert.ok(content.includes('id="worker-cores"'), 'Includes thread selection');
     assert.ok(content.includes('id="worker-batch-size"'), 'Includes max attempts selection');
     assert.ok(
-      content.includes('bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-slate-100'),
-      'Inputs use bg-surface-elevated border border-hairline rounded-md text-xs font-mono text-slate-100'
+      content.includes('bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink'),
+      'Inputs use bg-surface-elevated border border-hairline rounded-md text-xs font-mono text-ink'
     );
 
     // High-contrast start button
@@ -131,12 +131,12 @@ describe('Volunteer Contributor Cockpit (Task 6)', () => {
 
     // Canvas rendering checks
     assert.ok(
-      content.includes('rgba(255, 255, 255, 0.05)'),
-      'Drafting coordinate grid lines rendered in rgba(255, 255, 255, 0.05)'
+      content.includes('rgba(17, 19, 21, 0.06)'),
+      'Drafting coordinate grid lines rendered in rgba(17, 19, 21, 0.06)'
     );
     assert.ok(
-      content.includes('rgba(255, 255, 255, 0.15)'),
-      'Origin crosshairs rendered in rgba(255, 255, 255, 0.15)'
+      content.includes('rgba(17, 19, 21, 0.18)'),
+      'Origin crosshairs rendered in rgba(17, 19, 21, 0.18)'
     );
     assert.ok(
       content.includes('BLUEPRINT_PALETTE'),

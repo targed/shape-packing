@@ -113,7 +113,7 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
 
     // Cards with shape badges
     assert.ok(content.includes('getShapeBadgeSvg') || content.includes('generateShapeBadgeSvg'), 'Uses shape badges on cards');
-    assert.ok(content.includes('bg-surface border border-hairline hover:border-blueprint/50 rounded-lg p-5'), 'Uses required card styling');
+    assert.ok(content.includes('bg-surface border border-hairline hover:bg-surface-elevated'), 'Uses archival card styling');
   });
 
   it('BenchmarkCurve.astro renders SVG vector curves with Previous Best, Verified Best series, and cadmium records', () => {
@@ -121,8 +121,8 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
 
     // Both series
     assert.ok(content.includes('#64748b'), 'Previous best reference series stroke #64748b');
-    assert.ok(content.includes('#0284c7'), 'Verified best series stroke #0284c7');
-    assert.ok(content.includes('#f59e0b'), 'Cadmium points stroke/fill #f59e0b for NEW_BEST');
+    assert.ok(content.includes('#1d4ed8'), 'Verified best series stroke #1d4ed8');
+    assert.ok(content.includes('#b45309'), 'Cadmium points stroke/fill #b45309 for NEW_BEST');
     assert.ok(content.includes('NEW_BEST'), 'Identifies NEW_BEST status');
 
     // Monospace axis labels and grid hairlines

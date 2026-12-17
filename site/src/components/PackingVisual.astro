@@ -6,9 +6,10 @@ interface Props {
   title?: string;
   fallbackInner?: string | number;
   fallbackContainer?: string | number;
+  compact?: boolean;
 }
 
-const { solution, title, fallbackInner, fallbackContainer } = Astro.props;
+const { solution, title, fallbackInner, fallbackContainer, compact = false } = Astro.props;
 
 // Merge fallbacks if missing in solution object
 const mergedSolution = {
@@ -36,24 +37,28 @@ const exportJsonPayload = JSON.stringify(
 ---
 
 {svgData ? (
-  <div class="packing-plate bg-surface border border-hairline rounded-lg p-3.5 space-y-2.5 flex flex-col">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-      <span class="font-mono text-xs text-slate-300 font-semibold truncate" title={displayTitle}>
-        {displayTitle}
-      </span>
-      <span class="font-mono text-[10px] text-slate-400 uppercase tracking-wider">Plate</span>
-    </div>
+  <div class={`packing-plate bg-surface ${compact ? 'flex flex-col space-y-3' : 'border border-hairline rounded-md p-3.5 space-y-2.5 flex flex-col'}`}>
+    {!compact && (
+      <div class="flex items-center justify-between">
+        <span class="font-mono text-xs text-ink font-semibold truncate" title={displayTitle}>
+          {displayTitle}
+        </span>
+        <span class="font-mono text-[10px] text-ink-muted uppercase tracking-wider">Specimen</span>
+      </div>
+    )}
 
     <!-- Internal Stage -->
-    <div class="w-full aspect-square relative flex items-center justify-center bg-canvas border border-hairline rounded-md p-2 overflow-hidden">
-      <!-- Dimension Tags -->
-      <div class="absolute top-1.5 left-2 pointer-events-none font-mono text-[9px] text-slate-400 tracking-wider select-none z-10">
-        (0, 0)
-      </div>
-      <div class="absolute bottom-1.5 right-2 pointer-events-none font-mono text-[9px] text-slate-400 tracking-wider select-none z-10">
-        {svgData.spanX.toFixed(2)} &times; {svgData.spanY.toFixed(2)}
-      </div>
+    <div class={`w-full aspect-square relative flex items-center justify-center bg-surface ${compact ? 'p-3' : 'border border-hairline rounded-sm p-2'} overflow-hidden`}>
+      {!compact && (
+        <>
+          <div class="absolute top-1.5 left-2 pointer-events-none font-mono text-[9px] text-ink-muted tracking-wider select-none z-10">
+            (0, 0)
+          </div>
+          <div class="absolute bottom-1.5 right-2 pointer-events-none font-mono text-[9px] text-ink-muted tracking-wider select-none z-10">
+            {svgData.spanX.toFixed(2)} &times; {svgData.spanY.toFixed(2)}
+          </div>
+        </>
+      )}
 
       <!-- Vector SVG -->
       <svg
@@ -61,13 +66,13 @@ const exportJsonPayload = JSON.stringify(
         class="packing-svg w-full h-full overflow-visible"
       >
         <!-- Origin crosshairs: 2 dashed hairline lines across the origin (0, 0) -->
-        <g class="crosshairs" opacity="0.4">
+        <g class="crosshairs" opacity="0.35">
           <line
             x1={svgData.minX}
             y1="0"
             x2={svgData.maxX}
             y2="0"
-            stroke="#64748b"
+            stroke="#94a3b8"
             stroke-width="0.02"
             stroke-dasharray="0.1,0.1"
           />
@@ -76,7 +81,7 @@ const exportJsonPayload = JSON.stringify(
             y1={svgData.minY}
             x2="0"
             y2={svgData.maxY}
-            stroke="#64748b"
+            stroke="#94a3b8"
             stroke-width="0.02"
             stroke-dasharray="0.1,0.1"
           />
@@ -87,7 +92,7 @@ const exportJsonPayload = JSON.stringify(
           <path
             d={svgData.containerArcPath}
             fill="none"
-            stroke="#64748b"
+            stroke="#334155"
             stroke-width="0.04"
             stroke-dasharray="0.1,0.1"
           />
@@ -95,7 +100,7 @@ const exportJsonPayload = JSON.stringify(
           <polygon
             points={svgData.containerVertices.map(p => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(' ')}
             fill="none"
-            stroke="#64748b"
+            stroke="#334155"
             stroke-width="0.04"
             stroke-dasharray="0.1,0.1"
           />
@@ -105,7 +110,7 @@ const exportJsonPayload = JSON.stringify(
             cy="0"
             r={svgData.S}
             fill="none"
-            stroke="#64748b"
+            stroke="#334155"
             stroke-width="0.04"
             stroke-dasharray="0.1,0.1"
           />
@@ -120,9 +125,9 @@ const exportJsonPayload = JSON.stringify(
                 cy={shape.cy}
                 r="1"
                 fill={shape.color}
-                fill-opacity="0.45"
+                fill-opacity="0.22"
                 stroke={shape.color}
-                stroke-width="0.03"
+                stroke-width="0.035"
               />
             );
           } else if (shape.vertices) {
@@ -130,9 +135,9 @@ const exportJsonPayload = JSON.stringify(
               <polygon
                 points={shape.vertices.map(p => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(' ')}
                 fill={shape.color}
-                fill-opacity="0.45"
+                fill-opacity="0.22"
                 stroke={shape.color}
-                stroke-width="0.03"
+                stroke-width="0.035"
               />
             );
           }
@@ -141,45 +146,47 @@ const exportJsonPayload = JSON.stringify(
     </div>
 
     <!-- Footer -->
-    <div class="flex items-center justify-between pt-1 border-t border-hairline font-mono text-xs text-slate-400">
+    <div class="flex items-center justify-between pt-2 border-t border-hairline font-mono text-xs text-ink-secondary">
       <div class="flex items-center gap-2">
-        <span>N = <strong class="text-blueprint-light font-semibold">{solution.N ?? svgData.shapes.length}</strong></span>
-        <span class="text-slate-600">&bull;</span>
-        <span>s = <strong class="text-verify-light font-semibold">{svgData.finalMetric.toFixed(4)}</strong></span>
+        <span>N = <strong class="text-blueprint font-semibold">{solution.N ?? svgData.shapes.length}</strong></span>
+        <span class="text-ink-muted">&bull;</span>
+        <span>s = <strong class="text-verify font-semibold">{svgData.finalMetric.toFixed(4)}</strong></span>
       </div>
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          class="export-svg-btn compact-btn min-h-[28px] text-[10px] font-mono px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover text-slate-300 border border-hairline transition-colors flex items-center gap-1.5 cursor-pointer"
-          data-filename={`packing-${fileStem}.svg`}
-          title="Export SVG"
-        >
-          <svg class="w-3 h-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-          <span>Export SVG</span>
-        </button>
-        <button
-          type="button"
-          class="export-json-btn compact-btn min-h-[28px] text-[10px] font-mono px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover text-slate-300 border border-hairline transition-colors flex items-center gap-1.5 cursor-pointer"
-          data-filename={`packing-${fileStem}.json`}
-          data-json={exportJsonPayload}
-          title="Export JSON"
-        >
-          <svg class="w-3 h-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-          <span>Export JSON</span>
-        </button>
-      </div>
+      {!compact && (
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="export-svg-btn compact-btn min-h-[28px] text-[10px] font-mono px-2.5 py-1 rounded-sm bg-surface-elevated hover:bg-surface-hover text-ink border border-hairline transition-colors flex items-center gap-1.5 cursor-pointer"
+            data-filename={`packing-${fileStem}.svg`}
+            title="Export SVG"
+          >
+            <svg class="w-3 h-3 text-ink-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Export SVG</span>
+          </button>
+          <button
+            type="button"
+            class="export-json-btn compact-btn min-h-[28px] text-[10px] font-mono px-2.5 py-1 rounded-sm bg-surface-elevated hover:bg-surface-hover text-ink border border-hairline transition-colors flex items-center gap-1.5 cursor-pointer"
+            data-filename={`packing-${fileStem}.json`}
+            data-json={exportJsonPayload}
+            title="Export JSON"
+          >
+            <svg class="w-3 h-3 text-ink-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Export JSON</span>
+          </button>
+        </div>
+      )}
     </div>
   </div>
 ) : (
-  <div class="bg-surface border border-hairline rounded-lg p-3.5 text-center text-xs text-slate-400 font-mono">
+  <div class="bg-surface border border-hairline rounded-md p-3.5 text-center text-xs text-ink-muted font-mono">
     No visualization available
   </div>
 )}

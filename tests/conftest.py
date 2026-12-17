@@ -1,8 +1,10 @@
 """
 Shared pytest fixtures for shape-packing tests.
 """
+import ctypes
 import json
 import os
+import signal
 import socket
 import sys
 import tempfile
@@ -48,18 +50,17 @@ if _orig_fallback_socketpair is not None:
 
 def _probe_loopback_socket_access() -> bool:
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(0.5)
-        s.bind(("127.0.0.1", 0))
-        s.listen(1)
-        port = s.getsockname()[1]
-        c = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        c.settimeout(0.5)
-        c.connect(("127.0.0.1", port))
-        conn, _ = s.accept()
-        conn.close()
-        c.close()
-        s.close()
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(0.5)
+            s.bind(("127.0.0.1", 0))
+            s.listen(1)
+            port = s.getsockname()[1]
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as c:
+                c.settimeout(0.5)
+                c.connect(("127.0.0.1", port))
+                conn, _ = s.accept()
+                with conn:
+                    pass
         return True
     except Exception:
         return False
@@ -81,10 +82,10 @@ def test_timeout_timer(request):
 
     target_thread_id = threading.get_ident()
     timed_out = threading.Event()
+    lock = threading.Lock()
+    cancelled = False
 
-    def _on_timer_expired():
-        timed_out.set()
-        frame = sys._current_frames().get(target_thread_id)
+    def _log_timeout(frame):
         if frame:
             import traceback
             tb_lines = traceback.format_stack(frame)
@@ -93,16 +94,41 @@ def test_timeout_timer(request):
                 f"Active stack trace:\n{''.join(tb_lines)}\n"
             )
             sys.stderr.flush()
-        if sys.platform == "win32":
-            import ctypes
-            ctypes.pythonapi.PyThreadState_SetAsyncExc(
-                ctypes.c_ulong(target_thread_id),
-                ctypes.py_object(TimeoutError),
-            )
+
+    def _on_timer_expired():
+        with lock:
+            if cancelled:
+                return
+            timed_out.set()
+            _log_timeout(sys._current_frames().get(target_thread_id))
+            if hasattr(ctypes, "pythonapi") and hasattr(ctypes.pythonapi, "PyThreadState_SetAsyncExc"):
+                ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                    ctypes.c_ulong(target_thread_id),
+                    ctypes.py_object(TimeoutError),
+                )
+
+    use_sigalrm = (
+        hasattr(signal, "SIGALRM")
+        and hasattr(signal, "setitimer")
+        and threading.current_thread() is threading.main_thread()
+    )
+    prev_sigalrm_handler = None
+    if use_sigalrm:
+        def _on_sigalrm(signum, frame):
+            with lock:
+                if cancelled:
+                    return
+                timed_out.set()
+            _log_timeout(frame)
+            raise TimeoutError(f"Test '{request.node.nodeid}' exceeded timer of {timeout_sec:.1f}s")
+
+        prev_sigalrm_handler = signal.signal(signal.SIGALRM, _on_sigalrm)
+        signal.setitimer(signal.ITIMER_REAL, timeout_sec)
 
     timer = threading.Timer(timeout_sec, _on_timer_expired)
     timer.daemon = True
     timer.start()
+    active_exc = None
     try:
         # Check loopback permission for socket-dependent tests
         if not LOOPBACK_SOCKET_AVAILABLE:
@@ -121,8 +147,25 @@ def test_timeout_timer(request):
                 pytest.skip("Loopback socket networking is disabled or restricted in this environment")
 
         yield
+    except BaseException as exc:
+        active_exc = exc
+        raise
     finally:
-        timer.cancel()
+        if use_sigalrm:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, prev_sigalrm_handler)
+        with lock:
+            cancelled = True
+            timer.cancel()
+        timer.join()
+        if hasattr(ctypes, "pythonapi") and hasattr(ctypes.pythonapi, "PyThreadState_SetAsyncExc"):
+            # Clear any pending async TimeoutError so it never leaks into pytest teardown or the next test
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                ctypes.c_ulong(target_thread_id),
+                ctypes.py_object(),
+            )
+        if timed_out.is_set() and active_exc is None:
+            raise TimeoutError(f"Test '{request.node.nodeid}' exceeded timer of {timeout_sec:.1f}s")
 
 # Ensure src is importable
 ROOT = Path(__file__).resolve().parent.parent

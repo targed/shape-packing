@@ -20,31 +20,31 @@ interface StatusBadgeInfo {
 function mapStatusToken(status: string, totalAttempts: number): StatusBadgeInfo {
   const normalized = String(status || '').trim().toLowerCase();
   if (normalized === 'proved_optimal') {
-    return { label: 'Proved Optimal', classes: 'bg-verify/10 text-verify-light border-verify/30' };
+    return { label: 'Proved Optimal', classes: 'bg-verify/10 text-verify border-verify/30' };
   }
   if (normalized === 'best_known') {
-    return { label: 'Best Known', classes: 'bg-blueprint/10 text-blueprint-light border-blueprint/30' };
+    return { label: 'Best Known', classes: 'bg-blueprint/10 text-blueprint border-blueprint/30' };
   }
   if (normalized === 'trivial') {
-    return { label: 'Trivial', classes: 'bg-surface-elevated text-slate-400 border-hairline' };
+    return { label: 'Trivial', classes: 'bg-surface-elevated text-ink-muted border-hairline' };
   }
   if (normalized === 'frontier') {
     return { label: 'Frontier', classes: 'bg-violet-500/10 text-violet-300 border-violet-500/30' };
   }
   if (normalized === 'matches_best_known') {
-    return { label: 'Matches Record', classes: 'bg-verify/10 text-verify-light border-verify/30' };
+    return { label: 'Matches Record', classes: 'bg-verify/10 text-verify border-verify/30' };
   }
   if (normalized === 'new_best') {
-    return { label: 'NEW BEST', classes: 'bg-cadmium/10 text-cadmium-light border-cadmium/40' };
+    return { label: 'NEW BEST', classes: 'bg-cadmium/10 text-cadmium border-cadmium/40' };
   }
   if (normalized === 'unattempted') {
     return totalAttempts > 0
-      ? { label: 'Attempted', classes: 'bg-blueprint/10 text-blueprint-light border-blueprint/30' }
-      : { label: 'Unattempted', classes: 'bg-canvas text-slate-400 border-hairline' };
+      ? { label: 'Attempted', classes: 'bg-blueprint/10 text-blueprint border-blueprint/30' }
+      : { label: 'Unattempted', classes: 'bg-canvas text-ink-muted border-hairline' };
   }
   return {
     label: totalAttempts > 0 ? 'Attempted' : 'Unattempted',
-    classes: 'bg-blueprint/10 text-blueprint-light border-blueprint/30',
+    classes: 'bg-blueprint/10 text-blueprint border-blueprint/30',
   };
 }
 
@@ -56,24 +56,24 @@ function resolveLiveStatusBadge(p: LiveProblemRow): StatusBadgeInfo {
     if (p.best_s < p.reference_s - 1e-6) {
       return {
         label: 'NEW BEST',
-        classes: 'bg-cadmium/10 text-cadmium-light border-cadmium/40',
+        classes: 'bg-cadmium/10 text-cadmium border-cadmium/40',
         deltaText,
-        deltaClasses: 'text-cadmium-light',
+        deltaClasses: 'text-cadmium',
       };
     }
     if (Math.abs(p.best_s - p.reference_s) < 1e-4) {
       return {
         label: 'Matches Record',
-        classes: 'bg-verify/10 text-verify-light border-verify/30',
+        classes: 'bg-verify/10 text-verify border-verify/30',
         deltaText,
-        deltaClasses: 'text-slate-400',
+        deltaClasses: 'text-ink-muted',
       };
     }
     return {
       label: 'Attempted',
-      classes: 'bg-blueprint/10 text-blueprint-light border-blueprint/30',
+      classes: 'bg-blueprint/10 text-blueprint border-blueprint/30',
       deltaText,
-      deltaClasses: 'text-blueprint-light',
+      deltaClasses: 'text-blueprint',
     };
   }
   return mapStatusToken(p.status, attempts);
@@ -125,13 +125,13 @@ export async function initFamilyLiveIndex(): Promise<void> {
           const mainSpan = document.createElement('span');
           mainSpan.className =
             badgeInfo.label === 'NEW BEST'
-              ? 'text-cadmium-light font-bold'
+              ? 'text-cadmium font-bold'
               : badgeInfo.label === 'Matches Record'
-                ? 'text-verify-light font-semibold'
-                : 'text-blueprint-light font-semibold';
+                ? 'text-verify font-semibold'
+                : 'text-blueprint font-semibold';
           mainSpan.textContent = `s = ${(p.best_s as number).toFixed(5)}`;
           const liveNote = document.createElement('span');
-          liveNote.className = 'text-[10px] text-slate-400 font-normal';
+          liveNote.className = 'text-[10px] text-ink-muted font-normal';
           liveNote.textContent = `Live (${attempts.toLocaleString()} att)`;
           wrap.append(mainSpan, liveNote);
           bestCell.replaceChildren(wrap);
@@ -152,12 +152,12 @@ export async function initFamilyLiveIndex(): Promise<void> {
 
           if (badgeInfo.deltaText) {
             const deltaSpan = document.createElement('span');
-            deltaSpan.className = `text-[10px] font-mono tabular-nums ${badgeInfo.deltaClasses || 'text-slate-400'}`;
+            deltaSpan.className = `text-[10px] font-mono tabular-nums ${badgeInfo.deltaClasses || 'text-ink-muted'}`;
             deltaSpan.textContent = badgeInfo.deltaText;
             wrap.appendChild(deltaSpan);
           } else if (!hasBest && attempts > 0) {
             const attSpan = document.createElement('span');
-            attSpan.className = 'text-[10px] font-mono text-slate-400';
+            attSpan.className = 'text-[10px] font-mono text-ink-muted';
             attSpan.textContent = `Live (${attempts.toLocaleString()} att)`;
             wrap.appendChild(attSpan);
           }

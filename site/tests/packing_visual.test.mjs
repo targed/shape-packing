@@ -13,15 +13,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const siteDir = path.resolve(__dirname, '..');
 
 describe('Architectural Visualization Plate (Task 2)', () => {
-  it('render_packing.ts exports cohesive blueprint palette matching spec', () => {
+  it('render_packing.ts exports cohesive archival drafting palette matching spec', () => {
     assert.deepEqual(BLUEPRINT_PALETTE, [
-      '#38bdf8', // cyan
-      '#0284c7', // sky
-      '#2563eb', // cobalt
-      '#818cf8', // slate blue
-      '#f59e0b', // cadmium
-      '#14b8a6', // teal
-      '#10b981', // emerald
+      '#1d4ed8', // cobalt
+      '#0f766e', // teal
+      '#b45309', // ochre
+      '#334155', // slate ink
+      '#0369a1', // cerulean
+      '#4338ca', // indigo
+      '#047857', // forest
     ]);
   });
 
@@ -58,13 +58,7 @@ describe('Architectural Visualization Plate (Task 2)', () => {
     // Architectural plate container styling
     assert.ok(content.includes('bg-surface'), 'Uses bg-surface');
     assert.ok(content.includes('border-hairline'), 'Uses border-hairline');
-    assert.ok(content.includes('rounded-lg'), 'Uses rounded-lg');
-    assert.ok(content.includes('p-3.5'), 'Uses p-3.5');
-    assert.ok(content.includes('space-y-2.5'), 'Uses space-y-2.5');
-
-    // Internal stage
-    assert.ok(content.includes('bg-canvas'), 'Stage uses bg-canvas');
-    assert.ok(content.includes('rounded-md'), 'Stage uses rounded-md');
+    assert.ok(content.includes('compact = false'), 'Supports compact prop for clean homepage plates');
 
     // Origin crosshairs
     assert.ok(content.includes('crosshairs'), 'Contains crosshairs group');
@@ -73,11 +67,11 @@ describe('Architectural Visualization Plate (Task 2)', () => {
 
     // Container boundary & shape opacity
     assert.ok(content.includes('stroke-dasharray="0.1,0.1"'), 'Container dashed stroke');
-    assert.ok(content.includes('fill-opacity="0.45"'), 'Shape clean fill opacity 0.45');
+    assert.ok(content.includes('fill-opacity="0.22"'), 'Shape clean archival fill opacity 0.22');
 
     // Footer metrics & tokens
-    assert.ok(content.includes('text-blueprint-light'), 'N formatted with text-blueprint-light');
-    assert.ok(content.includes('text-verify-light'), 'Metric formatted with text-verify-light');
+    assert.ok(content.includes('text-blueprint'), 'N formatted with text-blueprint');
+    assert.ok(content.includes('text-verify'), 'Metric formatted with text-verify');
 
     // Clean Export SVG button
     assert.ok(content.includes('export-svg-btn'), 'Has export-svg-btn class');

@@ -22,15 +22,10 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
     aboutPagePath,
   ];
 
-  it('leaderboard.astro includes brandmark badge and live cluster telemetry', () => {
+  it('leaderboard.astro includes clean editorial header and live cluster telemetry', () => {
     const content = fs.readFileSync(leaderboardPagePath, 'utf-8');
 
-    // Brandmark badge
-    assert.ok(
-      content.includes('bg-surface-elevated text-blueprint-light border border-hairline rounded-md text-xs font-mono'),
-      'Header includes architectural volunteer grid badge'
-    );
-    assert.ok(content.includes('Distributed Volunteer Grid'), 'Mentions Distributed Volunteer Grid');
+    assert.ok(content.includes('Volunteer Leaderboard'), 'Includes Volunteer Leaderboard heading');
 
     // LiveClusterStats component
     assert.ok(content.includes('<LiveClusterStats'), 'Mounts LiveClusterStats component');
@@ -47,8 +42,8 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
 
     // Table container
     assert.ok(
-      content.includes('bg-surface') && content.includes('border-hairline') && content.includes('rounded-lg'),
-      'Table container styled with bg-surface border border-hairline rounded-lg'
+      content.includes('bg-surface') && content.includes('border-hairline'),
+      'Table container uses bg-surface and border-hairline'
     );
 
     // Accessible column headers (F10)
@@ -61,13 +56,13 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
 
     // Refresh button
     assert.ok(
-      content.includes('bg-surface-elevated hover:bg-surface-hover text-slate-300 border border-hairline rounded-md font-mono text-xs'),
-      'Refresh button styled with bg-surface-elevated hover:bg-surface-hover text-slate-300 border border-hairline rounded-md font-mono text-xs'
+      content.includes('bg-surface hover:bg-surface-elevated text-ink border border-hairline'),
+      'Refresh button uses archival light surface styling'
     );
 
     // Monospace columns
     assert.ok(content.includes('font-mono'), 'Uses font-mono');
-    assert.ok(content.includes('w-2 h-2 rounded-md bg-verify'), 'Volunteer indicator dot uses w-2 h-2 rounded-md bg-verify');
+    assert.ok(content.includes('w-2 h-2 rounded-sm bg-verify'), 'Volunteer indicator dot uses w-2 h-2 rounded-sm bg-verify');
 
     // Clean badges without medal emojis
     assert.ok(content.includes('#1') && content.includes('#2') && content.includes('#3'), 'Renders clean badges #1, #2, #3');
@@ -79,12 +74,12 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
 
     // Technical docs card styling
     assert.ok(
-      docsContent.includes('bg-surface border border-hairline hover:border-blueprint/50'),
-      'Docs cards use bg-surface border border-hairline hover:border-blueprint/50'
+      docsContent.includes('bg-surface') && docsContent.includes('border-hairline'),
+      'Docs grid uses bg-surface and border-hairline'
     );
     assert.ok(
-      docsContent.includes('font-mono text-[10px] uppercase tracking-wider text-blueprint-light bg-surface-elevated border border-hairline px-2 py-0.5 rounded-md'),
-      'Category badges use architectural pill with blueprint-light on surface-elevated'
+      docsContent.includes('font-mono text-[11px] uppercase tracking-wider text-blueprint'),
+      'Category label uses clean monospace blueprint accent'
     );
     assert.ok(!docsContent.toLowerCase().includes('diataxis'), 'Zero mentions of Diataxis in docsContent');
 
@@ -96,10 +91,11 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
       slugContent.includes('aria-label="Documentation guides"') &&
         slugContent.includes('allDocs.map') &&
         slugContent.includes("aria-current={isCurrent ? 'page' : undefined}"),
-      'Includes horizontal sibling-doc pill strip with aria-current="page" on active guide'
+      'Includes horizontal sibling-doc strip with aria-current="page" on active guide'
     );
 
-    // High-contrast prose typography
+    // High-contrast light prose typography
+    assert.ok(!slugContent.includes('prose-invert'), 'Light archival theme does not use prose-invert');
     assert.ok(slugContent.includes('prose-headings:font-display'), 'Prose headings use font-display');
     assert.ok(slugContent.includes('prose-code:font-mono'), 'Prose code uses font-mono');
     assert.ok(slugContent.includes('Back to Docs Hub'), 'Includes Back to Docs Hub link');
@@ -110,18 +106,14 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
   it('about.astro contains structured architectural plates for Purpose, Notice, and Platform Guide', () => {
     const content = fs.readFileSync(aboutPagePath, 'utf-8');
 
-    // Project Purpose plate
+    // Project Purpose section
     assert.ok(
-      content.includes('bg-surface border border-hairline rounded-lg p-6'),
-      'Purpose plate uses bg-surface border border-hairline rounded-lg p-6'
+      content.includes('bg-surface') && content.includes('border-hairline'),
+      'About sections use bg-surface and border-hairline'
     );
     assert.ok(content.includes('Project Purpose'), 'Includes Project Purpose heading');
 
-    // References & Acknowledgments plate
-    assert.ok(
-      content.includes('bg-surface border border-blueprint/30 rounded-lg p-6'),
-      'Notice plate uses bg-surface border border-blueprint/30 rounded-lg p-6'
-    );
+    // References & Acknowledgments section
     assert.ok(content.includes('References &amp; Acknowledgments') || content.includes('References & Acknowledgments'), 'Includes References & Acknowledgments heading');
     assert.ok(content.includes('Erich Friedman'), 'Cites Erich Friedman');
     assert.ok(content.includes('Packomania'), 'Cites Packomania');

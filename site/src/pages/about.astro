@@ -4,112 +4,105 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
 <BaseLayout title="About | Shape Packing Geometric Benchmark">
-  <div class="max-w-4xl mx-auto space-y-8">
+  <div class="max-w-4xl mx-auto space-y-10">
     <!-- Header Section -->
-    <div class="space-y-3 border-b border-hairline pb-6">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-surface-elevated text-blueprint-light border border-hairline text-xs font-mono">
-        <span class="w-2 h-2 rounded-md bg-blueprint-light"></span>
-        System Overview &amp; Research Architecture
-      </div>
-      <h1 class="text-3xl font-bold font-display text-slate-100 tracking-tight">About Shape Packing Auto-Researcher</h1>
-      <p class="text-sm text-slate-400 max-w-2xl leading-relaxed">
-        Background, scientific objectives, acknowledgments, and collaborative research architecture.
+    <div class="space-y-2 border-b border-hairline pb-6">
+      <h1 class="text-3xl sm:text-4xl font-medium font-display text-ink tracking-tight">About Shape Packing</h1>
+      <p class="text-sm sm:text-base text-ink-secondary max-w-2xl leading-relaxed">
+        Background, scientific objectives, upstream literature acknowledgments, and collaborative research architecture.
       </p>
     </div>
 
-    <!-- Architectural Plates -->
-    <div class="space-y-6">
+    <!-- Editorial Sections -->
+    <div class="space-y-10">
       <!-- Project Purpose -->
-      <div class="bg-surface border border-hairline rounded-lg p-6 space-y-4">
-        <h2 class="text-xl font-bold font-display text-slate-100 tracking-tight">Project Purpose</h2>
-        <p class="text-sm text-slate-300 leading-relaxed">
-          The Shape Packing project is an open-source collaborative archive and distributed optimization platform for 2D geometric packing problems. It is built to verify candidate coordinates consistently, publish reproducible SVG/JSON geometries alongside existing mathematical literature, and let both distributed workers and independent researchers contribute verified packings on the <a href={`${base}/submit`} class="text-blueprint-light hover:underline">Submit Packing</a> page.
+      <section class="space-y-4">
+        <h2 class="text-2xl font-medium font-display text-ink tracking-tight">Project Purpose</h2>
+        <p class="text-sm sm:text-base text-ink-secondary leading-relaxed">
+          The Shape Packing project is an open-source collaborative archive and distributed optimization platform for 2D geometric packing problems. It is built to verify candidate coordinates consistently, publish reproducible SVG/JSON geometries alongside existing mathematical literature, and let both distributed workers and independent researchers contribute verified packings on the <a href={`${base}/submit`} class="text-blueprint hover:underline">Submit Packing</a> page.
         </p>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-          <div class="bg-surface-elevated border border-hairline rounded-md p-4 space-y-1.5">
-            <span class="text-[10px] font-mono uppercase tracking-wider text-blueprint-light">Optimization Engine</span>
-            <h3 class="text-sm font-bold font-display text-slate-100">Rust &amp; Rayon Numerical Solver</h3>
-            <p class="text-xs text-slate-400">High-throughput multi-start gradient descent, continuous collision penalty minimization, and boundary contraction.</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 border-y border-hairline bg-surface divide-y md:divide-y-0 md:divide-x divide-hairline">
+          <div class="p-5 space-y-1.5">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-blueprint">Optimization Engine</span>
+            <h3 class="text-base font-medium font-display text-ink">Rust &amp; Rayon Numerical Solver</h3>
+            <p class="text-xs text-ink-secondary leading-relaxed">High-throughput multi-start gradient descent, continuous collision penalty minimization, and boundary contraction.</p>
           </div>
-          <div class="bg-surface-elevated border border-hairline rounded-md p-4 space-y-1.5">
-            <span class="text-[10px] font-mono uppercase tracking-wider text-verify-light">Distributed Grid</span>
-            <h3 class="text-sm font-bold font-display text-slate-100">Volunteer Compute Coordination</h3>
-            <p class="text-xs text-slate-400">Stateless lease queue protocol connecting standalone native daemons and WebAssembly in-browser workers.</p>
+          <div class="p-5 space-y-1.5">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-verify">Distributed Grid</span>
+            <h3 class="text-base font-medium font-display text-ink">Volunteer Compute Coordination</h3>
+            <p class="text-xs text-ink-secondary leading-relaxed">Stateless lease queue protocol connecting standalone native daemons and WebAssembly in-browser workers.</p>
           </div>
-          <div class="bg-surface-elevated border border-hairline rounded-md p-4 space-y-1.5">
-            <span class="text-[10px] font-mono uppercase tracking-wider text-cadmium-light">Scientific Verification</span>
-            <h3 class="text-sm font-bold font-display text-slate-100">Exact Geometric Validation</h3>
-            <p class="text-xs text-slate-400">Automated double-precision polygon containment and non-overlap auditing before record ingestion.</p>
+          <div class="p-5 space-y-1.5">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-cadmium">Scientific Verification</span>
+            <h3 class="text-base font-medium font-display text-ink">Exact Geometric Validation</h3>
+            <p class="text-xs text-ink-secondary leading-relaxed">Automated double-precision polygon containment and non-overlap auditing before record ingestion.</p>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- Scientific Reference & Use Notice -->
-      <div class="bg-surface border border-blueprint/30 rounded-lg p-6 space-y-4">
-        <div class="flex items-center gap-2">
-          <span class="w-2 h-2 rounded-md bg-blueprint-light"></span>
-          <h2 class="text-xl font-bold font-display text-blueprint-light tracking-tight">References &amp; Acknowledgments</h2>
-        </div>
-        <p class="text-sm text-slate-300 leading-relaxed">
+      <section class="bg-surface border border-hairline p-6 space-y-4">
+        <h2 class="text-2xl font-medium font-display text-ink tracking-tight">References &amp; Acknowledgments</h2>
+        <p class="text-sm text-ink-secondary leading-relaxed">
           This platform complements rather than replaces longstanding community packing archives. "Previous Best" values in our dataset draw from published mathematical literature, active packing maintainers, and verified community uploads. Automated solver results and reference entries should be treated as reproducible computational artifacts rather than formal mathematical proofs unless independently proved optimal.
         </p>
-        <div class="bg-surface-elevated border border-hairline rounded-md p-4 font-mono text-xs text-slate-300 space-y-2">
-          <div class="text-slate-400 uppercase tracking-wider text-[10px]">Upstream Sources &amp; Inspiration:</div>
+        <div class="bg-canvas border border-hairline p-4 font-mono text-xs text-ink-secondary space-y-2">
+          <div class="text-ink-muted uppercase tracking-wider text-[10px]">Upstream Sources &amp; Inspiration</div>
           <div>
-            <a href="https://erich-friedman.github.io/packing/" target="_blank" rel="noopener noreferrer" class="text-blueprint-light hover:underline">
+            <a href="https://erich-friedman.github.io/packing/" target="_blank" rel="noopener noreferrer" class="text-blueprint hover:underline">
               Erich Friedman, "Packing Center"
             </a>
-            <span class="text-slate-400"> (Stetson University / active archive of congruent 2D shape packings)</span>
+            <span class="text-ink-muted"> (Stetson University / active archive of congruent 2D shape packings)</span>
           </div>
           <div>
-            <a href="https://www.packomania.com/" target="_blank" rel="noopener noreferrer" class="text-blueprint-light hover:underline">
+            <a href="https://www.packomania.com/" target="_blank" rel="noopener noreferrer" class="text-blueprint hover:underline">
               Eckard Specht, Packomania
             </a>
-            <span class="text-slate-400"> (high-precision circle packing bounds in regular and curved containers)</span>
+            <span class="text-ink-muted"> (high-precision circle packing bounds in regular and curved containers)</span>
           </div>
-          <div class="text-slate-400 text-[11px]">
-            Already maintaining packings elsewhere? <a href={`${base}/submit`} class="text-blueprint-light hover:underline">Upload and verify external coordinates here</a> with full author credit and optional source links.
+          <div class="text-ink-muted text-[11px] pt-1">
+            Already maintaining packings elsewhere? <a href={`${base}/submit`} class="text-blueprint hover:underline">Upload and verify external coordinates here</a> with full author credit and optional source links.
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- How to Use This Platform -->
-      <div class="bg-surface border border-hairline rounded-lg p-6 space-y-4">
-        <h2 class="text-xl font-bold font-display text-slate-100 tracking-tight">How to Use This Platform</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div class="bg-surface-elevated border border-hairline rounded-md p-4 space-y-2">
-            <div class="font-bold font-display text-slate-100 text-sm">Results Explorer</div>
-            <p class="text-slate-300 leading-relaxed">
-              Use search and family dropdown filters to locate specific configuration bounds (<code class="font-mono text-blueprint-light bg-surface px-1 py-0.5 rounded-sm">N</code>, shape tokens) and inspect candidate geometries.
+      <section class="space-y-4">
+        <h2 class="text-2xl font-medium font-display text-ink tracking-tight">How to Use This Platform</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 border-y border-hairline bg-surface divide-y md:divide-y-0 md:divide-x divide-hairline text-xs">
+          <div class="p-5 space-y-2">
+            <div class="font-medium font-display text-ink text-base">Results Explorer</div>
+            <p class="text-ink-secondary leading-relaxed">
+              Use search and family dropdown filters to locate specific configuration bounds (<code class="font-mono text-blueprint bg-surface-elevated px-1 py-0.5 rounded-sm">N</code>, shape tokens) and inspect candidate geometries.
             </p>
-            <a href={`${base}/results`} class="text-blueprint-light hover:underline font-mono inline-block pt-1">Explore Results Matrix &rarr;</a>
+            <a href={`${base}/results`} class="text-blueprint hover:underline font-mono inline-block pt-1">Explore Results Matrix &rarr;</a>
           </div>
 
-          <div class="bg-surface-elevated border border-hairline rounded-md p-4 space-y-2">
-            <div class="font-bold font-display text-slate-100 text-sm">Shape Family Portfolios</div>
-            <p class="text-slate-300 leading-relaxed">
-              Access detailed requirement specifications and family-level packing metrics via <code class="font-mono text-blueprint-light bg-surface px-1 py-0.5 rounded-sm">/family/&lt;slug&gt;</code> with interactive vector benchmark curves.
+          <div class="p-5 space-y-2">
+            <div class="font-medium font-display text-ink text-base">Shape Family Portfolios</div>
+            <p class="text-ink-secondary leading-relaxed">
+              Access detailed requirement specifications and family-level packing metrics via <code class="font-mono text-blueprint bg-surface-elevated px-1 py-0.5 rounded-sm">/family/&lt;slug&gt;</code> with interactive vector benchmark curves.
             </p>
-            <a href={`${base}/family`} class="text-blueprint-light hover:underline font-mono inline-block pt-1">Browse All Shape Families &rarr;</a>
+            <a href={`${base}/family`} class="text-blueprint hover:underline font-mono inline-block pt-1">Browse All Shape Families &rarr;</a>
           </div>
 
-          <div class="bg-surface-elevated border border-hairline rounded-md p-4 space-y-2">
-            <div class="font-bold font-display text-slate-100 text-sm">Volunteer Contributor Grid</div>
-            <p class="text-slate-300 leading-relaxed">
+          <div class="p-5 space-y-2 border-t border-hairline">
+            <div class="font-medium font-display text-ink text-base">Volunteer Contributor Grid</div>
+            <p class="text-ink-secondary leading-relaxed">
               Donate spare CPU cycles to lease open problems from the central coordinator. Run the native Rust worker or compute directly in your browser.
             </p>
-            <a href={`${base}/contribute`} class="text-verify-light hover:underline font-mono inline-block pt-1">Open Contributor Cockpit &rarr;</a>
+            <a href={`${base}/contribute`} class="text-verify hover:underline font-mono inline-block pt-1">Open Contributor Cockpit &rarr;</a>
           </div>
 
-          <div class="bg-surface-elevated border border-hairline rounded-md p-4 space-y-2">
-            <div class="font-bold font-display text-slate-100 text-sm">System Documentation</div>
-            <p class="text-slate-300 leading-relaxed">
+          <div class="p-5 space-y-2 border-t border-hairline">
+            <div class="font-medium font-display text-ink text-base">System Documentation</div>
+            <p class="text-ink-secondary leading-relaxed">
               Read technical architectural overviews, step-by-step reproduction instructions, and mathematical definitions in the structured documentation hub.
             </p>
-            <a href={`${base}/docs`} class="text-blueprint-light hover:underline font-mono inline-block pt-1">View Documentation Hub &rarr;</a>
+            <a href={`${base}/docs`} class="text-blueprint hover:underline font-mono inline-block pt-1">View Documentation Hub &rarr;</a>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </BaseLayout>

@@ -15,24 +15,24 @@ function formatDelta(diff: number | null | undefined): string {
 }
 ---
 
-<div id="recent-solutions-container" class="bg-surface border border-hairline rounded-lg p-5 space-y-4">
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-hairline pb-4">
+<section id="recent-solutions-container" class="space-y-4">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-hairline pb-4">
     <div>
-      <div class="flex items-center gap-2">
-        <h2 class="font-display text-lg font-bold text-white tracking-tight">Recently Updated Problems &amp; Verified Records</h2>
-        <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-mono font-semibold bg-surface-elevated text-blueprint-light border border-hairline">
+      <div class="flex items-center gap-2.5">
+        <h2 class="font-display text-2xl sm:text-3xl font-medium text-ink tracking-tight">Recently Verified Solutions</h2>
+        <span class="font-mono text-[11px] uppercase tracking-wider text-blueprint border-b border-blueprint/40 pb-0.5">
           Live Stream
         </span>
       </div>
-      <p class="text-xs text-slate-400 mt-0.5">
-        Real-time telemetry feed of solutions verified by SAT collision checking and accepted into the catalog
+      <p class="text-sm text-ink-secondary mt-1">
+        Solutions verified by Separating Axis Theorem collision checking and accepted into the catalog.
       </p>
     </div>
-    <div class="flex items-center gap-2 self-start sm:self-auto">
-      <span id="recent-status-indicator" class="text-[11px] text-slate-400 font-mono">Connecting...</span>
+    <div class="flex items-center gap-3 self-start sm:self-auto">
+      <span id="recent-status-indicator" class="text-xs text-ink-muted font-mono">Connecting...</span>
       <button
         id="btn-refresh-recent"
-        class="text-xs font-mono px-2.5 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover text-slate-300 font-medium transition-colors border border-hairline cursor-pointer"
+        class="text-xs font-mono px-2.5 py-1 rounded-sm bg-surface hover:bg-surface-elevated text-ink font-medium transition-colors border border-hairline cursor-pointer"
         title="Refresh recently updated solutions"
       >
         Refresh
@@ -40,56 +40,56 @@ function formatDelta(diff: number | null | undefined): string {
     </div>
   </div>
 
-  <div class="overflow-x-auto border border-hairline rounded-md bg-canvas">
-    <table class="w-full text-left text-xs text-slate-300">
-      <thead class="font-mono text-xs text-slate-400 border-b border-hairline bg-surface-elevated tracking-wider">
+  <div class="overflow-x-auto border-y border-hairline bg-surface">
+    <table class="w-full text-left text-xs text-ink-secondary">
+      <thead class="font-mono text-[11px] uppercase text-ink-muted border-b border-hairline bg-surface-elevated/60 tracking-wider">
         <tr>
-          <th scope="col" class="px-4 py-2.5 font-semibold">Problem</th>
-          <th scope="col" class="px-3 py-2.5 text-center font-semibold">N</th>
-          <th scope="col" class="px-4 py-2.5 text-right font-semibold">Solved Metric (s)</th>
-          <th scope="col" class="px-4 py-2.5 text-right font-semibold">Previous Best</th>
-          <th scope="col" class="px-4 py-2.5 text-right font-semibold">Improvement (Delta)</th>
-          <th scope="col" class="px-4 py-2.5 text-center font-semibold">Contributor</th>
-          <th scope="col" class="px-4 py-2.5 text-center font-semibold">Verified At</th>
+          <th scope="col" class="px-4 py-3 font-semibold">Problem</th>
+          <th scope="col" class="px-3 py-3 text-center font-semibold">N</th>
+          <th scope="col" class="px-4 py-3 text-right font-semibold">Solved Metric (s)</th>
+          <th scope="col" class="px-4 py-3 text-right font-semibold">Previous Best</th>
+          <th scope="col" class="px-4 py-3 text-right font-semibold">Delta</th>
+          <th scope="col" class="px-4 py-3 text-center font-semibold">Contributor</th>
+          <th scope="col" class="px-4 py-3 text-center font-semibold">Verified At</th>
         </tr>
       </thead>
       <tbody id="recent-solutions-tbody" class="divide-y divide-hairline font-mono text-xs">
         {initialRecent.length === 0 ? (
           <tr>
-            <td colspan="7" class="px-4 py-6 text-center text-slate-400 font-mono">
+            <td colspan="7" class="px-4 py-6 text-center text-ink-muted font-mono">
               No solutions verified yet. Volunteer grid is ready for solver workers.
             </td>
           </tr>
         ) : (
           initialRecent.slice(0, 10).map((r) => (
-              <tr class="hover:bg-surface-elevated/50 transition-colors">
-                <td class="px-4 py-2.5 font-semibold text-slate-200">
-                  <a href={`${base}/problem?id=${encodeURIComponent(r.problem_id)}`} class="hover:text-blueprint-light transition-colors underline underline-offset-2">
+              <tr class="hover:bg-surface-elevated/40 transition-colors">
+                <td class="px-4 py-3 font-semibold text-ink">
+                  <a href={`${base}/problem?id=${encodeURIComponent(r.problem_id)}`} class="hover:text-blueprint transition-colors underline underline-offset-2 decoration-hairline hover:decoration-blueprint">
                     {r.problem_id}
                   </a>
                 </td>
-                <td class="px-3 py-2.5 text-center font-bold text-blueprint-light">{r.n}</td>
-                <td class="px-4 py-2.5 text-right font-bold text-cadmium">
+                <td class="px-3 py-3 text-center font-semibold text-blueprint">{r.n}</td>
+                <td class="px-4 py-3 text-right font-semibold text-cadmium">
                   {r.metric_s ? r.metric_s.toFixed(6) : "-"}
                 </td>
-                <td class="px-4 py-2.5 text-right text-slate-400">
+                <td class="px-4 py-3 text-right text-ink-muted">
                   {r.reference_s ? r.reference_s.toFixed(6) : "-"}
                 </td>
-                <td class="px-4 py-2.5 text-right font-semibold">
+                <td class="px-4 py-3 text-right font-semibold">
                   {r.diff !== null && r.diff !== undefined ? (
-                    <span class={r.diff < -1e-6 ? "text-verify-light" : "text-slate-400"}>
+                    <span class={r.diff < -1e-6 ? "text-verify" : "text-ink-muted"}>
                       {formatDelta(r.diff)}
                     </span>
                   ) : (
-                    <span class="text-slate-400">-</span>
+                    <span class="text-ink-muted">-</span>
                   )}
                 </td>
-                <td class="px-4 py-2.5 text-center font-mono">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-medium bg-surface-elevated text-slate-300 border border-hairline">
+                <td class="px-4 py-3 text-center font-mono">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-surface-elevated text-ink-secondary border border-hairline">
                     {r.worker_username || "volunteer"}
                   </span>
                 </td>
-                <td class="px-4 py-2.5 text-center text-slate-400 font-mono text-[10px]">
+                <td class="px-4 py-3 text-center text-ink-muted font-mono text-[11px]">
                   {r.verified_at ? r.verified_at.split(" ")[1] || r.verified_at : "recent"}
                 </td>
               </tr>
@@ -98,7 +98,7 @@ function formatDelta(diff: number | null | undefined): string {
       </tbody>
     </table>
   </div>
-</div>
+</section>
 
 <script>
   import { fetchRecentSolutions } from '../lib/api';
@@ -131,50 +131,50 @@ function formatDelta(diff: number | null | undefined): string {
     if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
       if (statusIndicator) {
         statusIndicator.textContent = 'Live \u2022 ' + now;
-        statusIndicator.className = 'text-[11px] text-verify-light font-mono';
+        statusIndicator.className = 'text-xs text-verify font-mono';
       }
 
       if (tbody) {
         tbody.replaceChildren();
         for (const r of res.data) {
           const isBetter = r.diff !== null && r.diff !== undefined && r.diff < -1e-6;
-          const deltaClass = isBetter ? 'text-verify-light' : 'text-slate-400';
+          const deltaClass = isBetter ? 'text-verify' : 'text-ink-muted';
           const verifiedTime = r.verified_at ? (r.verified_at.split(' ')[1] || r.verified_at) : 'recent';
           const metricText = r.metric_s ? Number(r.metric_s).toFixed(6) : '-';
           const refText = r.reference_s ? Number(r.reference_s).toFixed(6) : '-';
           const deltaText = formatDeltaJs(r.diff);
 
           const tr = document.createElement('tr');
-          tr.className = 'hover:bg-surface-elevated/50 transition-colors';
+          tr.className = 'hover:bg-surface-elevated/40 transition-colors';
 
           const probTd = document.createElement('td');
-          probTd.className = 'px-4 py-2.5 font-semibold text-slate-200';
+          probTd.className = 'px-4 py-3 font-semibold text-ink';
           const probLink = document.createElement('a');
           probLink.href = base + '/problem?id=' + encodeURIComponent(r.problem_id || '');
-          probLink.className = 'hover:text-blueprint-light transition-colors underline underline-offset-2';
+          probLink.className = 'hover:text-blueprint transition-colors underline underline-offset-2 decoration-hairline hover:decoration-blueprint';
           probLink.textContent = String(r.problem_id || '');
           probTd.appendChild(probLink);
 
           const nTd = document.createElement('td');
-          nTd.className = 'px-3 py-2.5 text-center font-bold text-blueprint-light';
+          nTd.className = 'px-3 py-3 text-center font-semibold text-blueprint';
           nTd.textContent = String(r.n ?? '');
 
           const metricTd = document.createElement('td');
-          metricTd.className = 'px-4 py-2.5 text-right font-bold text-cadmium';
+          metricTd.className = 'px-4 py-3 text-right font-semibold text-cadmium';
           metricTd.textContent = metricText;
 
           const refTd = document.createElement('td');
-          refTd.className = 'px-4 py-2.5 text-right text-slate-400';
+          refTd.className = 'px-4 py-3 text-right text-ink-muted';
           refTd.textContent = refText;
 
           const deltaTd = document.createElement('td');
-          deltaTd.className = 'px-4 py-2.5 text-right font-semibold ' + deltaClass;
+          deltaTd.className = 'px-4 py-3 text-right font-semibold ' + deltaClass;
           deltaTd.textContent = deltaText;
 
           const userTd = document.createElement('td');
-          userTd.className = 'px-4 py-2.5 text-center font-mono';
+          userTd.className = 'px-4 py-3 text-center font-mono';
           const userBadge = document.createElement('span');
-          userBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-medium bg-surface-elevated text-slate-300 border border-hairline';
+          userBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-surface-elevated text-ink-secondary border border-hairline';
           userBadge.textContent = String(r.worker_username || 'volunteer');
           if (r.source_note) {
             userBadge.title = String(r.source_note);
@@ -182,7 +182,7 @@ function formatDelta(diff: number | null | undefined): string {
           userTd.appendChild(userBadge);
 
           const timeTd = document.createElement('td');
-          timeTd.className = 'px-4 py-2.5 text-center text-slate-400 font-mono text-[10px]';
+          timeTd.className = 'px-4 py-3 text-center text-ink-muted font-mono text-[11px]';
           timeTd.textContent = String(verifiedTime);
 
           tr.append(probTd, nTd, metricTd, refTd, deltaTd, userTd, timeTd);
@@ -192,12 +192,12 @@ function formatDelta(diff: number | null | undefined): string {
     } else if (res.ok && Array.isArray(res.data) && res.data.length === 0) {
       if (statusIndicator) {
         statusIndicator.textContent = 'Live: 0 recent solutions';
-        statusIndicator.className = 'text-[11px] text-verify-light font-mono';
+        statusIndicator.className = 'text-xs text-verify font-mono';
       }
     } else {
       if (statusIndicator) {
         statusIndicator.textContent = 'Offline: Snapshot Mode';
-        statusIndicator.className = 'text-[11px] text-slate-400 font-mono';
+        statusIndicator.className = 'text-xs text-ink-muted font-mono';
       }
     }
 
