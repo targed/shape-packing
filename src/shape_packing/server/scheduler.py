@@ -87,6 +87,29 @@ def assign_work(
 
     clean_worker_id = worker_id.strip()
 
+    # Validate filters before touching the database so malformed values never lease unrelated work.
+    normalized_tier: Optional[str] = None
+    if tier_filter is not None:
+        if not isinstance(tier_filter, str):
+            return None
+        tier_candidate = tier_filter.strip().lower()
+        if tier_candidate in ("", "all"):
+            normalized_tier = None
+        elif tier_candidate in ("benchmark", "frontier"):
+            normalized_tier = tier_candidate
+        else:
+            return None
+
+    parsed_family: Optional[Tuple[str, str]] = None
+    if family_filter is not None:
+        if not isinstance(family_filter, str):
+            return None
+        family_candidate = family_filter.strip()
+        if family_candidate.lower() not in ("", "all"):
+            parsed_family = parse_family_filter(family_candidate)
+            if parsed_family is None:
+                return None
+
     MAX_LEASE_SECONDS = 1800  # 30 minutes max lease duration
     MAX_ACTIVE_LEASES_PER_WORKER = 4
 
@@ -138,11 +161,10 @@ def assign_work(
 
         tier_clause = ""
         tier_params: list = []
-        if isinstance(tier_filter, str) and tier_filter.strip().lower() in ("benchmark", "frontier"):
+        if normalized_tier is not None:
             tier_clause = " AND COALESCE(LOWER(p.tier), 'benchmark') = ?"
-            tier_params.append(tier_filter.strip().lower())
+            tier_params.append(normalized_tier)
 
-        parsed_family = parse_family_filter(family_filter)
         if parsed_family:
             tier_clause += " AND UPPER(p.inner_token) = ? AND UPPER(p.container_token) = ?"
             tier_params.extend([parsed_family[0].upper(), parsed_family[1].upper()])
@@ -152,7 +174,7 @@ def assign_work(
         # 10% Probability exploration stage over unattempted shape configurations
         if random.random() < 0.10:
             # Explore unattempted benchmark problems unless caller explicitly requested frontier tier or a specific family
-            if isinstance(tier_filter, str) and tier_filter.strip().lower() in ("benchmark", "frontier"):
+            if normalized_tier is not None:
                 explore_clause = tier_clause
                 explore_params = filter_params
             elif parsed_family:
@@ -413,6 +435,10 @@ def record_heartbeat(
             conn.commit()
             return True
         else:
+            cursor.execute(
+                "DELETE FROM active_leases WHERE work_id = ? AND worker_id = ?",
+                (clean_work_id, clean_worker_id),
+            )
             conn.commit()
             return False
     except Exception:

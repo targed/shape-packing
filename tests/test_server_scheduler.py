@@ -392,20 +392,22 @@ def test_assign_work_priority_closeness_boost(conn: sqlite3.Connection):
 
 def test_assign_work_stuck_backoff(conn: sqlite3.Connection):
     """Verify stuck problem backoff (>50k attempts without improvement in 24h decays priority)."""
-    # Problem A: stuck (>50k attempts, updated 2 days ago)
+    # Problem A: stuck (>50k attempts, updated >24h ago), but favored by Tier 2 closeness & Tier 4 density_rank
     _insert_problem(
         conn,
         "p_stuck",
+        best_s=9.99,
+        reference_s=10.0,
         total_attempts=60000,
         updated_at="2026-01-01 00:00:00",
         density_rank=0.9,
     )
-    # Problem B: normal problem (10k attempts, updated 2 days ago)
+    # Problem B: same attempts, recently updated, no closeness boost, lower density_rank
     _insert_problem(
         conn,
         "p_active",
-        total_attempts=10000,
-        updated_at="2026-01-01 00:00:00",
+        total_attempts=60000,
+        updated_at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
         density_rank=0.1,
     )
 
@@ -465,11 +467,28 @@ def test_assign_work_stuck_backoff_cleared_by_solution_update(conn: sqlite3.Conn
 
 
 def test_assign_work_exploration_unattempted_selection(conn: sqlite3.Connection):
-    """Verify 10% exploration stage targets unattempted configurations."""
-    _insert_problem(conn, "p_explored", status="best_known", total_attempts=5000)
+    """Verify 10% exploration stage targets unattempted configurations even when exploitation prefers another."""
+    # Give p_explored a Tier 2 closeness boost so exploitation prefers it over p_new
+    _insert_problem(
+        conn,
+        "p_explored",
+        status="best_known",
+        best_s=9.99,
+        reference_s=10.0,
+        total_attempts=5000,
+    )
     _insert_problem(conn, "p_new", status="unattempted", total_attempts=0)
 
-    # Force exploration branch with random value < 0.10
+    # Exploitation branch must prefer p_explored via Tier 2
+    with patch("random.random", return_value=0.5):
+        exploit_work = assign_work(conn, worker_id="w_exploit")
+        assert exploit_work is not None
+        assert exploit_work["problem"] == "p_explored"
+
+    conn.execute("DELETE FROM active_leases")
+    conn.commit()
+
+    # Exploration branch (< 0.10) must pick p_new
     with patch("random.random", return_value=0.05):
         work = assign_work(conn, worker_id="w1")
         assert work is not None
@@ -844,6 +863,7 @@ def test_concurrent_work_assignment_no_duplicates(db_path: Path):
         t.start()
     for t in threads:
         t.join(timeout=15.0)
+        assert not t.is_alive(), f"Thread {t.name} timed out (possible deadlock)"
 
     assert len(errors) == 0, f"Encountered concurrency errors: {errors}"
     assert len(assigned) == num_problems
@@ -888,6 +908,7 @@ def test_concurrent_heartbeats_no_lost_updates(db_path: Path):
         t.start()
     for t in threads:
         t.join(timeout=15.0)
+        assert not t.is_alive(), f"Thread {t.name} timed out (possible deadlock)"
 
     assert len(errors) == 0, f"Encountered concurrency errors: {errors}"
 
@@ -911,12 +932,18 @@ def test_concurrent_expire_and_assign(db_path: Path):
 
     stop_event = threading.Event()
     errors: List[Exception] = []
+    counts_lock = threading.Lock()
+    assign_iters = 0
+    expire_iters = 0
 
     def assigner(idx: int):
+        nonlocal assign_iters
         thread_conn = init_db(str(db_path))
         try:
             while not stop_event.is_set():
                 assign_work(thread_conn, worker_id=f"worker_{idx}", lease_seconds=1)
+                with counts_lock:
+                    assign_iters += 1
                 time.sleep(0.005)
         except Exception as exc:
             errors.append(exc)
@@ -924,10 +951,13 @@ def test_concurrent_expire_and_assign(db_path: Path):
             thread_conn.close()
 
     def expirer():
+        nonlocal expire_iters
         thread_conn = init_db(str(db_path))
         try:
             while not stop_event.is_set():
                 expire_stale_leases(thread_conn)
+                with counts_lock:
+                    expire_iters += 1
                 time.sleep(0.005)
         except Exception as exc:
             errors.append(exc)
@@ -946,7 +976,10 @@ def test_concurrent_expire_and_assign(db_path: Path):
 
     for t in all_threads:
         t.join(timeout=5.0)
+        assert not t.is_alive(), f"Thread {t.name} timed out (possible deadlock)"
 
+    assert assign_iters > 0, "Expected at least one assign_work iteration"
+    assert expire_iters > 0, "Expected at least one expire_stale_leases iteration"
     assert len(errors) == 0, f"Encountered concurrency errors: {errors}"
 
 
@@ -1026,3 +1059,58 @@ def test_assign_work_excludes_trivial_problems(conn: sqlite3.Connection):
         assert assign_work(conn, worker_id="w_no_trivial_exp") is None
     with patch("random.random", return_value=0.5):
         assert assign_work(conn, worker_id="w_no_trivial_exploit") is None
+
+
+def test_assign_work_rejects_malformed_filters(conn: sqlite3.Connection):
+    """Malformed family_filter or unknown tier_filter must return None instead of leasing unrelated work."""
+    conn.execute(
+        "INSERT INTO problems (id, inner_token, container_token, n, reference_s, status, total_attempts, tier) "
+        "VALUES ('5_3_in_4', '3', '4', 5, 2.5, 'best_known', 0, 'benchmark')"
+    )
+    conn.commit()
+
+    # Empty / 'all' / None remain unfiltered
+    for unfiltered in (None, "", "  ", "all", "ALL"):
+        w = assign_work(conn, worker_id="w_unfiltered", tier_filter=unfiltered, family_filter=unfiltered)
+        assert w is not None and w["problem"] == "5_3_in_4"
+        conn.execute("DELETE FROM active_leases")
+        conn.commit()
+
+    # Unknown tier values must return None
+    for bad_tier in ("fronteir", "unknown", "bench"):
+        assert assign_work(conn, worker_id="w_bad_tier", tier_filter=bad_tier) is None
+
+    # Malformed family slugs must return None
+    for bad_family in ("8-in-9", "cirin4", "circle_in_", "_in_4", "invalid"):
+        assert assign_work(conn, worker_id="w_bad_fam", family_filter=bad_family) is None
+
+
+def test_record_heartbeat_expired_lease_purged_blocks_replay(conn: sqlite3.Connection):
+    """An expired lease credits one late heartbeat, is deleted, and blocks replays with require_existing_lease=True."""
+    _insert_problem(conn, "p1", total_attempts=100)
+    register_worker(conn, "eve", worker_id="w_eve")
+    conn.execute(
+        """
+        INSERT INTO active_leases (work_id, problem_id, worker_id, leased_at, expires_at)
+        VALUES ('wu_expired_replay', 'p1', 'w_eve', CURRENT_TIMESTAMP, datetime('now', '-10 seconds'))
+        """
+    )
+    conn.commit()
+
+    # First late heartbeat is credited once and deletes the expired lease row
+    assert record_heartbeat(
+        conn, work_id="wu_expired_replay", worker_id="w_eve", attempts=500, require_existing_lease=True
+    ) is False
+    row = conn.execute(
+        "SELECT 1 FROM active_leases WHERE work_id = 'wu_expired_replay' AND worker_id = 'w_eve'"
+    ).fetchone()
+    assert row is None
+
+    # Replay must not credit workers.total_attempts again
+    assert record_heartbeat(
+        conn, work_id="wu_expired_replay", worker_id="w_eve", attempts=500, require_existing_lease=True
+    ) is False
+    total = conn.execute("SELECT total_attempts FROM workers WHERE id = 'w_eve'").fetchone()[0]
+    assert total == 500
+    prob_total = conn.execute("SELECT total_attempts FROM problems WHERE id = 'p1'").fetchone()[0]
+    assert prob_total == 100
