@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-Batch verify all domino solutions:
-- Ensure each is geometrically valid
-- Check domino shape and count
+Batch verify the best domino solution per problem:
+- Ensure each selected solution is geometrically valid
+- Check domino shape and count via scripts/verify_solution.py
 - Compare best metrics to Friedman reference
 """
 import json
 import os
 import csv
 import subprocess
+import sys
 from collections import defaultdict
 
 RESULTS_DIR = (
@@ -20,17 +21,20 @@ FRIEDMAN_TSV = "scratch/PACKING_REFERENCE.tsv"
 
 def load_friedman_ref():
     ref = {}
-    with open(FRIEDMAN_TSV, "r") as f:
+    with open(FRIEDMAN_TSV, "r", encoding="utf-8") as f:
         reader = csv.reader(f, delimiter="\t")
-        header = next(reader)
+        next(reader, None)
         for row in reader:
-            if not row:
+            if len(row) < 6:
                 continue
-            token = row[0].strip()
-            best_score = float(row[1]) if row[1] else None
+            token = row[5].strip()
+            if not token:
+                continue
+            raw_best = row[2].strip()
+            best_score = float(raw_best) if raw_best else None
             ref[token] = {
                 "best_score": best_score,
-                "reference": row[2].strip() if len(row) > 2 else ""
+                "reference": row[3].strip(),
             }
     return ref
 
@@ -51,8 +55,11 @@ def verify_single(path, problem_str=None):
     cmd = [sys.executable, "scripts/verify_solution.py", path]
     if problem_str:
         cmd.append(problem_str)
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-    return r.stdout.strip(), r.stderr.strip()
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired as exc:
+        return 1, "", f"timeout after {exc.timeout}s"
+    return r.returncode, r.stdout.strip(), r.stderr.strip()
 
 def main():
     friedman = load_friedman_ref()
@@ -66,7 +73,7 @@ def main():
         inner = j.get("inner_token")
         container = j.get("container_token")
         metric = float(j.get("final_metric", float("inf")))
-        key = f"{N}_{inner}_{container}"
+        key = f"{N}_{inner}_in_{container}"
         groups[key].append((path, j, metric))
 
     # Per-problem checks
@@ -89,20 +96,21 @@ def main():
 
         status = ""
         if fr_best is not None:
-            if best_metric < fr_best:
+            if abs(best_metric - fr_best) < 1e-6:
+                status = "matches_Friedman"
+            elif best_metric < fr_best:
                 status = "BEATS_FRIEDMAN (suspicious)"
                 suspicious_beats.append(key)
-            elif abs(best_metric - fr_best) < 1e-6:
-                status = "matches_Friedman"
             else:
                 status = "worse_than_Friedman"
 
         # Verify the best solution
-        stdout, stderr = verify_single(best_path, problem_str=key)
+        returncode, stdout, stderr = verify_single(best_path, problem_str=key)
         valid_line = stdout or stderr
 
-        # Quick check: if metric == 6.404244654058302, it's suspect
-        if best_metric == 6.404244654058302:
+        if returncode != 0:
+            invalid_solutions.append((key, best_path, f"verify_exit_{returncode}"))
+        elif best_metric == 6.404244654058302:
             invalid_solutions.append((key, best_path, "metric_matches_2_8_in_3_bug"))
 
         # Print summary
@@ -120,9 +128,11 @@ def main():
     print(f"Suspicious (beat Friedman): {len(suspicious_beats)}")
     for k in suspicious_beats:
         print(f" - {k}")
-    print(f"Clearly invalid (6.4042...): {len(invalid_solutions)}")
+    print(f"Invalid solutions: {len(invalid_solutions)}")
     for k, p, reason in invalid_solutions:
         print(f" - {k} ({p}) [{reason}]")
+    if invalid_solutions:
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()
