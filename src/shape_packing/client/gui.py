@@ -39,10 +39,11 @@ class DesktopConfig:
     schedule_end: str = "07:00"
 
 
-def load_desktop_config(path: str = CONFIG_PATH) -> DesktopConfig:
-    if os.path.exists(path):
+def load_desktop_config(path: Optional[str] = None) -> DesktopConfig:
+    target_path = path if path is not None else CONFIG_PATH
+    if os.path.exists(target_path):
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(target_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 return DesktopConfig(
                     **{
@@ -56,11 +57,24 @@ def load_desktop_config(path: str = CONFIG_PATH) -> DesktopConfig:
     return DesktopConfig()
 
 
-def save_desktop_config(cfg: DesktopConfig, path: str = CONFIG_PATH) -> None:
+def save_desktop_config(cfg: DesktopConfig, path: Optional[str] = None) -> None:
+    target_path = path if path is not None else CONFIG_PATH
     try:
-        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(asdict(cfg), f, indent=2)
+        os.makedirs(os.path.dirname(os.path.abspath(target_path)), exist_ok=True)
+        existing: dict = {}
+        if os.path.exists(target_path):
+            try:
+                with open(target_path, "r", encoding="utf-8") as rf:
+                    loaded = json.load(rf)
+                    if isinstance(loaded, dict):
+                        existing = loaded
+            except Exception:
+                existing = {}
+        existing.update(asdict(cfg))
+        with open(target_path, "w", encoding="utf-8") as f:
+            json.dump(existing, f, indent=2)
+        if os.name == "posix":
+            os.chmod(target_path, 0o600)
     except Exception:
         pass
 
@@ -182,7 +196,7 @@ class WorkerApp:
         )
         self.toggle_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
 
-        self.snooze_btn = ttk.Menubutton(btn_row, text="Snooze 30m ▼")
+        self.snooze_btn = ttk.Menubutton(btn_row, text="Snooze 30m ▼", state=tk.DISABLED)
         snooze_menu = tk.Menu(self.snooze_btn, tearoff=False)
         snooze_menu.add_command(
             label="Snooze 30 Minutes", command=lambda: self.controller.snooze(minutes=30)
@@ -272,6 +286,14 @@ class WorkerApp:
             ok = self.autostart_mgr.enable(minimized=True)
         else:
             ok = self.autostart_mgr.disable()
+        if not ok:
+            self.autostart_var.set(not enabled)
+            action = "enable" if enabled else "disable"
+            messagebox.showerror(
+                "Autostart Error",
+                f"Failed to {action} automatic startup on this system.",
+            )
+            return
         self.desktop_cfg.autostart = enabled
         self._persist_settings()
 
@@ -290,6 +312,7 @@ class WorkerApp:
     def _start_crunching(self) -> None:
         username = self.user_entry.get().strip() or "volunteer"
         server = self.server_entry.get().strip() or "https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net"
+        cores = int(self.cores_var.get())
         self.toggle_btn.configure(text="Connecting...", state=tk.DISABLED)
         self.status_label.configure(text="CONNECTING")
         self.status_canvas.itemconfig(self.status_dot, fill="#3b82f6")
@@ -312,7 +335,7 @@ class WorkerApp:
                     username=username,
                     worker_id=worker_id,
                     worker_secret=resolved_secret,
-                    cores=int(self.cores_var.get()),
+                    cores=cores,
                 )
                 self.root.after(0, lambda: self._on_register_success(cfg))
             except Exception as exc:
@@ -325,6 +348,9 @@ class WorkerApp:
 
     def _on_register_success(self, cfg: WorkerConfig) -> None:
         self.toggle_btn.configure(text="Pause Crunching", state=tk.NORMAL)
+        self.snooze_btn.configure(state=tk.NORMAL)
+        if cfg.worker_id:
+            self.desktop_cfg.worker_id = cfg.worker_id
         self._on_schedule_toggle()
         self.controller.start(cfg)
 
@@ -340,6 +366,9 @@ class WorkerApp:
     def _toggle_run(self) -> None:
         state = self.controller.get_state()
         if state == WorkerState.STOPPED:
+            self._start_crunching()
+        elif state == WorkerState.ERROR:
+            self.controller.stop()
             self._start_crunching()
         elif state == WorkerState.RUNNING:
             self.controller.pause()
@@ -388,17 +417,20 @@ class WorkerApp:
         )
         self.records_label.configure(text=f"World Records Broken: {snap.records_broken}")
 
-        # Update button text
+        # Update button text and snooze menu availability
         if snap.state == WorkerState.RUNNING:
             self.toggle_btn.configure(text="Pause Crunching")
+            self.snooze_btn.configure(state=tk.NORMAL)
         elif snap.state in (
             WorkerState.PAUSED,
             WorkerState.SNOOZED,
             WorkerState.SCHEDULED_IDLE,
         ):
             self.toggle_btn.configure(text="Resume Crunching")
+            self.snooze_btn.configure(state=tk.NORMAL)
         else:
             self.toggle_btn.configure(text="Start Crunching")
+            self.snooze_btn.configure(state=tk.DISABLED)
 
         self.tray.update_state(
             snap.state,

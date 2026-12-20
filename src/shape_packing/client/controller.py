@@ -157,6 +157,8 @@ class WorkerController:
     def pause(self) -> None:
         """Manually pause the worker."""
         with self._lock:
+            if self._thread is None or not self._thread.is_alive():
+                return
             self._is_manually_paused = True
             self._snooze_deadline = None
             self._state = WorkerState.PAUSED
@@ -166,6 +168,8 @@ class WorkerController:
     def resume(self) -> None:
         """Resume execution from paused or snoozed state."""
         with self._lock:
+            if self._thread is None or not self._thread.is_alive():
+                return
             self._is_manually_paused = False
             self._snooze_deadline = None
             self._state = WorkerState.RUNNING
@@ -175,6 +179,8 @@ class WorkerController:
     def snooze(self, minutes: float = 30.0, seconds: Optional[float] = None) -> None:
         """Temporarily pause crunching for a specified duration."""
         with self._lock:
+            if self._thread is None or not self._thread.is_alive():
+                return
             duration = seconds if seconds is not None else (minutes * 60.0)
             self._is_manually_paused = False
             self._snooze_deadline = time.time() + duration
