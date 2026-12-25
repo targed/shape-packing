@@ -137,7 +137,7 @@ function makeBadge(text: string, tone: 'neutral' | 'sky' | 'amber' | 'emerald' |
     sky: 'bg-blueprint/10 text-blueprint border-blueprint/30',
     amber: 'bg-cadmium/15 text-cadmium border-cadmium/40',
     emerald: 'bg-verify/15 text-verify border-verify/40',
-    rose: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+    rose: 'bg-rose-50 text-rose-700 border-rose-200',
   };
   span.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${toneMap[tone]}`;
   span.textContent = text;
@@ -248,6 +248,7 @@ export async function initSubmitPage(): Promise<void> {
   let latestReceiptSvg: SVGSVGElement | null = null;
   let lastRenderedSvg: SVGSVGElement | null = null;
   let batchCancelled = false;
+  let isBatchSubmitting = false;
 
   // Restore saved preferences
   if (usernameInput) {
@@ -466,7 +467,7 @@ export async function initSubmitPage(): Promise<void> {
 
     if (item.parseError || item.values.length === 0) {
       const errBox = document.createElement('div');
-      errBox.className = 'text-xs font-mono text-rose-300 text-center px-4';
+      errBox.className = 'text-xs font-mono text-rose-700 text-center px-4';
       errBox.textContent = item.parseError || 'No coordinates available.';
       previewSvgHost.replaceChildren(errBox);
       if (submitSelectedBtn) submitSelectedBtn.disabled = true;
@@ -516,6 +517,12 @@ export async function initSubmitPage(): Promise<void> {
     }
 
     const warnList = [...item.warnings];
+    if (est.flatEdgeViolation) {
+      const rule = item.containerToken === 'SEMICIRCLE' ? 'y >= 0' : 'x >= 0 and y >= 0';
+      warnList.push(
+        `Boundary check warning: one or more shapes cross the flat cut-edge of ${item.containerToken} (${rule}).`
+      );
+    }
     if (item.metricS !== null && Math.abs(item.metricS - est.metricS) > 0.05 * est.metricS) {
       warnList.push(
         `Metric mismatch check: supplied s=${item.metricS.toFixed(5)} differs from estimated bounding s=${est.metricS.toFixed(5)}. Confirm scale or angle unit (deg/rad) before submitting.`
@@ -536,8 +543,8 @@ export async function initSubmitPage(): Promise<void> {
   function renderQueue(): void {
     if (!queueBody) return;
     if (queueCount) queueCount.textContent = String(stagedItems.length);
-    if (submitAllBtn) submitAllBtn.disabled = stagedItems.length === 0;
-    if (clearQueueBtn) clearQueueBtn.disabled = stagedItems.length === 0;
+    if (submitAllBtn) submitAllBtn.disabled = stagedItems.length === 0 || isBatchSubmitting;
+    if (clearQueueBtn) clearQueueBtn.disabled = stagedItems.length === 0 || isBatchSubmitting;
 
     if (stagedItems.length === 0) {
       const tr = document.createElement('tr');
@@ -606,7 +613,7 @@ export async function initSubmitPage(): Promise<void> {
       tdAct.className = 'px-3 py-2.5 text-right';
       const rmBtn = document.createElement('button');
       rmBtn.type = 'button';
-      rmBtn.className = 'compact-btn min-h-[28px] px-2.5 py-1 rounded-md text-[10px] font-mono bg-surface-elevated hover:bg-rose-500/20 text-ink-secondary hover:text-rose-300 border border-hairline cursor-pointer';
+      rmBtn.className = 'compact-btn min-h-[28px] px-2.5 py-1 rounded-md text-[10px] font-mono bg-surface-elevated hover:bg-rose-50 text-ink-secondary hover:text-rose-700 border border-hairline cursor-pointer';
       rmBtn.textContent = 'Remove';
       rmBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -771,7 +778,15 @@ export async function initSubmitPage(): Promise<void> {
 
   function showReceipt(item: StagedItem): void {
     latestReceiptItem = item;
-    latestReceiptSvg = lastRenderedSvg ? (lastRenderedSvg.cloneNode(true) as SVGSVGElement) : null;
+    const est = estimateMinimalEnclosingScale(item.values, item.innerToken, item.containerToken);
+    latestReceiptSvg = buildSvgElement({
+      N: item.n,
+      S: item.containerS ?? est.S,
+      final_metric: item.metricS ?? est.metricS,
+      inner_token: item.innerToken,
+      container_token: item.containerToken,
+      values: item.values,
+    });
     if (!receiptCard || !receiptSummary) return;
     receiptCard.classList.remove('hidden');
     receiptSummary.textContent =
@@ -1065,7 +1080,9 @@ export async function initSubmitPage(): Promise<void> {
       if (pending.length === 0) return;
 
       batchCancelled = false;
+      isBatchSubmitting = true;
       submitAllBtn.disabled = true;
+      if (clearQueueBtn) clearQueueBtn.disabled = true;
       if (cancelBatchBtn) {
         cancelBatchBtn.disabled = false;
         cancelBatchBtn.classList.remove('hidden');
@@ -1107,7 +1124,9 @@ export async function initSubmitPage(): Promise<void> {
           batchProgressEl.classList.add('hidden');
           batchProgressEl.textContent = '';
         }
+        isBatchSubmitting = false;
         submitAllBtn.disabled = stagedItems.length === 0;
+        if (clearQueueBtn) clearQueueBtn.disabled = stagedItems.length === 0;
       }
     })();
   });
@@ -1137,7 +1156,7 @@ export async function initSubmitPage(): Promise<void> {
     bg.setAttribute('y', String(vb[1] ?? -10));
     bg.setAttribute('width', String(vb[2] ?? 20));
     bg.setAttribute('height', String(vb[3] ?? 20));
-    bg.setAttribute('fill', '#0b0f17');
+    bg.setAttribute('fill', '#ffffff');
     clone.replaceChildren(bg, ...Array.from(clone.childNodes));
     const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
     triggerDownload(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }), `${latestReceiptItem.problemId}.svg`);

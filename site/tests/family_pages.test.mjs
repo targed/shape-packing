@@ -73,12 +73,34 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
     assert.ok(content.includes('payload?.problems') || content.includes('payload.problems'), 'Keeps fallback for payload.problems');
     assert.ok(content.includes('total_attempts'), 'Reads p.total_attempts');
     assert.ok(content.includes('NEW BEST'), 'Maps improved bounds to NEW BEST badge');
-    assert.ok(content.includes('Matches Record'), 'Maps close bounds to Matches Record badge');
+    assert.ok(content.includes('Matches Previous Best'), 'Maps close bounds to Matches Previous Best badge');
     assert.ok(content.includes('Proved Optimal'), 'Maps proved_optimal to Proved Optimal');
     assert.ok(content.includes('Best Known'), 'Maps best_known to Best Known');
     assert.ok(content.includes('Attempted'), 'Maps attempted / unattempted with attempts to Attempted');
+    assert.ok(content.includes('limit=1000'), 'Requests up to 1000 problems for family live sync');
+    assert.ok(content.includes('finally'), 'Clears timeout inside finally block');
+    assert.ok(content.includes('1e-5'), 'Uses 1e-5 record improvement threshold');
+    assert.ok(!content.includes('text-violet-300'), 'Removes dark-mode text-violet-300 leftover');
     assert.ok(!content.includes('badge.textContent = p.status'), 'Does not overwrite badge text with raw p.status token');
     assert.ok(!content.includes('.innerHTML'), 'Does not assign .innerHTML in family_live.ts');
+  });
+
+  it('family/[slug].astro normalizes data-inner and data-container with parseShapeToken', () => {
+    const content = fs.readFileSync(familyDetailPagePath, 'utf-8');
+    assert.ok(content.includes('parseShapeToken'), 'Imports and uses parseShapeToken');
+    assert.ok(content.includes('data-inner={String(parseShapeToken(innerToken)).toUpperCase()}'), 'Normalizes data-inner');
+    assert.ok(content.includes('data-container={String(parseShapeToken(containerToken)).toUpperCase()}'), 'Normalizes data-container');
+    assert.ok(!content.includes('text-violet-300'), 'Removes dark-mode text-violet-300 leftover');
+  });
+
+  it('family_search.ts uses light-mode contrast tokens and URL sync', () => {
+    const searchPath = path.join(siteDir, 'src', 'lib', 'ui', 'family_search.ts');
+    const content = fs.readFileSync(searchPath, 'utf-8');
+    assert.ok(!content.includes('text-slate-300'), 'Removes dark-mode text-slate-300');
+    assert.ok(!content.includes('hover:text-white'), 'Removes dark-mode hover:text-white');
+    assert.ok(content.includes('text-ink-secondary hover:text-ink'), 'Uses Option A ink-secondary/ink tokens');
+    assert.ok(content.includes("next.set('q'"), 'Syncs search query to URL');
+    assert.ok(content.includes("next.set('tier'"), 'Syncs tier filter to URL');
   });
 
   it('problem.astro and problem_viewer.ts use Previous Best (s) and include #pv-picker', () => {
@@ -122,8 +144,12 @@ describe('Shape Family Detail & Benchmark Curve Gallery (Task 5)', () => {
     // Both series
     assert.ok(content.includes('#64748b'), 'Previous best reference series stroke #64748b');
     assert.ok(content.includes('#1d4ed8'), 'Verified best series stroke #1d4ed8');
-    assert.ok(content.includes('#b45309'), 'Cadmium points stroke/fill #b45309 for NEW_BEST');
+    assert.ok(content.includes('#a16207'), 'Option A cadmium points stroke/fill #a16207 for NEW_BEST');
     assert.ok(content.includes('NEW_BEST'), 'Identifies NEW_BEST status');
+    assert.ok(content.includes('No plottable bounds yet'), 'Includes clean empty state for frontier families');
+    assert.ok(content.includes('rgba(15, 23, 42, 0.08)'), 'Uses visible dark vertical grid lines on light canvas');
+    assert.ok(!content.includes('rgba(255, 255, 255, 0.05)'), 'Removes invisible white grid lines');
+    assert.ok(!content.includes('fill-slate-400'), 'Removes low-contrast fill-slate-400');
 
     // Monospace axis labels and grid hairlines
     assert.ok(content.includes('font-mono'), 'Uses monospace labels');

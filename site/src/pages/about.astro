@@ -69,8 +69,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <!-- How to Use This Platform -->
       <section class="space-y-4">
         <h2 class="text-2xl font-medium font-display text-ink tracking-tight">How to Use This Platform</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 border-y border-hairline bg-surface divide-y md:divide-y-0 md:divide-x divide-hairline text-xs">
-          <div class="p-5 space-y-2">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-px bg-hairline border-y border-hairline text-xs">
+          <div class="p-5 bg-surface space-y-2">
             <div class="font-medium font-display text-ink text-base">Results Explorer</div>
             <p class="text-ink-secondary leading-relaxed">
               Use search and family dropdown filters to locate specific configuration bounds (<code class="font-mono text-blueprint bg-surface-elevated px-1 py-0.5 rounded-sm">N</code>, shape tokens) and inspect candidate geometries.
@@ -78,7 +78,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             <a href={`${base}/results`} class="text-blueprint hover:underline font-mono inline-block pt-1">Explore Results Matrix &rarr;</a>
           </div>
 
-          <div class="p-5 space-y-2">
+          <div class="p-5 bg-surface space-y-2">
             <div class="font-medium font-display text-ink text-base">Shape Family Portfolios</div>
             <p class="text-ink-secondary leading-relaxed">
               Access detailed requirement specifications and family-level packing metrics via <code class="font-mono text-blueprint bg-surface-elevated px-1 py-0.5 rounded-sm">/family/&lt;slug&gt;</code> with interactive vector benchmark curves.
@@ -86,7 +86,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             <a href={`${base}/family`} class="text-blueprint hover:underline font-mono inline-block pt-1">Browse All Shape Families &rarr;</a>
           </div>
 
-          <div class="p-5 space-y-2 border-t border-hairline">
+          <div class="p-5 bg-surface space-y-2">
             <div class="font-medium font-display text-ink text-base">Volunteer Contributor Grid</div>
             <p class="text-ink-secondary leading-relaxed">
               Donate spare CPU cycles to lease open problems from the central coordinator. Run the native Rust worker or compute directly in your browser.
@@ -94,7 +94,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             <a href={`${base}/contribute`} class="text-verify hover:underline font-mono inline-block pt-1">Open Contributor Cockpit &rarr;</a>
           </div>
 
-          <div class="p-5 space-y-2 border-t border-hairline">
+          <div class="p-5 bg-surface space-y-2">
             <div class="font-medium font-display text-ink text-base">System Documentation</div>
             <p class="text-ink-secondary leading-relaxed">
               Read technical architectural overviews, step-by-step reproduction instructions, and mathematical definitions in the structured documentation hub.

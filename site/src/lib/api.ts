@@ -7,6 +7,9 @@ export interface ClusterStats {
   total_attempts: number;
   records_broken: number;
   tighter_bounds?: number;
+  first_solves?: number;
+  with_coords?: number;
+  flagged_anomalies?: number;
   verified_solutions: number;
 }
 
@@ -14,6 +17,11 @@ export interface LeaderboardEntry {
   username: string;
   total_attempts: number;
   records_broken: number;
+  tighter_bounds?: number;
+  client_types?: string[];
+  worker_count?: number;
+  last_seen_at?: string | null;
+  is_active?: boolean;
 }
 
 export interface RecentSolution {
@@ -100,11 +108,10 @@ export async function fetchClusterStats(
   fetchFn: typeof fetch = fetch
 ): Promise<ApiResult<ClusterStats>> {
   const url = `${baseUrl || getDefaultCoordinatorUrl()}/api/v1/stats`;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
   try {
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
     const response = await fetchFn(url, { signal: controller ? controller.signal : undefined });
-    if (timeoutId) clearTimeout(timeoutId);
 
     if (!response.ok) {
       return { ok: false, error: `HTTP ${response.status}: ${response.statusText}` };
@@ -120,12 +127,26 @@ export async function fetchClusterStats(
         raw.tighter_bounds !== undefined && raw.tighter_bounds !== null
           ? Number(raw.tighter_bounds)
           : undefined,
+      first_solves:
+        raw.first_solves !== undefined && raw.first_solves !== null
+          ? Number(raw.first_solves)
+          : undefined,
+      with_coords:
+        raw.with_coords !== undefined && raw.with_coords !== null
+          ? Number(raw.with_coords)
+          : undefined,
+      flagged_anomalies:
+        raw.flagged_anomalies !== undefined && raw.flagged_anomalies !== null
+          ? Number(raw.flagged_anomalies)
+          : undefined,
       verified_solutions: Number(raw.verified_solutions ?? 0),
     };
     return { ok: true, data };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, error: message };
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }
 
@@ -134,11 +155,10 @@ export async function fetchLeaderboard(
   fetchFn: typeof fetch = fetch
 ): Promise<ApiResult<LeaderboardEntry[]>> {
   const url = `${baseUrl || getDefaultCoordinatorUrl()}/api/v1/leaderboard`;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
   try {
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
     const response = await fetchFn(url, { signal: controller ? controller.signal : undefined });
-    if (timeoutId) clearTimeout(timeoutId);
 
     if (!response.ok) {
       return { ok: false, error: `HTTP ${response.status}: ${response.statusText}` };
@@ -148,11 +168,32 @@ export async function fetchLeaderboard(
       username: String(entry.username || 'anonymous'),
       total_attempts: Number(entry.total_attempts || 0),
       records_broken: Number(entry.records_broken || 0),
+      tighter_bounds:
+        entry.tighter_bounds !== undefined && entry.tighter_bounds !== null
+          ? Number(entry.tighter_bounds)
+          : undefined,
+      client_types: Array.isArray(entry.client_types)
+        ? entry.client_types.map(String)
+        : undefined,
+      worker_count:
+        entry.worker_count !== undefined && entry.worker_count !== null
+          ? Number(entry.worker_count)
+          : undefined,
+      last_seen_at:
+        entry.last_seen_at !== undefined
+          ? (typeof entry.last_seen_at === 'string' ? entry.last_seen_at : null)
+          : undefined,
+      is_active:
+        entry.is_active !== undefined && entry.is_active !== null
+          ? Boolean(entry.is_active)
+          : undefined,
     }));
     return { ok: true, data };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, error: message };
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }
 
@@ -162,11 +203,10 @@ export async function fetchRecentSolutions(
   fetchFn: typeof fetch = fetch
 ): Promise<ApiResult<RecentSolution[]>> {
   const url = `${baseUrl || getDefaultCoordinatorUrl()}/api/v1/recent_solutions?limit=${limit}`;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
   try {
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS) : null;
     const response = await fetchFn(url, { signal: controller ? controller.signal : undefined });
-    if (timeoutId) clearTimeout(timeoutId);
 
     if (!response.ok) {
       return { ok: false, error: `HTTP ${response.status}: ${response.statusText}` };
@@ -191,5 +231,7 @@ export async function fetchRecentSolutions(
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     return { ok: false, error: message };
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 }

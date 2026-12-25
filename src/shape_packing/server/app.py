@@ -61,6 +61,70 @@ from ..catalog import is_pair_supported, is_problem_enabled
 
 logger = logging.getLogger(__name__)
 
+_SHAPE_TOKEN_ALIASES: Dict[str, str] = {
+    "CIR": "CIRCLE",
+    "CIRC": "CIRCLE",
+    "0": "CIRCLE",
+    "OCTAGON": "8",
+    "OCT": "8",
+    "PENTAGON": "5",
+    "HEXAGON": "6",
+    "HEPTAGON": "7",
+    "NONAGON": "9",
+    "DECAGON": "10",
+    "TRIANGLE": "3",
+    "SQUARE": "4",
+    "DOM": "DOMINO",
+    "SEMI": "SEMICIRCLE",
+    "QUAD": "QUADRANT",
+    "RHOM": "RHOMBUS",
+    "PARA": "PARALLELOGRAM",
+    "TRAP": "TRAPEZOID",
+    "TRIANGLE (ARBITRARY)": "ARBITRARY_TRIANGLE",
+}
+
+_CANONICAL_TO_DB_TOKENS: Dict[str, tuple[str, ...]] = {}
+for _alias, _canon in _SHAPE_TOKEN_ALIASES.items():
+    _CANONICAL_TO_DB_TOKENS.setdefault(_canon, (_canon,))
+    _CANONICAL_TO_DB_TOKENS[_canon] = _CANONICAL_TO_DB_TOKENS[_canon] + (_alias,)
+
+
+def _normalize_shape_token(token: str) -> str:
+    """Normalize legacy/word shape tokens to canonical API identifiers."""
+    raw = (token or "").strip().upper()
+    return _SHAPE_TOKEN_ALIASES.get(raw, raw)
+
+
+def _db_token_candidates(token: str) -> tuple[str, ...]:
+    """Return canonical token plus known legacy/word aliases for SQL matching."""
+    canonical = _normalize_shape_token(token)
+    return _CANONICAL_TO_DB_TOKENS.get(canonical, (canonical,))
+
+
+_CIRCLE_IN_8_INVERSION_PRODUCT = 2.0 * math.sin(math.pi / 8.0)  # 0.7653668647301796
+_ANOMALY_PRODUCT_TOL = 1e-3
+
+_HAS_ACTIVE_COORDS_SQL = (
+    "EXISTS ("
+    "SELECT 1 FROM solutions s "
+    "WHERE s.problem_id = problems.id "
+    "AND s.is_current_record = 1 "
+    "AND s.coordinates_json IS NOT NULL "
+    "AND s.coordinates_json != ''"
+    ")"
+)
+
+_UNBACKED_CIRCLE_IN_8_SQL = (
+    "("
+    "UPPER(problems.inner_token) IN ('CIRCLE', 'CIR') "
+    "AND UPPER(problems.container_token) IN ('8', 'OCTAGON', 'OCT') "
+    "AND problems.best_s IS NOT NULL "
+    "AND problems.reference_s IS NOT NULL "
+    "AND ABS((problems.best_s * problems.reference_s) - ?) < ? "
+    f"AND NOT {_HAS_ACTIVE_COORDS_SQL}"
+    ")"
+)
+
 
 class WorkerRegisterRequest(BaseModel):
     username: str = Field(..., min_length=1, max_length=64)
@@ -548,9 +612,14 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         }
 
     @app.get("/api/v1/stats", status_code=status.HTTP_200_OK)
-    def get_stats(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> Dict[str, Any]:
+    def get_stats(
+        request: Request,
+        response: Response,
+        conn: sqlite3.Connection = Depends(get_db),
+    ) -> Dict[str, Any]:
         """Return cluster-wide summary statistics."""
         _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        response.headers["Cache-Control"] = "public, max-age=5"
         cached = read_cache.get("stats")
         if cached is not None:
             return cached
@@ -580,16 +649,41 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         cursor.execute("SELECT COALESCE(SUM(records_broken), 0) FROM workers")
         records_broken = cursor.fetchone()[0]
 
-        cursor.execute(
-            """
-            SELECT COALESCE(SUM(
-                CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL AND best_s < reference_s - 1e-6
-                     THEN 1 ELSE 0 END
-            ), 0)
+        prob_stats = cursor.execute(
+            f"""
+            SELECT
+                COALESCE(SUM(
+                    CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL
+                              AND best_s < reference_s - ?
+                              AND NOT {_UNBACKED_CIRCLE_IN_8_SQL}
+                         THEN 1 ELSE 0 END
+                ), 0),
+                COALESCE(SUM(
+                    CASE WHEN best_s IS NOT NULL AND reference_s IS NULL
+                         THEN 1 ELSE 0 END
+                ), 0),
+                COALESCE(SUM(
+                    CASE WHEN {_HAS_ACTIVE_COORDS_SQL}
+                         THEN 1 ELSE 0 END
+                ), 0),
+                COALESCE(SUM(
+                    CASE WHEN {_UNBACKED_CIRCLE_IN_8_SQL}
+                         THEN 1 ELSE 0 END
+                ), 0)
             FROM problems
-            """
-        )
-        tighter_bounds = cursor.fetchone()[0]
+            """,
+            (
+                RECORD_MIN_IMPROVEMENT,
+                _CIRCLE_IN_8_INVERSION_PRODUCT,
+                _ANOMALY_PRODUCT_TOL,
+                _CIRCLE_IN_8_INVERSION_PRODUCT,
+                _ANOMALY_PRODUCT_TOL,
+            ),
+        ).fetchone()
+        tighter_bounds = prob_stats[0]
+        first_solves = prob_stats[1]
+        with_coords = prob_stats[2]
+        flagged_anomalies = prob_stats[3]
 
         cursor.execute("SELECT COALESCE(tier, 'benchmark'), COUNT(*) FROM problems GROUP BY COALESCE(tier, 'benchmark')")
         tier_counts = {row[0]: row[1] for row in cursor.fetchall()}
@@ -602,6 +696,9 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             "total_attempts": total_attempts,
             "records_broken": records_broken,
             "tighter_bounds": tighter_bounds,
+            "first_solves": first_solves,
+            "with_coords": with_coords,
+            "flagged_anomalies": flagged_anomalies,
             "verified_solutions": total_solutions,
         }
         read_cache.set("stats", payload)
@@ -610,63 +707,100 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
     @app.get("/api/v1/results/live", status_code=status.HTTP_200_OK)
     def get_results_live(
         request: Request,
+        response: Response,
         conn: sqlite3.Connection = Depends(get_db),
     ) -> Dict[str, Any]:
         """Return compact live delta updates, summary counts, and priority targets for /results."""
         _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        response.headers["Cache-Control"] = "public, max-age=5"
         cached = read_cache.get("results_live")
         if cached is not None:
             return cached
 
         cursor = conn.cursor()
         counts_row = cursor.execute(
-            """
+            f"""
             SELECT
                 COUNT(*),
                 COALESCE(SUM(CASE WHEN total_attempts > 0 OR best_s IS NOT NULL THEN 1 ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL AND best_s < reference_s - 1e-6 THEN 1 ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL AND best_s >= reference_s - 1e-6 AND ABS(best_s - reference_s) < 1e-4 THEN 1 ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN LOWER(COALESCE(status, '')) = 'proved_optimal' THEN 1 ELSE 0 END), 0)
+                COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL
+                                       AND best_s < reference_s - ?
+                                       AND NOT {_UNBACKED_CIRCLE_IN_8_SQL}
+                                  THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NOT NULL
+                                       AND best_s >= reference_s - ?
+                                       AND ABS(best_s - reference_s) < 1e-4
+                                  THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN best_s IS NOT NULL AND reference_s IS NULL THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN {_HAS_ACTIVE_COORDS_SQL} THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN LOWER(COALESCE(status, '')) = 'proved_optimal' THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN {_UNBACKED_CIRCLE_IN_8_SQL} THEN 1 ELSE 0 END), 0)
             FROM problems
-            """
+            """,
+            (
+                RECORD_MIN_IMPROVEMENT,
+                _CIRCLE_IN_8_INVERSION_PRODUCT,
+                _ANOMALY_PRODUCT_TOL,
+                RECORD_MIN_IMPROVEMENT,
+                _CIRCLE_IN_8_INVERSION_PRODUCT,
+                _ANOMALY_PRODUCT_TOL,
+            ),
         ).fetchone()
 
         total_solutions = cursor.execute("SELECT COUNT(*) FROM solutions").fetchone()[0]
         records_broken = cursor.execute("SELECT COALESCE(SUM(records_broken), 0) FROM workers").fetchone()[0]
 
         update_rows = cursor.execute(
-            """
-            SELECT id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts
+            f"""
+            SELECT
+                id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts,
+                CASE WHEN {_HAS_ACTIVE_COORDS_SQL} THEN 1 ELSE 0 END AS has_coords
             FROM problems
             WHERE total_attempts > 0 OR best_s IS NOT NULL
             ORDER BY tier ASC, inner_token ASC, container_token ASC, n ASC
             """
         ).fetchall()
-        updates = [
-            dict(r)
-            if hasattr(r, "keys")
-            else {
-                "id": r[0],
-                "inner_token": r[1],
-                "container_token": r[2],
-                "n": r[3],
-                "best_s": r[4],
-                "reference_s": r[5],
-                "status": r[6],
-                "tier": r[7],
-                "total_attempts": r[8],
-            }
-            for r in update_rows
-        ]
+        updates = []
+        for r in update_rows:
+            if hasattr(r, "keys"):
+                row_dict = dict(r)
+            else:
+                row_dict = {
+                    "id": r[0],
+                    "inner_token": r[1],
+                    "container_token": r[2],
+                    "n": r[3],
+                    "best_s": r[4],
+                    "reference_s": r[5],
+                    "status": r[6],
+                    "tier": r[7],
+                    "total_attempts": r[8],
+                    "has_coords": r[9],
+                }
+            row_dict["has_coords"] = bool(row_dict.get("has_coords"))
+            norm_inner = _normalize_shape_token(str(row_dict.get("inner_token") or ""))
+            norm_container = _normalize_shape_token(str(row_dict.get("container_token") or ""))
+            row_dict["canonical_id"] = f"{row_dict['n']}_{norm_inner}_in_{norm_container}"
+            updates.append(row_dict)
 
         priority_rows = cursor.execute(
-            """
+            f"""
             SELECT id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts, density_rank
             FROM problems
-            WHERE best_s IS NULL AND reference_s IS NOT NULL
-            ORDER BY total_attempts ASC, COALESCE(density_rank, 1.0) ASC, n ASC
+            WHERE n >= 4
+              AND LOWER(COALESCE(status, '')) NOT IN ('proved_optimal', 'trivial', 'unsupported')
+              AND reference_s IS NOT NULL
+              AND NOT (best_s IS NOT NULL AND best_s < reference_s - ?)
+              AND NOT {_HAS_ACTIVE_COORDS_SQL}
+              AND NOT {_UNBACKED_CIRCLE_IN_8_SQL}
+            ORDER BY total_attempts ASC, COALESCE(density_rank, 1.0) ASC, n ASC, id ASC
             LIMIT 25
-            """
+            """,
+            (
+                RECORD_MIN_IMPROVEMENT,
+                _CIRCLE_IN_8_INVERSION_PRODUCT,
+                _ANOMALY_PRODUCT_TOL,
+            ),
         ).fetchall()
         priority_targets = [
             dict(r)
@@ -685,6 +819,49 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             }
             for r in priority_rows
         ]
+        if len(priority_targets) < 25:
+            remaining = 25 - len(priority_targets)
+            existing_ids = {p["id"] for p in priority_targets}
+            backfill_rows = cursor.execute(
+                """
+                SELECT id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts, density_rank
+                FROM problems
+                WHERE reference_s IS NULL
+                  AND best_s IS NULL
+                  AND n >= 4
+                  AND LOWER(COALESCE(status, '')) NOT IN ('proved_optimal', 'trivial', 'unsupported')
+                ORDER BY total_attempts ASC, COALESCE(density_rank, 1.0) ASC, n ASC, id ASC
+                LIMIT ?
+                """,
+                (remaining + len(existing_ids),),
+            ).fetchall()
+            for r in backfill_rows:
+                row_dict = (
+                    dict(r)
+                    if hasattr(r, "keys")
+                    else {
+                        "id": r[0],
+                        "inner_token": r[1],
+                        "container_token": r[2],
+                        "n": r[3],
+                        "best_s": r[4],
+                        "reference_s": r[5],
+                        "status": r[6],
+                        "tier": r[7],
+                        "total_attempts": r[8],
+                        "density_rank": r[9],
+                    }
+                )
+                if row_dict["id"] not in existing_ids:
+                    priority_targets.append(row_dict)
+                    existing_ids.add(row_dict["id"])
+                    if len(priority_targets) >= 25:
+                        break
+
+        for p_item in priority_targets:
+            norm_inner = _normalize_shape_token(str(p_item.get("inner_token") or ""))
+            norm_container = _normalize_shape_token(str(p_item.get("container_token") or ""))
+            p_item["canonical_id"] = f"{p_item['n']}_{norm_inner}_in_{norm_container}"
 
         payload = {
             "summary": {
@@ -692,7 +869,10 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
                 "total_attempted": counts_row[1],
                 "tighter_bounds": counts_row[2],
                 "matches_best_known": counts_row[3],
-                "proved_optimal": counts_row[4],
+                "first_solves": counts_row[4],
+                "with_coords": counts_row[5],
+                "proved_optimal": counts_row[6],
+                "flagged_anomalies": counts_row[7],
                 "verified_solutions": total_solutions,
                 "records_broken": records_broken,
             },
@@ -705,6 +885,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
     @app.get("/api/v1/problems", status_code=status.HTTP_200_OK)
     def list_problems(
         request: Request,
+        response: Response,
         tier: Optional[str] = Query(None),
         problem_status: Optional[str] = Query(None, alias="status"),
         inner: Optional[str] = Query(None),
@@ -715,7 +896,10 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
     ) -> Dict[str, Any]:
         """List defined problems in the coordinator database with optional tier/shape filters."""
         _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
-        cache_key = f"problems:{tier}:{problem_status}:{inner}:{container}:{limit}:{offset}"
+        response.headers["Cache-Control"] = "public, max-age=5"
+        norm_inner = _normalize_shape_token(inner) if inner else None
+        norm_container = _normalize_shape_token(container) if container else None
+        cache_key = f"problems:{tier}:{problem_status}:{norm_inner}:{norm_container}:{limit}:{offset}"
         cached = read_cache.get(cache_key)
         if cached is not None:
             return cached
@@ -729,28 +913,42 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             where_clauses.append("LOWER(COALESCE(status, '')) = ?")
             params.append(problem_status.strip().lower())
         if inner:
-            where_clauses.append("UPPER(inner_token) = ?")
-            params.append(inner.strip().upper())
+            candidates = _db_token_candidates(inner)
+            placeholders = ", ".join("?" for _ in candidates)
+            where_clauses.append(f"UPPER(inner_token) IN ({placeholders})")
+            params.extend(candidates)
         if container:
-            where_clauses.append("UPPER(container_token) = ?")
-            params.append(container.strip().upper())
+            candidates = _db_token_candidates(container)
+            placeholders = ", ".join("?" for _ in candidates)
+            where_clauses.append(f"UPPER(container_token) IN ({placeholders})")
+            params.extend(candidates)
 
         where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
         cursor = conn.cursor()
         total = cursor.execute(f"SELECT COUNT(*) FROM problems {where_sql}", params).fetchone()[0]
         rows = cursor.execute(
             f"""
-            SELECT id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts
+            SELECT
+                id, inner_token, container_token, n, best_s, reference_s, status, tier, total_attempts,
+                CASE WHEN {_HAS_ACTIVE_COORDS_SQL} THEN 1 ELSE 0 END AS has_coords
             FROM problems {where_sql}
             ORDER BY tier ASC, inner_token ASC, container_token ASC, n ASC
             LIMIT ? OFFSET ?
             """,
             params + [limit, offset],
         ).fetchall()
-        items = [dict(r) if hasattr(r, "keys") else {
-            "id": r[0], "inner_token": r[1], "container_token": r[2], "n": r[3],
-            "best_s": r[4], "reference_s": r[5], "status": r[6], "tier": r[7], "total_attempts": r[8],
-        } for r in rows]
+        items = []
+        for r in rows:
+            row_dict = dict(r) if hasattr(r, "keys") else {
+                "id": r[0], "inner_token": r[1], "container_token": r[2], "n": r[3],
+                "best_s": r[4], "reference_s": r[5], "status": r[6], "tier": r[7],
+                "total_attempts": r[8], "has_coords": r[9],
+            }
+            row_dict["has_coords"] = bool(row_dict.get("has_coords"))
+            row_norm_inner = _normalize_shape_token(str(row_dict.get("inner_token") or ""))
+            row_norm_container = _normalize_shape_token(str(row_dict.get("container_token") or ""))
+            row_dict["canonical_id"] = f"{row_dict['n']}_{row_norm_inner}_in_{row_norm_container}"
+            items.append(row_dict)
         payload = {"total": total, "limit": limit, "offset": offset, "items": items}
         read_cache.set(cache_key, payload)
         return payload
@@ -758,11 +956,13 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
     @app.get("/api/v1/leaderboard", status_code=status.HTTP_200_OK)
     def get_leaderboard(
         request: Request,
-        limit: int = Query(50, ge=1, le=500),
+        response: Response,
+        limit: int = Query(100, ge=1, le=500),
         conn: sqlite3.Connection = Depends(get_db),
     ) -> List[Dict[str, Any]]:
         """Return contributor leaderboard ranked by records broken and attempts."""
         _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        response.headers["Cache-Control"] = "public, max-age=5"
         cache_key = f"leaderboard:{limit}"
         cached = read_cache.get(cache_key)
         if cached is not None:
@@ -771,37 +971,74 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT 
-                username, 
-                COALESCE(SUM(total_attempts), 0) AS total_attempts, 
-                COALESCE(SUM(records_broken), 0) AS records_broken
-            FROM workers
-            GROUP BY username
-            ORDER BY records_broken DESC, total_attempts DESC
+            SELECT
+                w.username,
+                COALESCE(SUM(w.total_attempts), 0) AS total_attempts,
+                COALESCE(SUM(w.records_broken), 0) AS records_broken,
+                GROUP_CONCAT(DISTINCT w.client_type) AS client_types,
+                COUNT(*) AS worker_count,
+                MAX(w.last_seen_at) AS last_seen_at,
+                CASE WHEN MAX(w.last_seen_at) >= datetime('now', '-10 minutes') THEN 1 ELSE 0 END AS is_active,
+                (
+                    SELECT COUNT(*)
+                    FROM solutions s
+                    JOIN problems p ON s.problem_id = p.id
+                    WHERE s.worker_username = w.username
+                      AND s.is_current_record = 1
+                      AND s.coordinates_json IS NOT NULL
+                      AND s.coordinates_json != ''
+                      AND p.reference_s IS NOT NULL
+                      AND s.metric_s < p.reference_s - ?
+                ) AS tighter_bounds
+            FROM workers w
+            WHERE w.username IS NOT NULL AND TRIM(w.username) NOT IN ('', 'None')
+            GROUP BY w.username
+            ORDER BY records_broken DESC, total_attempts DESC, w.username ASC
             LIMIT ?
             """,
-            (limit,),
+            (RECORD_MIN_IMPROVEMENT, limit),
         )
         rows = cursor.fetchall()
-        payload = [
-            {
-                "username": r["username"] if hasattr(r, "keys") else r[0],
-                "total_attempts": r["total_attempts"] if hasattr(r, "keys") else r[1],
-                "records_broken": r["records_broken"] if hasattr(r, "keys") else r[2],
-            }
-            for r in rows
-        ]
+        payload = []
+        for r in rows:
+            if hasattr(r, "keys"):
+                raw_types = r["client_types"]
+                username = r["username"]
+                total_attempts = r["total_attempts"]
+                records_broken = r["records_broken"]
+                worker_count = r["worker_count"]
+                last_seen_at = r["last_seen_at"]
+                is_active = bool(r["is_active"])
+                tighter_bounds = r["tighter_bounds"]
+            else:
+                username, total_attempts, records_broken, raw_types, worker_count, last_seen_at, is_active, tighter_bounds = r
+                is_active = bool(is_active)
+            client_types = sorted({c.strip() for c in str(raw_types).split(",") if c and c.strip()}) if raw_types else []
+            payload.append(
+                {
+                    "username": username,
+                    "total_attempts": total_attempts,
+                    "records_broken": records_broken,
+                    "tighter_bounds": tighter_bounds,
+                    "client_types": client_types,
+                    "worker_count": worker_count,
+                    "last_seen_at": str(last_seen_at) if last_seen_at is not None else None,
+                    "is_active": is_active,
+                }
+            )
         read_cache.set(cache_key, payload)
         return payload
 
     @app.get("/api/v1/recent_solutions", status_code=status.HTTP_200_OK)
     def get_recent_solutions(
         request: Request,
+        response: Response,
         limit: int = Query(20, ge=1, le=100),
         conn: sqlite3.Connection = Depends(get_db),
     ) -> List[Dict[str, Any]]:
         """Return the most recently verified packing solutions in descending order."""
         _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        response.headers["Cache-Control"] = "public, max-age=5"
         cache_key = f"recent:{limit}"
         cached = read_cache.get(cache_key)
         if cached is not None:

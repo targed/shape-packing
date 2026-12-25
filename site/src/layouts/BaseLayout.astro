@@ -9,6 +9,8 @@ const {
   description = "Collaborative benchmark, verification archive, and volunteer distributed computing grid for 2D geometric packing optimization."
 } = Astro.props;
 
+const fullTitle = title.includes('| Shape Packing') ? title : `${title} | Shape Packing`;
+
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const pathname = Astro.url.pathname.replace(/\/$/, "") || "/";
 const normalizedBase = base.replace(/\/$/, "");
@@ -31,7 +33,7 @@ const isActive = (pathSuffix: string) => {
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net https: http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self';"
     />
-    <title>{title} | Shape Packing</title>
+    <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,7 +41,19 @@ const isActive = (pathSuffix: string) => {
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
     <style is:global>
       :root {
-        --blueprint-light: #1d4ed8;
+        --canvas: #f6f8fb;
+        --surface: #ffffff;
+        --surface-elevated: #edf1f7;
+        --surface-hover: #e2e8f0;
+        --ink: #0f172a;
+        --ink-secondary: #475569;
+        --ink-muted: #5b6678;
+        --blueprint: #1d4ed8;
+        --blueprint-light: #2563eb;
+        --cadmium: #a16207;
+        --verify: #047857;
+        --frontier: #4338ca;
+        --hairline: rgba(15, 23, 42, 0.10);
       }
       body {
         font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;

@@ -7,6 +7,7 @@ import {
   BLUEPRINT_PALETTE,
   generatePackingSvgElements,
   inverseFriedmanMetric,
+  renderSolutionSvgHtml,
 } from '../src/lib/visualization/render_packing.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -66,7 +67,7 @@ describe('Architectural Visualization Plate (Task 2)', () => {
     assert.ok(content.includes('x1="0"'), 'Vertical crosshair on x=0');
 
     // Container boundary & shape opacity
-    assert.ok(content.includes('stroke-dasharray="0.1,0.1"'), 'Container dashed stroke');
+    assert.ok(content.includes('stroke-dasharray={`${dashUnit},${dashUnit}`}'), 'Container dashed stroke');
     assert.ok(content.includes('fill-opacity="0.22"'), 'Shape clean archival fill opacity 0.22');
 
     // Footer metrics & tokens
@@ -152,5 +153,43 @@ describe('Architectural Visualization Plate (Task 2)', () => {
       container_token: 'L',
     });
     assert.ok(tanInL && Math.abs(tanInL.S - 3.0) < 1e-9, `Expected S=3.0 for TAN_in_L, got ${tanInL?.S}`);
+  });
+
+  it('renderSolutionSvgHtml adds packing-svg class, supports ELLIPSE/ARBITRARY_TRIANGLE, and guards short value arrays', () => {
+    const rendered = renderSolutionSvgHtml({
+      N: 1,
+      S: 2.0,
+      final_metric: 2.0,
+      values: [0, 0, 0],
+      inner_token: 'CIRCLE',
+      container_token: 'ELLIPSE',
+    });
+    assert.ok(rendered && rendered.svgHtml.includes('class="packing-svg '), 'Rendered SVG includes packing-svg class');
+    assert.ok(rendered.svgHtml.includes('xmlns="http://www.w3.org/2000/svg"'), 'Rendered SVG includes SVG namespace for DOMParser');
+
+    const arb = generatePackingSvgElements({
+      N: 1,
+      S: 2.0,
+      final_metric: 2.0,
+      values: [0, 0, 0],
+      inner_token: 'CIRCLE',
+      container_token: 'TRIANGLE (ARBITRARY)',
+    });
+    assert.ok(arb && arb.containerVertices && arb.containerVertices.length === 3, 'Arbitrary triangle has 3 vertices');
+
+    const shortValues = generatePackingSvgElements({
+      N: 3,
+      S: 2.0,
+      final_metric: 2.0,
+      values: [0, 0, 0, 1],
+      inner_token: 'CIRCLE',
+      container_token: 'CIRCLE',
+    });
+    assert.equal(shortValues, null, 'Returns null when values.length < N * 2 to prevent stacked shapes');
+
+    const exportSource = fs.readFileSync(path.join(siteDir, 'src', 'lib', 'visualization', 'packing_export.ts'), 'utf-8');
+    assert.ok(exportSource.includes("bgRect.setAttribute('fill', '#ffffff')"), 'SVG export uses white background');
+    assert.ok(!exportSource.includes('#0b0f17'), 'SVG export removes legacy dark background');
+    assert.ok(exportSource.includes("querySelector<HTMLSpanElement>('span')"), 'Export feedback updates child span without wiping icon');
   });
 });

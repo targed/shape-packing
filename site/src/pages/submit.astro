@@ -102,7 +102,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                 id="submit-n"
                 type="number"
                 min="1"
-                max="200"
+                max="100"
                 value="3"
                 class="w-full bg-surface-elevated border border-hairline rounded-md px-3 py-2 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               />
@@ -269,7 +269,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           </div>
 
           <div class="space-y-1">
-            <label for="submit-source-url" class="block text-xs font-mono text-ink-secondary">Reference Source URL (Optional, https://)</label>
+            <label for="submit-source-url" class="block text-xs font-mono text-ink-secondary">Reference Source URL (Optional, http:// or https://)</label>
             <input
               id="submit-source-url"
               type="url"
@@ -346,6 +346,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           <div class="text-xs font-mono uppercase tracking-wider text-ink-muted">Submission Activity</div>
           <div
             id="submit-status-log"
+            aria-live="polite"
             class="bg-canvas border border-hairline rounded-md p-3 h-36 overflow-y-auto font-mono text-[11px] text-ink-secondary space-y-1"
           >
             <div>Ready to parse, preview, and verify packing coordinates.</div>

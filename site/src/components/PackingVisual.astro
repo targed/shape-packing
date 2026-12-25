@@ -7,9 +7,10 @@ interface Props {
   fallbackInner?: string | number;
   fallbackContainer?: string | number;
   compact?: boolean;
+  href?: string;
 }
 
-const { solution, title, fallbackInner, fallbackContainer, compact = false } = Astro.props;
+const { solution, title, fallbackInner, fallbackContainer, compact = false, href } = Astro.props;
 
 // Merge fallbacks if missing in solution object
 const mergedSolution = {
@@ -19,6 +20,11 @@ const mergedSolution = {
 };
 
 const svgData = generatePackingSvgElements(mergedSolution);
+const maxSpan = svgData ? Math.max(svgData.spanX, svgData.spanY, 1) : 1;
+const containerStrokeWidth = Number((maxSpan * 0.008).toFixed(4));
+const shapeStrokeWidth = Number((maxSpan * 0.006).toFixed(4));
+const crosshairStrokeWidth = Number((maxSpan * 0.004).toFixed(4));
+const dashUnit = Number((maxSpan * 0.02).toFixed(4));
 const displayTitle = title || (solution as any).problem_id || (solution.N !== undefined ? `N=${solution.N}` : 'Solution');
 const fileStem = displayTitle.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
 const exportJsonPayload = JSON.stringify(
@@ -40,9 +46,15 @@ const exportJsonPayload = JSON.stringify(
   <div class={`packing-plate bg-surface ${compact ? 'flex flex-col space-y-3' : 'border border-hairline rounded-md p-3.5 space-y-2.5 flex flex-col'}`}>
     {!compact && (
       <div class="flex items-center justify-between">
-        <span class="font-mono text-xs text-ink font-semibold truncate" title={displayTitle}>
-          {displayTitle}
-        </span>
+        {href ? (
+          <a href={href} class="font-mono text-xs text-ink hover:text-blueprint font-semibold truncate underline underline-offset-2 decoration-hairline hover:decoration-blueprint transition-colors" title={displayTitle}>
+            {displayTitle}
+          </a>
+        ) : (
+          <span class="font-mono text-xs text-ink font-semibold truncate" title={displayTitle}>
+            {displayTitle}
+          </span>
+        )}
         <span class="font-mono text-[10px] text-ink-muted uppercase tracking-wider">Specimen</span>
       </div>
     )}
@@ -63,6 +75,8 @@ const exportJsonPayload = JSON.stringify(
       <!-- Vector SVG -->
       <svg
         viewBox={svgData.viewBox}
+        role="img"
+        aria-label={`Packing diagram for ${displayTitle}, N=${solution.N ?? svgData.shapes.length}, s=${svgData.finalMetric.toFixed(4)}`}
         class="packing-svg w-full h-full overflow-visible"
       >
         <!-- Origin crosshairs: 2 dashed hairline lines across the origin (0, 0) -->
@@ -72,18 +86,18 @@ const exportJsonPayload = JSON.stringify(
             y1="0"
             x2={svgData.maxX}
             y2="0"
-            stroke="#94a3b8"
-            stroke-width="0.02"
-            stroke-dasharray="0.1,0.1"
+            stroke="#5b6678"
+            stroke-width={crosshairStrokeWidth}
+            stroke-dasharray={`${dashUnit},${dashUnit}`}
           />
           <line
             x1="0"
             y1={svgData.minY}
             x2="0"
             y2={svgData.maxY}
-            stroke="#94a3b8"
-            stroke-width="0.02"
-            stroke-dasharray="0.1,0.1"
+            stroke="#5b6678"
+            stroke-width={crosshairStrokeWidth}
+            stroke-dasharray={`${dashUnit},${dashUnit}`}
           />
         </g>
 
@@ -93,16 +107,16 @@ const exportJsonPayload = JSON.stringify(
             d={svgData.containerArcPath}
             fill="none"
             stroke="#334155"
-            stroke-width="0.04"
-            stroke-dasharray="0.1,0.1"
+            stroke-width={containerStrokeWidth}
+            stroke-dasharray={`${dashUnit},${dashUnit}`}
           />
         ) : !svgData.isContainerCircle && svgData.containerVertices ? (
           <polygon
             points={svgData.containerVertices.map(p => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(' ')}
             fill="none"
             stroke="#334155"
-            stroke-width="0.04"
-            stroke-dasharray="0.1,0.1"
+            stroke-width={containerStrokeWidth}
+            stroke-dasharray={`${dashUnit},${dashUnit}`}
           />
         ) : (
           <circle
@@ -111,8 +125,8 @@ const exportJsonPayload = JSON.stringify(
             r={svgData.S}
             fill="none"
             stroke="#334155"
-            stroke-width="0.04"
-            stroke-dasharray="0.1,0.1"
+            stroke-width={containerStrokeWidth}
+            stroke-dasharray={`${dashUnit},${dashUnit}`}
           />
         )}
 
@@ -127,7 +141,7 @@ const exportJsonPayload = JSON.stringify(
                 fill={shape.color}
                 fill-opacity="0.22"
                 stroke={shape.color}
-                stroke-width="0.035"
+                stroke-width={shapeStrokeWidth}
               />
             );
           } else if (shape.vertices) {
@@ -137,7 +151,7 @@ const exportJsonPayload = JSON.stringify(
                 fill={shape.color}
                 fill-opacity="0.22"
                 stroke={shape.color}
-                stroke-width="0.035"
+                stroke-width={shapeStrokeWidth}
               />
             );
           }

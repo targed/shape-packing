@@ -15,6 +15,7 @@ try {
 }
 const totalAttempts = summary.total_attempts ?? summary.total_slurm_attempts ?? 0;
 const totalRecords = summary.total_new_bests ?? 0;
+const totalFirstSolves = summary.first_solves ?? 0;
 ---
 
 <BaseLayout title="Volunteer Leaderboard | Shape Packing Grid">
@@ -31,6 +32,7 @@ const totalRecords = summary.total_new_bests ?? 0;
       problemsCount={summary.total_problems}
       initialAttempts={totalAttempts}
       initialRecords={totalRecords}
+      initialFirstSolves={totalFirstSolves}
     />
 
     <LeaderboardTable />

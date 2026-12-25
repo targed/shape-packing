@@ -99,4 +99,28 @@ describe('Community Submission Page (/submit)', () => {
     assert.ok(content.includes('id="submit-batch-progress"'), 'submit.astro includes #submit-batch-progress');
     assert.ok(content.includes('id="btn-cancel-batch"'), 'submit.astro includes #btn-cancel-batch');
   });
+
+  it('guards batch buttons with isBatchSubmitting, builds receipt SVG per item, and uses light-paper contrast', () => {
+    const content = fs.readFileSync(submitPagePath, 'utf-8');
+    const controller = fs.readFileSync(submitControllerPath, 'utf-8');
+
+    assert.ok(controller.includes('isBatchSubmitting'), 'submit_page.ts tracks isBatchSubmitting');
+    assert.ok(
+      controller.includes('stagedItems.length === 0 || isBatchSubmitting'),
+      'renderQueue keeps batch buttons disabled while isBatchSubmitting is true'
+    );
+    assert.ok(
+      controller.includes('latestReceiptSvg = buildSvgElement({'),
+      'showReceipt builds SVG directly from item instead of cloning lastRenderedSvg'
+    );
+    assert.ok(!controller.includes('#0b0f17'), 'submit_page.ts must not use dark #0b0f17 SVG export background');
+    assert.ok(controller.includes("bg.setAttribute('fill', '#ffffff')"), 'submit_page.ts exports SVG with #ffffff background');
+    assert.ok(!controller.includes('rose-300'), 'submit_page.ts must not use unreadable rose-300 on light paper');
+    assert.ok(controller.includes('rose-700'), 'submit_page.ts uses accessible rose-700 on light paper');
+
+    assert.ok(content.includes('max="100"'), 'submit.astro aligns maxN to 100 matching submit-catalog.json');
+    assert.ok(content.includes('Optional, http:// or https://'), 'submit.astro documents http:// or https:// URLs');
+    const logIdx = content.indexOf('id="submit-status-log"');
+    assert.ok(logIdx !== -1 && content.slice(logIdx, logIdx + 120).includes('aria-live="polite"'), '#submit-status-log sets aria-live="polite"');
+  });
 });

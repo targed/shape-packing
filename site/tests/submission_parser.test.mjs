@@ -134,4 +134,26 @@ describe('Community Submission Multi-Format Parser', () => {
     assert.ok(table.includes('-0.500000000000'));
     assert.equal(table.trim().split('\n').length, 2);
   });
+
+  it('flags flat cut-edge violations for SEMICIRCLE and QUADRANT containers', () => {
+    // Valid unit circle inside SEMICIRCLE (y >= 1.0 so bottom edge y >= 0)
+    const semiValid = estimateMinimalEnclosingScale([0, 1.0, 0], 'CIRCLE', 'SEMICIRCLE');
+    assert.equal(semiValid.flatEdgeViolation, false);
+
+    // Invalid unit circle crossing SEMICIRCLE flat cut-edge (y < 1.0)
+    const semiInvalid = estimateMinimalEnclosingScale([0, 0.5, 0], 'CIRCLE', 'SEMICIRCLE');
+    assert.equal(semiInvalid.flatEdgeViolation, true);
+
+    // Valid unit circle inside QUADRANT (x >= 1.0 && y >= 1.0)
+    const quadValid = estimateMinimalEnclosingScale([1.0, 1.0, 0], 'CIRCLE', 'QUADRANT');
+    assert.equal(quadValid.flatEdgeViolation, false);
+
+    // Invalid unit circle crossing QUADRANT x = 0 edge
+    const quadInvalidX = estimateMinimalEnclosingScale([0.5, 1.0, 0], 'CIRCLE', 'QUADRANT');
+    assert.equal(quadInvalidX.flatEdgeViolation, true);
+
+    // Invalid polygon vertex crossing QUADRANT y = 0 edge
+    const quadPolyInvalid = estimateMinimalEnclosingScale([1.0, -0.5, 0], '4', 'QUADRANT');
+    assert.equal(quadPolyInvalid.flatEdgeViolation, true);
+  });
 });

@@ -2,9 +2,14 @@ import { getDefaultCoordinatorUrl, DEFAULT_FETCH_TIMEOUT_MS } from '../api';
 import { generateShapeBadgeSvg } from '../visualization/shape_badge';
 import { inverseFriedmanMetric, parseShapeToken } from '../visualization/render_packing';
 
-interface CompactProblem {
+export const RECORD_MIN_IMPROVEMENT = 1e-5;
+const CIRCLE_IN_8_INVERSION_PRODUCT = 2 * Math.sin(Math.PI / 8);
+const ANOMALY_PRODUCT_TOL = 1e-3;
+
+export interface CompactProblem {
   id: string;
   problem_family: string;
+  family_name?: string;
   N: number;
   inner_token: string;
   container_token: string;
@@ -14,17 +19,21 @@ interface CompactProblem {
   diff: number | null;
   closeness_pct: number | null;
   status: string;
+  benchmark_type?: string;
   attempted: boolean;
   comparison_status: string;
+  first_solve?: boolean;
   tier: string;
   priority_rank: number | null;
+  has_coords?: boolean;
   has_solution: boolean;
   source_url: string | null;
   source_note: string | null;
 }
 
-interface LiveProblemUpdate {
+export interface LiveProblemUpdate {
   id: string;
+  canonical_id?: string;
   inner_token?: string;
   container_token?: string;
   n?: number;
@@ -33,14 +42,17 @@ interface LiveProblemUpdate {
   status?: string | null;
   tier?: string | null;
   total_attempts?: number | null;
+  has_coords?: boolean;
 }
 
-interface LiveResultsPayload {
+export interface LiveResultsPayload {
   summary?: {
     total_problems?: number;
     total_attempted?: number;
     tighter_bounds?: number;
     matches_best_known?: number;
+    first_solves?: number;
+    with_coords?: number;
     proved_optimal?: number;
     verified_solutions?: number;
     records_broken?: number;
@@ -58,8 +70,115 @@ const VALID_SORTS = new Set<SortKey>(['N', 'known', 'best', 'diff']);
 const VALID_DIRS = new Set<SortDir>(['ascending', 'descending']);
 const VALID_SIZES = new Set(['25', '50', '100', '250']);
 
-function canonicalId(n: number, innerToken: unknown, containerToken: unknown): string {
+export function canonicalId(n: number, innerToken: unknown, containerToken: unknown): string {
   return `${n}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`;
+}
+
+export function isUnbackedCircleIn8Inversion(
+  innerToken: unknown,
+  containerToken: unknown,
+  bestS: number | null,
+  refS: number | null,
+  hasCoords: boolean
+): boolean {
+  if (hasCoords) return false;
+  if (bestS === null || refS === null || !Number.isFinite(bestS) || !Number.isFinite(refS)) {
+    return false;
+  }
+  const innerNorm = String(parseShapeToken(innerToken)).toUpperCase();
+  const containerNorm = String(parseShapeToken(containerToken)).toUpperCase();
+  if (innerNorm !== 'CIRCLE' || containerNorm !== '8') return false;
+  return Math.abs(bestS * refS - CIRCLE_IN_8_INVERSION_PRODUCT) < ANOMALY_PRODUCT_TOL;
+}
+
+export function formatBenchmarkType(status: string): { label: string; className: string } {
+  const s = String(status || '').trim().toLowerCase();
+  if (s === 'proved_optimal') {
+    return {
+      label: 'Proved Optimal',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30',
+    };
+  }
+  if (s === 'best_known') {
+    return {
+      label: 'Published Ref',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30',
+    };
+  }
+  if (s === 'trivial') {
+    return {
+      label: 'Trivial',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-elevated text-ink-muted border border-hairline',
+    };
+  }
+  if (s === 'frontier') {
+    return {
+      label: 'Frontier',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-frontier/10 text-frontier border border-frontier/30',
+    };
+  }
+  if (s === 'unsupported') {
+    return {
+      label: 'Unsupported',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-elevated text-ink-muted border border-hairline',
+    };
+  }
+  return {
+    label: 'No Published Ref',
+    className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-ink-muted border border-hairline',
+  };
+}
+
+export function isFirstSolveProblem(p: Pick<CompactProblem, 'comparison_status' | 'attempted' | 'our_best_metric' | 'first_solve'>): boolean {
+  if (p.comparison_status === 'first_solve' || p.first_solve === true) return true;
+  return (
+    (p.comparison_status === 'no_best_known' || p.comparison_status === 'frontier_best') &&
+    Boolean(p.attempted) &&
+    typeof p.our_best_metric === 'number' &&
+    Number.isFinite(p.our_best_metric)
+  );
+}
+
+export function formatSolverResult(
+  comparisonStatus: string,
+  attempted: boolean,
+  hasBest: boolean = false
+): { label: string; className: string } {
+  const c = String(comparisonStatus || '').trim();
+  if (c === 'NEW_BEST') {
+    return {
+      label: 'Tighter Bound',
+      className: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-cadmium/15 text-cadmium border border-cadmium/40',
+    };
+  }
+  if (c === 'matches_best_known') {
+    return {
+      label: 'Matches Ref',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30',
+    };
+  }
+  if (c === 'first_solve' || ((c === 'no_best_known' || c === 'frontier_best') && attempted && hasBest)) {
+    return {
+      label: 'First Solve',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30',
+    };
+  }
+  if (c === 'metric_inversion_skipped') {
+    return {
+      label: 'Needs Re-verify',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-ink-muted border border-hairline',
+    };
+  }
+  if (c === 'worse_than_best_known' || (attempted && c !== 'unattempted')) {
+    return {
+      label: 'Searched',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-ink-secondary border border-hairline',
+    };
+  }
+  return {
+    label: 'Not Searched',
+    className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-ink-muted border border-hairline',
+  };
 }
 
 function appendSafeBadgeSvg(container: HTMLElement, innerToken: string, containerToken: string, isCadmium: boolean): void {
@@ -113,7 +232,7 @@ function createEyeSvg(): SVGSVGElement {
   return svg;
 }
 
-function isSafeHttpUrl(url: string | null): boolean {
+export function isSafeHttpUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   return url.startsWith('https://') || url.startsWith('http://');
 }
@@ -121,6 +240,7 @@ function isSafeHttpUrl(url: string | null): boolean {
 function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   const isCadmium = p.comparison_status === 'NEW_BEST';
   const problemId = p.id || canonicalId(p.N, p.inner_token, p.container_token);
+  const hasCoords = p.has_coords === true;
 
   const tr = document.createElement('tr');
   tr.className = `hover:bg-surface-hover/50 transition-colors group${isCadmium ? ' bg-cadmium/5' : ''}`;
@@ -130,6 +250,7 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   tr.setAttribute('data-tier', p.tier || 'benchmark');
   tr.setAttribute('data-attempted', p.attempted ? 'yes' : 'no');
   tr.setAttribute('data-comparison', p.comparison_status);
+  tr.setAttribute('data-has-coords', hasCoords ? 'yes' : 'no');
   tr.setAttribute('data-priority', p.priority_rank && p.priority_rank <= 25 ? 'yes' : 'no');
 
   // Col 1: Family with Mini SVG Shape Badge
@@ -154,31 +275,18 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   tdN.className = 'px-3 py-3 text-center font-mono font-semibold text-ink tabular-nums';
   const nLink = document.createElement('a');
   nLink.href = `${base}/problem?id=${encodeURIComponent(problemId)}`;
-  nLink.className = 'inline-flex items-center min-h-[24px] hover:text-blueprint underline underline-offset-2';
+  nLink.className = 'inline-flex items-center min-h-[24px] hover:text-blueprint underline underline-offset-2 decoration-hairline hover:decoration-blueprint';
   nLink.title = 'Inspect problem geometry and live status';
   nLink.textContent = String(p.N);
   tdN.appendChild(nLink);
 
-  // Col 3: Benchmark Status
+  // Col 3: Benchmark Type
   const tdStatus = document.createElement('td');
   tdStatus.className = 'px-4 py-3 text-center font-sans';
+  const benchBadgeInfo = formatBenchmarkType(p.status);
   const statusBadge = document.createElement('span');
-  if (p.status === 'proved_optimal') {
-    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30';
-    statusBadge.textContent = 'Proved Optimal';
-  } else if (p.status === 'best_known') {
-    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30';
-    statusBadge.textContent = 'Best Known';
-  } else if (p.status === 'trivial') {
-    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-elevated text-ink-muted border border-hairline';
-    statusBadge.textContent = 'Trivial';
-  } else if (p.status === 'frontier') {
-    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-500/10 text-violet-300 border border-violet-500/30';
-    statusBadge.textContent = 'Frontier';
-  } else {
-    statusBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cadmium/10 text-cadmium border border-cadmium/30';
-    statusBadge.textContent = p.status;
-  }
+  statusBadge.className = benchBadgeInfo.className;
+  statusBadge.textContent = benchBadgeInfo.label;
   tdStatus.appendChild(statusBadge);
 
   // Col 4: Previous Best
@@ -229,12 +337,14 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   const tdComp = document.createElement('td');
   tdComp.className = 'px-4 py-3 text-center font-sans';
   tdComp.setAttribute('data-live-cell', 'status');
+  const hasBest = typeof p.our_best_metric === 'number' && Number.isFinite(p.our_best_metric);
+  const solverInfo = formatSolverResult(p.comparison_status, p.attempted, hasBest);
   if (p.comparison_status === 'NEW_BEST') {
     const wrap = document.createElement('div');
     wrap.className = 'flex flex-col items-center gap-0.5';
     const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-cadmium/20 text-cadmium border border-cadmium/40';
-    badge.textContent = 'NEW BEST';
+    badge.className = solverInfo.className;
+    badge.textContent = solverInfo.label;
     const diffSpan = document.createElement('span');
     diffSpan.className = 'text-[10px] font-mono text-cadmium tabular-nums';
     diffSpan.textContent = p.diff !== null ? p.diff.toFixed(5) : '';
@@ -244,8 +354,8 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     const wrap = document.createElement('div');
     wrap.className = 'flex flex-col items-center gap-0.5';
     const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30';
-    badge.textContent = 'Matches Previous Best';
+    badge.className = solverInfo.className;
+    badge.textContent = solverInfo.label;
     const sub = document.createElement('span');
     sub.className = 'text-[10px] font-mono text-ink-muted tabular-nums';
     sub.textContent = '100.0% match';
@@ -255,24 +365,19 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     const wrap = document.createElement('div');
     wrap.className = 'flex flex-col items-center gap-0.5';
     const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-ink-secondary border border-hairline';
-    badge.textContent = 'Attempted';
+    badge.className = solverInfo.className;
+    badge.textContent = solverInfo.label;
     const sub = document.createElement('span');
     sub.className = 'text-[10px] font-mono text-blueprint tabular-nums';
     const diffPart = p.diff !== null ? `+${p.diff.toFixed(5)}` : '';
-    const pctPart = p.closeness_pct ? `${p.closeness_pct.toFixed(1)}%` : '';
-    sub.textContent = `${diffPart} (${pctPart})`;
+    const pctPart = p.closeness_pct ? `(${p.closeness_pct.toFixed(1)}%)` : '';
+    sub.textContent = `${diffPart} ${pctPart}`.trim();
     wrap.append(badge, sub);
     tdComp.appendChild(wrap);
-  } else if (p.comparison_status === 'unattempted') {
+  } else {
     const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-ink-muted border border-hairline';
-    badge.textContent = 'Unattempted';
-    tdComp.appendChild(badge);
-  } else if ((p.comparison_status === 'no_best_known' || p.comparison_status === 'frontier_best') && p.attempted) {
-    const badge = document.createElement('span');
-    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30';
-    badge.textContent = 'Solved';
+    badge.className = solverInfo.className;
+    badge.textContent = solverInfo.label;
     tdComp.appendChild(badge);
   }
 
@@ -282,7 +387,7 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
   const actionWrap = document.createElement('div');
   actionWrap.className = 'flex items-center justify-end gap-2';
 
-  if (p.has_solution) {
+  if (hasCoords) {
     const plateBtn = document.createElement('button');
     plateBtn.type = 'button';
     plateBtn.className =
@@ -338,21 +443,23 @@ function getSortValue(p: CompactProblem, key: SortKey): number | null {
   return null;
 }
 
-function mergeLiveUpdates(data: CompactProblem[], live: LiveResultsPayload): void {
+export function mergeLiveUpdates(data: CompactProblem[], live: LiveResultsPayload): void {
   const updatesById = new Map<string, LiveProblemUpdate>();
   for (const u of live.updates || []) {
     if (u.id) updatesById.set(String(u.id).toUpperCase(), u);
+    if (u.canonical_id) updatesById.set(String(u.canonical_id).toUpperCase(), u);
     if (u.inner_token && u.container_token && typeof u.n === 'number') {
       updatesById.set(canonicalId(u.n, u.inner_token, u.container_token), u);
     }
   }
 
-  const hasPriorityTargets = Array.isArray(live.priority_targets);
+  const hasNonEmptyPriorityTargets = Array.isArray(live.priority_targets) && live.priority_targets.length > 0;
   const priorityRankById = new Map<string, number>();
-  if (hasPriorityTargets) {
+  if (hasNonEmptyPriorityTargets) {
     live.priority_targets!.forEach((pt, idx) => {
       const rank = idx + 1;
       if (pt.id) priorityRankById.set(String(pt.id).toUpperCase(), rank);
+      if (pt.canonical_id) priorityRankById.set(String(pt.canonical_id).toUpperCase(), rank);
       if (pt.inner_token && pt.container_token && typeof pt.n === 'number') {
         priorityRankById.set(canonicalId(pt.n, pt.inner_token, pt.container_token), rank);
       }
@@ -361,7 +468,7 @@ function mergeLiveUpdates(data: CompactProblem[], live: LiveResultsPayload): voi
 
   for (const p of data) {
     const key = (p.id || canonicalId(p.N, p.inner_token, p.container_token)).toUpperCase();
-    if (hasPriorityTargets) {
+    if (hasNonEmptyPriorityTargets) {
       p.priority_rank = priorityRankById.get(key) ?? null;
     }
 
@@ -370,6 +477,7 @@ function mergeLiveUpdates(data: CompactProblem[], live: LiveResultsPayload): voi
 
     if (typeof u.status === 'string' && u.status.trim()) {
       p.status = u.status.trim();
+      p.benchmark_type = p.status;
     }
     if (typeof u.reference_s === 'number' && Number.isFinite(u.reference_s)) {
       p.known_value = u.reference_s;
@@ -377,14 +485,22 @@ function mergeLiveUpdates(data: CompactProblem[], live: LiveResultsPayload): voi
 
     const bestS = typeof u.best_s === 'number' && Number.isFinite(u.best_s) ? u.best_s : null;
     const refS = typeof p.known_value === 'number' && Number.isFinite(p.known_value) ? p.known_value : null;
+    const hasCoords = typeof u.has_coords === 'boolean' ? u.has_coords : Boolean(p.has_coords);
 
     p.our_best_metric = bestS;
     p.our_best_s = bestS !== null ? inverseFriedmanMetric(bestS, p.inner_token, p.container_token) : null;
     p.attempted = Boolean(p.attempted || (typeof u.total_attempts === 'number' && u.total_attempts > 0) || bestS !== null);
-    p.has_solution = bestS !== null;
+    p.has_coords = hasCoords;
+    p.has_solution = hasCoords;
 
-    if (bestS !== null && refS !== null) {
-      if (bestS < refS - 1e-6) {
+    if (isUnbackedCircleIn8Inversion(p.inner_token, p.container_token, bestS, refS, hasCoords)) {
+      p.comparison_status = 'metric_inversion_skipped';
+      p.first_solve = false;
+      p.diff = null;
+      p.closeness_pct = null;
+    } else if (bestS !== null && refS !== null) {
+      p.first_solve = false;
+      if (bestS < refS - RECORD_MIN_IMPROVEMENT) {
         p.comparison_status = 'NEW_BEST';
         p.diff = bestS - refS;
         p.closeness_pct = bestS > 0 ? (refS / bestS) * 100.0 : null;
@@ -400,11 +516,13 @@ function mergeLiveUpdates(data: CompactProblem[], live: LiveResultsPayload): voi
     } else if (bestS !== null) {
       p.diff = null;
       p.closeness_pct = null;
-      p.comparison_status = p.tier === 'frontier' ? 'frontier_best' : 'no_best_known';
+      p.comparison_status = 'first_solve';
+      p.first_solve = true;
     } else {
       p.diff = null;
       p.closeness_pct = null;
       p.comparison_status = 'unattempted';
+      p.first_solve = false;
     }
   }
 }
@@ -432,17 +550,33 @@ export function initResultsFilters(): void {
   const resetButton = document.getElementById('reset-filters') as HTMLButtonElement | null;
   const emptyResetButton = document.getElementById('empty-reset-filters') as HTMLButtonElement | null;
   const emptyStateRow = document.getElementById('results-empty-state') as HTMLTableRowElement | null;
+  const indexErrorBanner = document.getElementById('results-index-error');
   const visibleCountDisplay = document.getElementById('visible-count');
   const totalCountDisplay = document.getElementById('total-problem-count');
   const liveStatusEl = document.getElementById('results-live-status');
   const summaryNewBestsEl = document.getElementById('results-summary-new-bests');
+  const summaryFirstSolvesEl = document.getElementById('results-summary-first-solves');
   const summaryMatchesEl = document.getElementById('results-summary-matches');
+  const summaryWithCoordsEl = document.getElementById('results-summary-with-coords');
   const summaryAttemptedEl = document.getElementById('results-summary-attempted');
   const tabCountAllEl = document.getElementById('tab-count-all');
   const tabCountNewBestEl = document.getElementById('tab-count-new-best');
   const tabCountOptimalEl = document.getElementById('tab-count-optimal');
   const tabCountPriorityEl = document.getElementById('tab-count-priority');
   const tabCountFrontierEl = document.getElementById('tab-count-frontier');
+
+  // Dropdown option labels
+  const optAttemptedYes = document.getElementById('opt-attempted-yes');
+  const optAttemptedFirstSolve = document.getElementById('opt-attempted-first-solve');
+  const optAttemptedMatches = document.getElementById('opt-attempted-matches');
+  const optAttemptedWithCoords = document.getElementById('opt-attempted-with-coords');
+  const optAttemptedWorse = document.getElementById('opt-attempted-worse');
+  const optAttemptedNo = document.getElementById('opt-attempted-no');
+  const optStatusBestKnown = document.getElementById('opt-status-best-known');
+  const optStatusTrivial = document.getElementById('opt-status-trivial');
+  const optStatusUnattempted = document.getElementById('opt-status-unattempted');
+  const optStatusFrontier = document.getElementById('opt-status-frontier');
+  const optStatusUnsupported = document.getElementById('opt-status-unsupported');
 
   const container = document.getElementById('results-table-container');
   const tabs = document.querySelectorAll<HTMLElement>('.quick-filter-tab');
@@ -458,10 +592,12 @@ export function initResultsFilters(): void {
   const sortButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.sort-col-btn'));
 
   let compactData: CompactProblem[] | null = null;
+  let indexLoadFailed = false;
   let activeTab = 'all';
   let currentPage = 1;
   let sortKey: SortKey | null = null;
   let sortDir: SortDir = 'none';
+  let searchDebounceTimer: number | null = null;
 
   function syncUrlState(): void {
     if (typeof window === 'undefined' || typeof window.history?.replaceState !== 'function') return;
@@ -501,15 +637,26 @@ export function initResultsFilters(): void {
   function refreshCountsUi(data: CompactProblem[]): void {
     const total = data.length;
     const newBests = data.filter((p) => p.comparison_status === 'NEW_BEST').length;
+    const firstSolves = data.filter((p) => isFirstSolveProblem(p)).length;
     const matches = data.filter((p) => p.comparison_status === 'matches_best_known').length;
+    const withCoords = data.filter((p) => p.has_coords === true).length;
+    const worse = data.filter((p) => p.comparison_status === 'worse_than_best_known').length;
     const attempted = data.filter((p) => p.attempted).length;
+    const notSearched = total - attempted;
     const optimal = data.filter((p) => (p.status || '').toLowerCase() === 'proved_optimal').length;
+    const bestKnown = data.filter((p) => (p.status || '').toLowerCase() === 'best_known').length;
+    const trivial = data.filter((p) => (p.status || '').toLowerCase() === 'trivial').length;
+    const noPublishedRef = data.filter((p) => (p.status || '').toLowerCase() === 'unattempted').length;
+    const frontierStatus = data.filter((p) => (p.status || '').toLowerCase() === 'frontier').length;
+    const unsupportedStatus = data.filter((p) => (p.status || '').toLowerCase() === 'unsupported').length;
     const priority = data.filter((p) => Boolean(p.priority_rank && p.priority_rank <= 25)).length;
     const frontier = data.filter((p) => (p.tier || '').toLowerCase() === 'frontier').length;
 
     if (totalCountDisplay) totalCountDisplay.textContent = total.toLocaleString();
     if (summaryNewBestsEl) summaryNewBestsEl.textContent = `${newBests.toLocaleString()} Tighter Bounds`;
-    if (summaryMatchesEl) summaryMatchesEl.textContent = `${matches.toLocaleString()} Matches Previous Best`;
+    if (summaryFirstSolvesEl) summaryFirstSolvesEl.textContent = `${firstSolves.toLocaleString()} First Solves`;
+    if (summaryMatchesEl) summaryMatchesEl.textContent = `${matches.toLocaleString()} Matches Ref`;
+    if (summaryWithCoordsEl) summaryWithCoordsEl.textContent = `${withCoords.toLocaleString()} With Coords`;
     if (summaryAttemptedEl) summaryAttemptedEl.textContent = `${attempted.toLocaleString()} Attempted`;
 
     if (tabCountAllEl) tabCountAllEl.textContent = total.toLocaleString();
@@ -517,6 +664,19 @@ export function initResultsFilters(): void {
     if (tabCountOptimalEl) tabCountOptimalEl.textContent = optimal.toLocaleString();
     if (tabCountPriorityEl) tabCountPriorityEl.textContent = priority.toLocaleString();
     if (tabCountFrontierEl) tabCountFrontierEl.textContent = frontier.toLocaleString();
+
+    if (optAttemptedYes) optAttemptedYes.textContent = `Attempted Only (${attempted.toLocaleString()})`;
+    if (optAttemptedFirstSolve) optAttemptedFirstSolve.textContent = `First Solves (${firstSolves.toLocaleString()})`;
+    if (optAttemptedMatches) optAttemptedMatches.textContent = `Matches Ref (${matches.toLocaleString()})`;
+    if (optAttemptedWithCoords) optAttemptedWithCoords.textContent = `With Coords (${withCoords.toLocaleString()})`;
+    if (optAttemptedWorse) optAttemptedWorse.textContent = `Searched With Gap (${worse.toLocaleString()})`;
+    if (optAttemptedNo) optAttemptedNo.textContent = `Not Searched (${notSearched.toLocaleString()})`;
+
+    if (optStatusBestKnown) optStatusBestKnown.textContent = `Published Ref (${bestKnown.toLocaleString()})`;
+    if (optStatusTrivial) optStatusTrivial.textContent = `Trivial (${trivial.toLocaleString()})`;
+    if (optStatusUnattempted) optStatusUnattempted.textContent = `No Published Ref (${noPublishedRef.toLocaleString()})`;
+    if (optStatusFrontier) optStatusFrontier.textContent = `Frontier (${frontierStatus.toLocaleString()})`;
+    if (optStatusUnsupported) optStatusUnsupported.textContent = `Unsupported (${unsupportedStatus.toLocaleString()})`;
   }
 
   function updateSortHeaders(): void {
@@ -590,6 +750,8 @@ export function initResultsFilters(): void {
       let matchesAtt = true;
       if (att === 'yes') matchesAtt = rowAtt === 'yes';
       else if (att === 'no') matchesAtt = rowAtt === 'no';
+      else if (att === 'first_solve') matchesAtt = isFirstSolveProblem(p);
+      else if (att === 'with_coords') matchesAtt = p.has_coords === true;
       else if (att === 'matches_best_known') matchesAtt = rowComp === 'matches_best_known';
       else if (att === 'worse_than_best_known') matchesAtt = rowComp === 'worse_than_best_known';
 
@@ -597,7 +759,7 @@ export function initResultsFilters(): void {
       if (!matchesTab || !matchesFam || !matchesAtt || !matchesStat) return false;
 
       if (!query) return true;
-      const searchStr = `${p.problem_family} N=${p.N} ${p.status} ${p.tier || 'benchmark'} ${p.comparison_status} ${p.known_value ?? ''} ${p.our_best_metric ?? ''}`.toLowerCase();
+      const searchStr = `${p.id || ''} ${p.problem_family} ${p.family_name || ''} N=${p.N} ${p.status} ${p.tier || 'benchmark'} ${p.comparison_status} ${p.source_note || ''} ${p.known_value ?? ''} ${p.our_best_metric ?? ''}`.toLowerCase();
       return searchStr.includes(query);
     });
 
@@ -658,6 +820,7 @@ export function initResultsFilters(): void {
       const rowComp = tr.getAttribute('data-comparison') || '';
       const rowStat = (tr.getAttribute('data-status') || '').toLowerCase();
       const rowTier = (tr.getAttribute('data-tier') || 'benchmark').toLowerCase();
+      const rowHasCoords = tr.getAttribute('data-has-coords') === 'yes';
       const rowPriority = tr.getAttribute('data-priority') || 'no';
       const rowSearch = (tr.getAttribute('data-search') || tr.innerText || '').toLowerCase();
 
@@ -672,6 +835,9 @@ export function initResultsFilters(): void {
       let matchesAtt = true;
       if (att === 'yes') matchesAtt = rowAtt === 'yes';
       else if (att === 'no') matchesAtt = rowAtt === 'no';
+      else if (att === 'first_solve') {
+        matchesAtt = rowComp === 'first_solve' || ((rowComp === 'no_best_known' || rowComp === 'frontier_best') && rowAtt === 'yes');
+      } else if (att === 'with_coords') matchesAtt = rowHasCoords;
       else if (att === 'matches_best_known') matchesAtt = rowComp === 'matches_best_known';
       else if (att === 'worse_than_best_known') matchesAtt = rowComp === 'worse_than_best_known';
 
@@ -687,8 +853,11 @@ export function initResultsFilters(): void {
 
     const totalMatched = matchedRows.length;
     const totalPages = Math.max(1, Math.ceil(totalMatched / pageSize));
-    if (currentPage > totalPages) currentPage = totalPages;
-    if (currentPage < 1) currentPage = 1;
+    // Do NOT clamp restored ?page=N down to 1 while only 50 SSR rows are present before compactData loads
+    if (indexLoadFailed) {
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+    }
 
     const startIdx = (currentPage - 1) * pageSize;
     const endIdx = startIdx + pageSize;
@@ -716,7 +885,7 @@ export function initResultsFilters(): void {
     tabs.forEach((tab) => {
       const isSelected = tab.getAttribute('data-tab') === tabKey;
       tab.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-      tab.className = 'quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-2 cursor-pointer font-sans';
+      tab.className = 'quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer font-sans';
 
       if (isSelected) {
         if (tabKey === 'NEW_BEST') {
@@ -726,7 +895,7 @@ export function initResultsFilters(): void {
         } else if (tabKey === 'priority') {
           tab.classList.add('bg-blueprint/10', 'border-blueprint', 'text-blueprint');
         } else if (tabKey === 'frontier') {
-          tab.classList.add('bg-violet-500/10', 'border-violet-500', 'text-violet-300');
+          tab.classList.add('bg-frontier/10', 'border-frontier', 'text-frontier');
         } else {
           tab.classList.add('bg-surface', 'border-ink/40', 'text-ink');
         }
@@ -782,7 +951,15 @@ export function initResultsFilters(): void {
   familyFilter?.addEventListener('change', () => applyFilters(true));
   attemptedFilter?.addEventListener('change', () => applyFilters(true));
   statusFilter?.addEventListener('change', () => applyFilters(true));
-  searchInput?.addEventListener('input', () => applyFilters(true));
+  searchInput?.addEventListener('input', () => {
+    if (searchDebounceTimer !== null) {
+      window.clearTimeout(searchDebounceTimer);
+    }
+    searchDebounceTimer = window.setTimeout(() => {
+      searchDebounceTimer = null;
+      applyFilters(true);
+    }, 150);
+  });
   pageSizeSelect?.addEventListener('change', () => applyFilters(true));
   prevBtn?.addEventListener('click', () => {
     if (currentPage > 1) {
@@ -796,6 +973,10 @@ export function initResultsFilters(): void {
   });
 
   function resetAllFilters(): void {
+    if (searchDebounceTimer !== null) {
+      window.clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = null;
+    }
     if (familyFilter) familyFilter.value = '';
     if (attemptedFilter) attemptedFilter.value = '';
     if (statusFilter) statusFilter.value = '';
@@ -858,20 +1039,34 @@ export function initResultsFilters(): void {
   const livePromise = fetchLiveResults();
 
   void indexPromise.then((loadedIndex) => {
-    if (!Array.isArray(loadedIndex)) return;
-    compactData = loadedIndex;
+    if (!Array.isArray(loadedIndex)) {
+      indexLoadFailed = true;
+      if (indexErrorBanner) {
+        indexErrorBanner.classList.remove('hidden');
+      }
+      if (liveStatusEl) {
+        liveStatusEl.textContent = 'Index failed to load';
+        liveStatusEl.className = 'font-mono text-xs text-cadmium';
+      }
+      applyDomFilters(false);
+      return;
+    }
+    compactData = loadedIndex.map((p) => ({
+      ...p,
+      has_coords: typeof p.has_coords === 'boolean' ? p.has_coords : Boolean(p.has_solution),
+    }));
     if (pendingLivePayload) {
       mergeLiveUpdates(compactData, pendingLivePayload);
-      refreshCountsUi(compactData);
     }
+    refreshCountsUi(compactData);
     applyFilters(false, false);
   });
 
   void livePromise.then((livePayload) => {
     if (!livePayload) {
-      if (liveStatusEl) {
+      if (liveStatusEl && !indexLoadFailed) {
         liveStatusEl.textContent = 'Static snapshot (coordinator offline)';
-        liveStatusEl.className = 'font-mono text-[11px] text-ink-muted';
+        liveStatusEl.className = 'font-mono text-xs text-ink-muted';
       }
       return;
     }
@@ -881,9 +1076,9 @@ export function initResultsFilters(): void {
       refreshCountsUi(compactData);
       applyFilters(false, false);
     }
-    if (liveStatusEl) {
+    if (liveStatusEl && !indexLoadFailed) {
       liveStatusEl.textContent = 'Live coordinator synced';
-      liveStatusEl.className = 'font-mono text-[11px] text-verify';
+      liveStatusEl.className = 'font-mono text-xs text-verify';
     }
   });
 }

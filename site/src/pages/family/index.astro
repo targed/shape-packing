@@ -50,7 +50,7 @@ const totalNewBestCount = families.reduce((acc: number, f: any) => acc + (f.new_
           type="text"
           id="family-search"
           placeholder={`Filter ${families.length} families by name, code, or shape (e.g., 3_in_4, rhombus, semicircle, heptagon)...`}
-          class="w-full bg-surface-elevated border border-hairline rounded-md px-4 py-2.5 text-xs text-ink placeholder-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+          class="w-full bg-surface-elevated border border-hairline rounded-md px-4 py-2.5 text-xs text-ink placeholder-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           aria-label="Filter families"
         />
       </div>
@@ -81,7 +81,7 @@ const totalNewBestCount = families.reduce((acc: number, f: any) => acc + (f.new_
             Frontier
           </button>
         </div>
-        <div class="text-xs font-mono text-ink-muted shrink-0">
+        <div class="text-xs font-mono text-ink-muted shrink-0" aria-live="polite">
           Showing <span id="visible-count" class="text-ink font-semibold">{families.length}</span> of {families.length} families
         </div>
       </div>
@@ -112,7 +112,7 @@ const totalNewBestCount = families.reduce((acc: number, f: any) => acc + (f.new_
                     {fam.slug}
                   </span>
                   {fam.tier === 'frontier' && (
-                    <span class="text-[10px] font-mono font-semibold text-violet-300 bg-violet-500/10 px-1.5 py-0.5 rounded-md border border-violet-500/30">
+                    <span class="text-[10px] font-mono font-semibold text-frontier bg-frontier/10 px-1.5 py-0.5 rounded-md border border-frontier/25">
                       Frontier
                     </span>
                   )}
@@ -133,8 +133,14 @@ const totalNewBestCount = families.reduce((acc: number, f: any) => acc + (f.new_
             </div>
 
             <div class="flex items-center justify-between text-xs font-mono text-ink-muted border-t border-hairline pt-3">
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-verify font-medium">{fam.proved_optimal_count} Optimal</span>
+                {(fam.attempted_count != null || fam.solved_count != null) && (
+                  <>
+                    <span class="text-ink-muted">&bull;</span>
+                    <span class="text-ink-secondary">{fam.attempted_count ?? 0}/{fam.solved_count ?? 0} att/sol</span>
+                  </>
+                )}
                 {hasRecords && (
                   <>
                     <span class="text-ink-muted">&bull;</span>

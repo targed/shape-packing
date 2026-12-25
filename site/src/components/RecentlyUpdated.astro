@@ -8,10 +8,32 @@ const { initialRecent = [] } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 function formatDelta(diff: number | null | undefined): string {
-  if (diff === null || diff === undefined) return "-";
-  if (diff < -1e-6) return `${diff.toFixed(6)}`;
-  if (Math.abs(diff) <= 1e-4) return "0.000000";
+  if (diff === null || diff === undefined || !Number.isFinite(diff)) return "-";
+  if (Math.abs(diff) < 1e-5) return "0.000000";
+  if (diff < 0) return diff.toFixed(6);
   return `+${diff.toFixed(6)}`;
+}
+
+function formatUtcTimestamp(raw: string | null | undefined): string {
+  if (!raw) return "recent";
+  const s = String(raw).trim();
+  if (!s) return "recent";
+  const iso = s.includes("T") ? s : s.replace(" ", "T");
+  const normalized = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`;
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return s;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
+
+function isSafeHttpUrl(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(String(raw).trim());
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 ---
 
@@ -29,9 +51,10 @@ function formatDelta(diff: number | null | undefined): string {
       </p>
     </div>
     <div class="flex items-center gap-3 self-start sm:self-auto">
-      <span id="recent-status-indicator" class="text-xs text-ink-muted font-mono">Connecting...</span>
+      <span id="recent-status-indicator" aria-live="polite" class="text-xs text-ink-muted font-mono">Connecting...</span>
       <button
         id="btn-refresh-recent"
+        type="button"
         class="text-xs font-mono px-2.5 py-1 rounded-sm bg-surface hover:bg-surface-elevated text-ink font-medium transition-colors border border-hairline cursor-pointer"
         title="Refresh recently updated solutions"
       >
@@ -50,7 +73,7 @@ function formatDelta(diff: number | null | undefined): string {
           <th scope="col" class="px-4 py-3 text-right font-semibold">Previous Best</th>
           <th scope="col" class="px-4 py-3 text-right font-semibold">Delta</th>
           <th scope="col" class="px-4 py-3 text-center font-semibold">Contributor</th>
-          <th scope="col" class="px-4 py-3 text-center font-semibold">Verified At</th>
+          <th scope="col" class="px-4 py-3 text-center font-semibold">Verified At (UTC)</th>
         </tr>
       </thead>
       <tbody id="recent-solutions-tbody" class="divide-y divide-hairline font-mono text-xs">
@@ -62,37 +85,55 @@ function formatDelta(diff: number | null | undefined): string {
           </tr>
         ) : (
           initialRecent.slice(0, 10).map((r) => (
-              <tr class="hover:bg-surface-elevated/40 transition-colors">
-                <td class="px-4 py-3 font-semibold text-ink">
+            <tr class="hover:bg-surface-elevated/40 transition-colors">
+              <td class="px-4 py-3 font-semibold text-ink">
+                <div class="flex items-center gap-2 flex-wrap">
                   <a href={`${base}/problem?id=${encodeURIComponent(r.problem_id)}`} class="hover:text-blueprint transition-colors underline underline-offset-2 decoration-hairline hover:decoration-blueprint">
                     {r.problem_id}
                   </a>
-                </td>
-                <td class="px-3 py-3 text-center font-semibold text-blueprint">{r.n}</td>
-                <td class="px-4 py-3 text-right font-semibold text-cadmium">
-                  {r.metric_s ? r.metric_s.toFixed(6) : "-"}
-                </td>
-                <td class="px-4 py-3 text-right text-ink-muted">
-                  {r.reference_s ? r.reference_s.toFixed(6) : "-"}
-                </td>
-                <td class="px-4 py-3 text-right font-semibold">
-                  {r.diff !== null && r.diff !== undefined ? (
-                    <span class={r.diff < -1e-6 ? "text-verify" : "text-ink-muted"}>
-                      {formatDelta(r.diff)}
+                  {r.is_current_record && (
+                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-cadmium/10 text-cadmium border border-cadmium/30">
+                      Record
                     </span>
-                  ) : (
-                    <span class="text-ink-muted">-</span>
                   )}
-                </td>
-                <td class="px-4 py-3 text-center font-mono">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-surface-elevated text-ink-secondary border border-hairline">
-                    {r.worker_username || "volunteer"}
+                  {isSafeHttpUrl(r.source_url) && (
+                    <a
+                      href={r.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-[10px] font-normal text-blueprint hover:underline"
+                      title={r.source_note || "External source"}
+                    >
+                      Source
+                    </a>
+                  )}
+                </div>
+              </td>
+              <td class="px-3 py-3 text-center font-semibold text-blueprint">{r.n}</td>
+              <td class="px-4 py-3 text-right font-semibold text-cadmium tabular-nums">
+                {r.metric_s != null ? Number(r.metric_s).toFixed(6) : "-"}
+              </td>
+              <td class="px-4 py-3 text-right text-ink-muted tabular-nums">
+                {r.reference_s != null ? Number(r.reference_s).toFixed(6) : "-"}
+              </td>
+              <td class="px-4 py-3 text-right font-semibold tabular-nums">
+                {r.diff != null ? (
+                  <span class={r.diff <= -1e-5 ? "text-verify" : "text-ink-muted"}>
+                    {formatDelta(r.diff)}
                   </span>
-                </td>
-                <td class="px-4 py-3 text-center text-ink-muted font-mono text-[11px]">
-                  {r.verified_at ? r.verified_at.split(" ")[1] || r.verified_at : "recent"}
-                </td>
-              </tr>
+                ) : (
+                  <span class="text-ink-muted">-</span>
+                )}
+              </td>
+              <td class="px-4 py-3 text-center font-mono">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-surface-elevated text-ink-secondary border border-hairline" title={r.source_note || undefined}>
+                  {r.worker_username || "volunteer"}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-center text-ink-muted font-mono text-[11px] whitespace-nowrap">
+                {formatUtcTimestamp(r.verified_at)}
+              </td>
+            </tr>
           ))
         )}
       </tbody>
@@ -108,105 +149,176 @@ function formatDelta(diff: number | null | undefined): string {
   const drawer = container?.closest('details#recent-live-drawer') as HTMLDetailsElement | null;
   const tbody = document.getElementById('recent-solutions-tbody');
   const statusIndicator = document.getElementById('recent-status-indicator');
-  const refreshBtn = document.getElementById('btn-refresh-recent');
+  const refreshBtn = document.getElementById('btn-refresh-recent') as HTMLButtonElement | null;
 
   let pollTimer: number | null = null;
+  let inFlight = false;
 
   function isDrawerClosed(): boolean {
     return Boolean(drawer && !drawer.open);
   }
 
   function formatDeltaJs(diff: number | null | undefined): string {
-    if (diff === null || diff === undefined) return '-';
-    if (diff < -1e-6) return diff.toFixed(6);
-    if (Math.abs(diff) <= 1e-4) return '0.000000';
+    if (diff === null || diff === undefined || !Number.isFinite(diff)) return '-';
+    if (Math.abs(diff) < 1e-5) return '0.000000';
+    if (diff < 0) return diff.toFixed(6);
     return '+' + diff.toFixed(6);
   }
 
+  function formatUtcTimestampJs(raw: string | null | undefined): string {
+    if (!raw) return 'recent';
+    const s = String(raw).trim();
+    if (!s) return 'recent';
+    const iso = s.includes('T') ? s : s.replace(' ', 'T');
+    const normalized = /[zZ]|[+-]\d{2}:\d{2}$/.test(iso) ? iso : iso + 'Z';
+    const d = new Date(normalized);
+    if (Number.isNaN(d.getTime())) return s;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+  }
+
+  function isSafeHttpUrlJs(raw: string | null | undefined): boolean {
+    if (!raw) return false;
+    try {
+      const parsed = new URL(String(raw).trim());
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  }
+
   async function updateRecent() {
-    if (document.hidden || isDrawerClosed()) return;
-    const res = await fetchRecentSolutions(10);
-    const now = new Date().toLocaleTimeString();
+    if (inFlight || document.hidden || isDrawerClosed()) return;
+    inFlight = true;
+    stopPolling();
 
-    if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
-      if (statusIndicator) {
-        statusIndicator.textContent = 'Live \u2022 ' + now;
-        statusIndicator.className = 'text-xs text-verify font-mono';
-      }
-
-      if (tbody) {
-        tbody.replaceChildren();
-        for (const r of res.data) {
-          const isBetter = r.diff !== null && r.diff !== undefined && r.diff < -1e-6;
-          const deltaClass = isBetter ? 'text-verify' : 'text-ink-muted';
-          const verifiedTime = r.verified_at ? (r.verified_at.split(' ')[1] || r.verified_at) : 'recent';
-          const metricText = r.metric_s ? Number(r.metric_s).toFixed(6) : '-';
-          const refText = r.reference_s ? Number(r.reference_s).toFixed(6) : '-';
-          const deltaText = formatDeltaJs(r.diff);
-
-          const tr = document.createElement('tr');
-          tr.className = 'hover:bg-surface-elevated/40 transition-colors';
-
-          const probTd = document.createElement('td');
-          probTd.className = 'px-4 py-3 font-semibold text-ink';
-          const probLink = document.createElement('a');
-          probLink.href = base + '/problem?id=' + encodeURIComponent(r.problem_id || '');
-          probLink.className = 'hover:text-blueprint transition-colors underline underline-offset-2 decoration-hairline hover:decoration-blueprint';
-          probLink.textContent = String(r.problem_id || '');
-          probTd.appendChild(probLink);
-
-          const nTd = document.createElement('td');
-          nTd.className = 'px-3 py-3 text-center font-semibold text-blueprint';
-          nTd.textContent = String(r.n ?? '');
-
-          const metricTd = document.createElement('td');
-          metricTd.className = 'px-4 py-3 text-right font-semibold text-cadmium';
-          metricTd.textContent = metricText;
-
-          const refTd = document.createElement('td');
-          refTd.className = 'px-4 py-3 text-right text-ink-muted';
-          refTd.textContent = refText;
-
-          const deltaTd = document.createElement('td');
-          deltaTd.className = 'px-4 py-3 text-right font-semibold ' + deltaClass;
-          deltaTd.textContent = deltaText;
-
-          const userTd = document.createElement('td');
-          userTd.className = 'px-4 py-3 text-center font-mono';
-          const userBadge = document.createElement('span');
-          userBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-surface-elevated text-ink-secondary border border-hairline';
-          userBadge.textContent = String(r.worker_username || 'volunteer');
-          if (r.source_note) {
-            userBadge.title = String(r.source_note);
-          }
-          userTd.appendChild(userBadge);
-
-          const timeTd = document.createElement('td');
-          timeTd.className = 'px-4 py-3 text-center text-ink-muted font-mono text-[11px]';
-          timeTd.textContent = String(verifiedTime);
-
-          tr.append(probTd, nTd, metricTd, refTd, deltaTd, userTd, timeTd);
-          tbody.appendChild(tr);
-        }
-      }
-    } else if (res.ok && Array.isArray(res.data) && res.data.length === 0) {
-      if (statusIndicator) {
-        statusIndicator.textContent = 'Live: 0 recent solutions';
-        statusIndicator.className = 'text-xs text-verify font-mono';
-      }
-    } else {
-      if (statusIndicator) {
-        statusIndicator.textContent = 'Offline: Snapshot Mode';
-        statusIndicator.className = 'text-xs text-ink-muted font-mono';
-      }
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.setAttribute('aria-busy', 'true');
+      refreshBtn.textContent = 'Refreshing...';
     }
 
-    scheduleNext();
+    try {
+      const res = await fetchRecentSolutions(10);
+      const now = new Date().toLocaleTimeString();
+
+      if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
+        if (statusIndicator) {
+          statusIndicator.textContent = 'Live \u2022 ' + now;
+          statusIndicator.className = 'text-xs text-verify font-mono';
+        }
+
+        if (tbody) {
+          tbody.replaceChildren();
+          for (const r of res.data) {
+            const isBetter = r.diff != null && Number.isFinite(r.diff) && r.diff <= -1e-5;
+            const deltaClass = isBetter ? 'text-verify' : 'text-ink-muted';
+            const verifiedTime = formatUtcTimestampJs(r.verified_at);
+            const metricText = r.metric_s != null ? Number(r.metric_s).toFixed(6) : '-';
+            const refText = r.reference_s != null ? Number(r.reference_s).toFixed(6) : '-';
+            const deltaText = formatDeltaJs(r.diff);
+
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-surface-elevated/40 transition-colors';
+
+            const probTd = document.createElement('td');
+            probTd.className = 'px-4 py-3 font-semibold text-ink';
+            const probWrap = document.createElement('div');
+            probWrap.className = 'flex items-center gap-2 flex-wrap';
+            const probLink = document.createElement('a');
+            probLink.href = base + '/problem?id=' + encodeURIComponent(r.problem_id || '');
+            probLink.className = 'hover:text-blueprint transition-colors underline underline-offset-2 decoration-hairline hover:decoration-blueprint';
+            probLink.textContent = String(r.problem_id || '');
+            probWrap.appendChild(probLink);
+
+            if (r.is_current_record) {
+              const recBadge = document.createElement('span');
+              recBadge.className = 'inline-flex items-center px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-cadmium/10 text-cadmium border border-cadmium/30';
+              recBadge.textContent = 'Record';
+              probWrap.appendChild(recBadge);
+            }
+
+            if (isSafeHttpUrlJs(r.source_url)) {
+              const srcLink = document.createElement('a');
+              srcLink.href = String(r.source_url);
+              srcLink.target = '_blank';
+              srcLink.rel = 'noopener noreferrer';
+              srcLink.className = 'text-[10px] font-normal text-blueprint hover:underline';
+              srcLink.textContent = 'Source';
+              if (r.source_note) srcLink.title = String(r.source_note);
+              probWrap.appendChild(srcLink);
+            }
+
+            probTd.appendChild(probWrap);
+
+            const nTd = document.createElement('td');
+            nTd.className = 'px-3 py-3 text-center font-semibold text-blueprint';
+            nTd.textContent = String(r.n ?? '');
+
+            const metricTd = document.createElement('td');
+            metricTd.className = 'px-4 py-3 text-right font-semibold text-cadmium tabular-nums';
+            metricTd.textContent = metricText;
+
+            const refTd = document.createElement('td');
+            refTd.className = 'px-4 py-3 text-right text-ink-muted tabular-nums';
+            refTd.textContent = refText;
+
+            const deltaTd = document.createElement('td');
+            deltaTd.className = 'px-4 py-3 text-right font-semibold tabular-nums ' + deltaClass;
+            deltaTd.textContent = deltaText;
+
+            const userTd = document.createElement('td');
+            userTd.className = 'px-4 py-3 text-center font-mono';
+            const userBadge = document.createElement('span');
+            userBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-surface-elevated text-ink-secondary border border-hairline';
+            userBadge.textContent = String(r.worker_username || 'volunteer');
+            if (r.source_note) {
+              userBadge.title = String(r.source_note);
+            }
+            userTd.appendChild(userBadge);
+
+            const timeTd = document.createElement('td');
+            timeTd.className = 'px-4 py-3 text-center text-ink-muted font-mono text-[11px] whitespace-nowrap';
+            timeTd.textContent = verifiedTime;
+
+            tr.append(probTd, nTd, metricTd, refTd, deltaTd, userTd, timeTd);
+            tbody.appendChild(tr);
+          }
+        }
+      } else if (res.ok && Array.isArray(res.data) && res.data.length === 0) {
+        if (statusIndicator) {
+          statusIndicator.textContent = 'Live: 0 recent solutions';
+          statusIndicator.className = 'text-xs text-verify font-mono';
+        }
+        if (tbody) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 7;
+          td.className = 'px-4 py-6 text-center text-ink-muted font-mono';
+          td.textContent = 'No solutions verified yet. Volunteer grid is ready for solver workers.';
+          tr.appendChild(td);
+          tbody.replaceChildren(tr);
+        }
+      } else {
+        if (statusIndicator) {
+          statusIndicator.textContent = 'Offline: Snapshot Mode';
+          statusIndicator.className = 'text-xs text-ink-muted font-mono';
+        }
+      }
+    } finally {
+      inFlight = false;
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.removeAttribute('aria-busy');
+        refreshBtn.textContent = 'Refresh';
+      }
+      scheduleNext();
+    }
   }
 
   function stopPolling() {
     if (pollTimer !== null) {
-      clearTimeout(pollTimer);
+      window.clearTimeout(pollTimer);
       pollTimer = null;
     }
   }
@@ -214,7 +326,9 @@ function formatDelta(diff: number | null | undefined): string {
   function scheduleNext() {
     stopPolling();
     if (!document.hidden && !isDrawerClosed()) {
-      pollTimer = window.setTimeout(updateRecent, 12000);
+      pollTimer = window.setTimeout(() => {
+        void updateRecent();
+      }, 12000);
     }
   }
 
@@ -222,14 +336,14 @@ function formatDelta(diff: number | null | undefined): string {
     if (document.hidden || isDrawerClosed()) {
       stopPolling();
     } else {
-      updateRecent();
+      void updateRecent();
     }
   });
 
   if (drawer) {
     drawer.addEventListener('toggle', () => {
       if (drawer.open) {
-        updateRecent();
+        void updateRecent();
       } else {
         stopPolling();
       }
@@ -239,15 +353,16 @@ function formatDelta(diff: number | null | undefined): string {
   window.addEventListener('pagehide', stopPolling);
   window.addEventListener('beforeunload', stopPolling);
 
-  if (refreshBtn) {
+  if (refreshBtn && refreshBtn.dataset.bound !== '1') {
+    refreshBtn.dataset.bound = '1';
     refreshBtn.addEventListener('click', () => {
       if (statusIndicator) statusIndicator.textContent = 'Refreshing...';
-      updateRecent();
+      void updateRecent();
     });
   }
 
   if (!isDrawerClosed()) {
-    updateRecent();
+    void updateRecent();
   } else if (statusIndicator) {
     statusIndicator.textContent = 'Paused (expand to stream)';
   }

@@ -1,7 +1,7 @@
 /**
  * Shape Badge SVG Generator
  * Generates mini 20x20 geometric badges for shape packing problem families.
- * Shows container boundary (stroke #64748b) with nested inner shape (fill #38bdf8 or #f59e0b).
+ * Shows container boundary (stroke #64748b) with nested inner shape (fill #1d4ed8 or #a16207).
  */
 
 export interface FamilyTokens {
@@ -54,6 +54,9 @@ function renderContainerElement(token: string): string {
   }
   if (t === '3' || t === 'triangle') {
     return `<polygon points="0.0,-8.2 7.2,4.8 -7.2,4.8" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round" />`;
+  }
+  if (t === 'arbitrary_triangle' || t === 'arbitrary triangle' || t === 'triangle (arbitrary)') {
+    return `<polygon points="-8.0,5.2 8.2,5.2 -2.6,-6.8" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round" />`;
   }
   if (t === '5' || t === 'pentagon') {
     const pts = getPolygonPoints(5, 8.0, -Math.PI / 2);
@@ -117,6 +120,9 @@ function renderInnerElement(token: string, fill: string): string {
   if (t === 'circle' || t === 'cir' || t === '0') {
     return `<circle cx="0" cy="0" r="3.2" fill="${fill}" />`;
   }
+  if (t === 'ellipse' || t === 'ell') {
+    return `<ellipse cx="0" cy="0" rx="3.8" ry="2.4" fill="${fill}" />`;
+  }
   if (t === 'line') {
     return `<line x1="-3.8" y1="0" x2="3.8" y2="0" stroke="${fill}" stroke-width="1.8" stroke-linecap="round" />`;
   }
@@ -128,6 +134,9 @@ function renderInnerElement(token: string, fill: string): string {
   }
   if (t === '3' || t === 'triangle') {
     return `<polygon points="0.0,-3.8 3.5,2.4 -3.5,2.4" fill="${fill}" />`;
+  }
+  if (t === 'arbitrary_triangle' || t === 'arbitrary triangle' || t === 'triangle (arbitrary)') {
+    return `<polygon points="-3.8,2.4 3.8,2.4 -1.2,-3.2" fill="${fill}" />`;
   }
   if (t === '5' || t === 'pentagon') {
     const pts = getPolygonPoints(5, 3.8, -Math.PI / 2);
@@ -189,7 +198,7 @@ function renderInnerElement(token: string, fill: string): string {
  * Generate a 20x20 SVG string representing the problem family geometric badge.
  * @param innerToken The inner shape (e.g. "3", "circle", "domino", "L", "tan")
  * @param containerToken The container shape (e.g. "4", "3", "circle", "domino", "L", "ellipse")
- * @param isCadmium Whether to use cadmium gold (#f59e0b) for broken record styling
+ * @param isCadmium Whether to use cadmium gold (#a16207) for broken record styling
  */
 export function generateShapeBadgeSvg(
   innerToken: string | number,
@@ -198,7 +207,7 @@ export function generateShapeBadgeSvg(
 ): string {
   const innerStr = String(innerToken || 'circle');
   const containerStr = String(containerToken || '4');
-  const fill = isCadmium ? '#f59e0b' : '#38bdf8';
+  const fill = isCadmium ? '#a16207' : '#1d4ed8';
 
   const containerSvg = renderContainerElement(containerStr);
   const innerSvg = renderInnerElement(innerStr, fill);

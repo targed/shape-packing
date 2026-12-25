@@ -6,7 +6,26 @@ export function initFamilySearch(): void {
   const clearBtn = document.getElementById('clear-family-search');
   const tierButtons = document.querySelectorAll<HTMLButtonElement>('[data-tier-filter]');
 
-  let activeTier = 'all';
+  const params = new URLSearchParams(window.location.search);
+  const initialQuery = params.get('q') || '';
+  const initialTier = params.get('tier') || 'all';
+  let activeTier = ['all', 'benchmark', 'frontier'].includes(initialTier) ? initialTier : 'all';
+
+  if (searchInput && initialQuery) {
+    searchInput.value = initialQuery;
+  }
+
+  function syncUrl(): void {
+    const next = new URLSearchParams(window.location.search);
+    const q = (searchInput?.value || '').trim();
+    if (q) next.set('q', q);
+    else next.delete('q');
+    if (activeTier !== 'all') next.set('tier', activeTier);
+    else next.delete('tier');
+    const qs = next.toString();
+    const target = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, '', target);
+  }
 
   function updateTierPills(): void {
     tierButtons.forEach((btn) => {
@@ -14,20 +33,21 @@ export function initFamilySearch(): void {
       const isSelected = tier === activeTier;
       btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
       btn.className = isSelected
-        ? 'family-tier-pill px-2.5 py-1.5 rounded-md bg-blueprint-dark text-white border border-blueprint font-semibold cursor-pointer transition-colors'
-        : 'family-tier-pill px-2.5 py-1.5 rounded-md bg-surface-elevated text-slate-300 hover:text-white border border-hairline cursor-pointer transition-colors';
+        ? 'family-tier-pill px-2.5 py-1.5 rounded-md bg-blueprint text-white border border-blueprint font-semibold cursor-pointer transition-colors'
+        : 'family-tier-pill px-2.5 py-1.5 rounded-md bg-surface-elevated text-ink-secondary hover:text-ink border border-hairline cursor-pointer transition-colors';
     });
   }
 
   function filterFamilies(): void {
-    const query = (searchInput?.value || '').toLowerCase().trim();
+    const rawQuery = (searchInput?.value || '').toLowerCase().trim();
+    const tokens = rawQuery ? rawQuery.split(/\s+/).filter(Boolean) : [];
     const cards = grid?.querySelectorAll<HTMLElement>('a') || [];
     let visible = 0;
 
     cards.forEach((card) => {
-      const text = card.getAttribute('data-family-name') || '';
+      const text = (card.getAttribute('data-family-name') || '').toLowerCase();
       const tier = card.getAttribute('data-family-tier') || 'benchmark';
-      const matchesQuery = !query || text.includes(query);
+      const matchesQuery = tokens.length === 0 || tokens.every((tok) => text.includes(tok));
       const matchesTier = activeTier === 'all' || tier === activeTier;
       if (matchesQuery && matchesTier) {
         card.style.display = '';
@@ -47,6 +67,7 @@ export function initFamilySearch(): void {
         noResults.classList.add('hidden');
       }
     }
+    syncUrl();
   }
 
   tierButtons.forEach((btn) => {
@@ -68,4 +89,7 @@ export function initFamilySearch(): void {
   });
 
   searchInput?.addEventListener('input', filterFamilies);
+
+  updateTierPills();
+  filterFamilies();
 }

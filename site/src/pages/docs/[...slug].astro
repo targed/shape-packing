@@ -125,18 +125,18 @@ const category = docCategories[doc.slug] || 'Guide';
     font-family: "Newsreader", Georgia, serif;
     font-size: 2rem;
     font-weight: 500;
-    color: #111315;
+    color: var(--ink);
     letter-spacing: -0.02em;
     margin-top: 1.5rem;
     margin-bottom: 1rem;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid rgba(17, 19, 21, 0.12);
+    border-bottom: 1px solid var(--hairline);
   }
   .doc-article h2 {
     font-family: "Newsreader", Georgia, serif;
     font-size: 1.5rem;
     font-weight: 500;
-    color: #111315;
+    color: var(--ink);
     letter-spacing: -0.015em;
     margin-top: 2rem;
     margin-bottom: 0.75rem;
@@ -145,7 +145,7 @@ const category = docCategories[doc.slug] || 'Guide';
     font-family: "Newsreader", Georgia, serif;
     font-size: 1.2rem;
     font-weight: 500;
-    color: #111315;
+    color: var(--ink);
     margin-top: 1.5rem;
     margin-bottom: 0.5rem;
   }
@@ -153,7 +153,7 @@ const category = docCategories[doc.slug] || 'Guide';
     font-family: "IBM Plex Sans", system-ui, sans-serif;
     font-size: 0.95rem;
     line-height: 1.7;
-    color: #4b525c;
+    color: var(--ink-secondary);
     margin-top: 0.75rem;
     margin-bottom: 1rem;
   }
@@ -165,23 +165,23 @@ const category = docCategories[doc.slug] || 'Guide';
     font-family: "IBM Plex Sans", system-ui, sans-serif;
     font-size: 0.95rem;
     line-height: 1.7;
-    color: #4b525c;
+    color: var(--ink-secondary);
   }
   .doc-article ul { list-style-type: disc; }
   .doc-article ol { list-style-type: decimal; }
   .doc-article li {
     margin-bottom: 0.35rem;
-    color: #4b525c;
+    color: var(--ink-secondary);
   }
   .doc-article li strong {
-    color: #111315;
+    color: var(--ink);
   }
   .doc-article code:not(pre code) {
     font-family: "IBM Plex Mono", monospace;
     font-size: 0.825rem;
-    color: #1d4ed8;
-    background-color: #efede7;
-    border: 1px solid rgba(17, 19, 21, 0.12);
+    color: var(--blueprint);
+    background-color: var(--surface-elevated);
+    border: 1px solid var(--hairline);
     padding: 0.1rem 0.35rem;
     border-radius: 4px;
   }
@@ -189,14 +189,14 @@ const category = docCategories[doc.slug] || 'Guide';
     font-family: "IBM Plex Mono", monospace;
     font-size: 0.825rem;
     line-height: 1.6;
-    background-color: #f7f6f2;
-    border: 1px solid rgba(17, 19, 21, 0.12);
+    background-color: var(--canvas);
+    border: 1px solid var(--hairline);
     border-radius: 4px;
     padding: 1.25rem;
     margin-top: 1rem;
     margin-bottom: 1.5rem;
     overflow-x: auto;
-    color: #111315;
+    color: var(--ink);
   }
   .doc-article table {
     width: 100%;
@@ -205,43 +205,52 @@ const category = docCategories[doc.slug] || 'Guide';
     font-size: 0.8rem;
     font-family: "IBM Plex Mono", monospace;
     border-collapse: collapse;
-    border: 1px solid rgba(17, 19, 21, 0.12);
+    border: 1px solid var(--hairline);
   }
   .doc-article th {
-    background-color: #efede7;
-    color: #111315;
+    background-color: var(--surface-elevated);
+    color: var(--ink);
     font-weight: 600;
     text-align: left;
     padding: 0.6rem 0.85rem;
-    border-bottom: 1px solid rgba(17, 19, 21, 0.12);
+    border-bottom: 1px solid var(--hairline);
   }
   .doc-article td {
-    background-color: #ffffff;
-    color: #4b525c;
+    background-color: var(--surface);
+    color: var(--ink-secondary);
     padding: 0.55rem 0.85rem;
-    border-bottom: 1px solid rgba(17, 19, 21, 0.12);
+    border-bottom: 1px solid var(--hairline);
   }
   .doc-article a {
-    color: #1d4ed8;
+    color: var(--blueprint);
     text-decoration: none;
   }
   .doc-article a:hover {
     text-decoration: underline;
   }
   .doc-article blockquote {
-    border-left: 3px solid #1d4ed8;
+    border-left: 3px solid var(--blueprint);
     padding-left: 1rem;
     margin: 1.25rem 0;
     font-style: italic;
-    color: #4b525c;
+    color: var(--ink-secondary);
   }
   .doc-article hr {
-    border-color: rgba(17, 19, 21, 0.12);
+    border-color: var(--hairline);
     margin: 2rem 0;
   }
+  .doc-article .mermaid-chart p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .doc-article .mermaid-chart svg {
+    max-width: 100%;
+    height: auto;
+  }
   .mermaid-chart {
-    background: #f7f6f2;
-    border: 1px solid rgba(17, 19, 21, 0.12);
+    background: var(--canvas);
+    border: 1px solid var(--hairline);
     border-radius: 4px;
     padding: 1.5rem;
     margin: 1.5rem 0;
@@ -262,26 +271,30 @@ const category = docCategories[doc.slug] || 'Guide';
     startOnLoad: false,
     theme: 'base',
     flowchart: {
-      htmlLabels: true,
-      nodeSpacing: 40,
-      rankSpacing: 45,
-      padding: 16,
+      htmlLabels: false,
+      useMaxWidth: false,
+      nodeSpacing: 45,
+      rankSpacing: 55,
+      padding: 20,
     },
     themeVariables: {
       darkMode: false,
-      background: '#f7f6f2',
+      background: '#f6f8fb',
       primaryColor: '#ffffff',
       primaryBorderColor: '#1d4ed8',
-      primaryTextColor: '#111315',
-      lineColor: '#4b525c',
-      secondaryColor: '#efede7',
-      tertiaryColor: '#f7f6f2',
+      primaryTextColor: '#0f172a',
+      lineColor: '#475569',
+      secondaryColor: '#edf1f7',
+      tertiaryColor: '#f6f8fb',
       fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
       fontSize: '13px',
     },
   });
 
   async function renderMermaidDiagrams() {
+    if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+      await document.fonts.ready;
+    }
     const codeBlocks = document.querySelectorAll<HTMLElement>('pre code.language-mermaid, pre[data-language="mermaid"] code, pre.astro-code[data-language="mermaid"]');
     for (let i = 0; i < codeBlocks.length; i++) {
       const el = codeBlocks[i];
@@ -302,7 +315,7 @@ const category = docCategories[doc.slug] || 'Guide';
         pre.replaceWith(container);
       } catch {
         const fallback = document.createElement('p');
-        fallback.className = 'text-xs font-mono text-cadmium-light';
+        fallback.className = 'text-xs font-mono text-cadmium';
         fallback.textContent = 'Diagram failed to render.';
         container.replaceChildren(fallback);
         pre.replaceWith(container);

@@ -4,13 +4,15 @@ interface Props {
   problemsCount?: number;
   initialAttempts?: number;
   initialRecords?: number;
+  initialFirstSolves?: number;
 }
 
 const {
-  familiesCount = 80,
-  problemsCount = 2242,
+  familiesCount = 199,
+  problemsCount = 19755,
   initialAttempts = 0,
   initialRecords = 0,
+  initialFirstSolves = 0,
 } = Astro.props;
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -19,7 +21,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 <section id="live-cluster-container" class="border-y border-hairline bg-surface">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-hairline">
     <div class="flex items-center gap-2.5 font-mono text-xs">
-      <span id="cluster-indicator" class="w-2 h-2 rounded-full bg-ink-muted"></span>
+      <span id="cluster-indicator" aria-hidden="true" class="w-2 h-2 rounded-sm bg-ink-muted"></span>
       <span id="cluster-status-text" aria-live="polite" class="font-semibold text-ink-secondary uppercase tracking-wider">
         Snapshot Loaded
       </span>
@@ -28,6 +30,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     <div class="flex items-center gap-4 text-xs font-mono">
       <button
         id="btn-refresh-stats"
+        type="button"
         class="px-2.5 py-1 rounded-sm bg-surface-elevated hover:bg-surface-hover text-ink font-medium transition-colors cursor-pointer border border-hairline"
         title="Refresh live cluster metrics"
       >
@@ -57,12 +60,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <span class="text-xs text-ink-secondary mt-1">Reference bounds</span>
     </div>
 
-    <!-- Tighter Bounds Found / Records Broken -->
+    <!-- Tighter Than Ref & First Solves -->
     <div class="px-4 sm:px-6 py-5 flex flex-col min-w-0 bg-surface-elevated/40">
-      <span id="stat-records-title" class="text-[11px] uppercase tracking-wider font-mono font-semibold text-cadmium">Tighter Bounds Found</span>
-      <span id="stat-records-broken" class="text-2xl sm:text-3xl font-semibold text-cadmium mt-1.5 font-mono tabular-nums">
-        {initialRecords}
-      </span>
+      <span id="stat-records-title" class="text-[11px] uppercase tracking-wider font-mono font-semibold text-cadmium">Tighter Than Ref</span>
+      <div class="flex items-baseline gap-2.5 mt-1.5 font-mono tabular-nums">
+        <span id="stat-records-broken" class="text-2xl sm:text-3xl font-semibold text-cadmium">
+          {initialRecords.toLocaleString()}
+        </span>
+        <span class="text-xs text-ink-secondary">
+          +<span id="stat-first-solves" class="font-semibold text-verify">{initialFirstSolves.toLocaleString()}</span> first solves
+        </span>
+      </div>
       <span id="stat-records-subtitle" class="text-xs text-ink-secondary mt-1">Tighter than previous best</span>
     </div>
 
@@ -72,7 +80,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <span id="stat-total-attempts" class="text-xl sm:text-2xl font-medium text-ink mt-1.5 font-mono tabular-nums">
         {initialAttempts.toLocaleString()}
       </span>
-      <span class="text-xs text-ink-secondary mt-1">Multi-start iterations</span>
+      <span id="stat-attempts-source" class="text-xs text-ink-secondary mt-1">Historical Slurm</span>
     </div>
 
     <!-- Active Workers -->
@@ -92,15 +100,42 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const lastUpdated = document.getElementById('cluster-last-updated');
   const activeWorkers = document.getElementById('stat-active-workers');
   const totalAttempts = document.getElementById('stat-total-attempts');
+  const attemptsSource = document.getElementById('stat-attempts-source');
   const recordsTitle = document.getElementById('stat-records-title');
   const recordsBroken = document.getElementById('stat-records-broken');
+  const firstSolves = document.getElementById('stat-first-solves');
   const recordsSubtitle = document.getElementById('stat-records-subtitle');
   const refreshBtn = document.getElementById('btn-refresh-stats') as HTMLButtonElement | null;
 
   let pollTimer: number | null = null;
   let consecutiveErrors = 0;
+  let inFlight = false;
+  let hasLiveData = false;
+  let lastLiveTime = '';
+
+  function stopPolling() {
+    if (pollTimer !== null) {
+      window.clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function scheduleNext() {
+    stopPolling();
+    if (document.hidden) return;
+    const delayMs = consecutiveErrors === 0
+      ? 10000
+      : Math.min(60000, 10000 * Math.pow(2, consecutiveErrors - 1));
+    pollTimer = window.setTimeout(() => {
+      void updateStats(false);
+    }, delayMs);
+  }
 
   async function updateStats(retryOnFirstColdStart = true) {
+    if (inFlight) return;
+    inFlight = true;
+    stopPolling();
+
     if (refreshBtn) {
       refreshBtn.disabled = true;
       refreshBtn.setAttribute('aria-busy', 'true');
@@ -116,28 +151,34 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       }
       if (res.ok && res.data) {
         consecutiveErrors = 0;
+        hasLiveData = true;
+        lastLiveTime = new Date().toLocaleTimeString();
         if (indicator) {
-          indicator.className = 'w-2 h-2 rounded-full bg-verify';
+          indicator.className = 'w-2 h-2 rounded-sm bg-verify';
         }
         if (statusText) {
           statusText.textContent = `COORDINATOR: ONLINE (${res.data.active_workers} ACTIVE)`;
           statusText.className = 'font-semibold text-verify uppercase tracking-wider';
         }
         if (lastUpdated) {
-          lastUpdated.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+          lastUpdated.textContent = `Updated ${lastLiveTime}`;
         }
         if (activeWorkers) activeWorkers.textContent = String(res.data.active_workers);
         if (totalAttempts) totalAttempts.textContent = res.data.total_attempts.toLocaleString();
+        if (attemptsSource) attemptsSource.textContent = 'Coordinator Live';
         if (recordsBroken) {
           if (typeof res.data.tighter_bounds === 'number') {
-            recordsBroken.textContent = String(res.data.tighter_bounds);
-            if (recordsTitle) recordsTitle.textContent = 'Tighter Bounds Found';
+            recordsBroken.textContent = res.data.tighter_bounds.toLocaleString();
+            if (recordsTitle) recordsTitle.textContent = 'Tighter Than Ref';
             if (recordsSubtitle) recordsSubtitle.textContent = 'Tighter than previous best';
           } else {
-            recordsBroken.textContent = String(res.data.records_broken);
+            recordsBroken.textContent = res.data.records_broken.toLocaleString();
             if (recordsTitle) recordsTitle.textContent = 'Records Broken';
             if (recordsSubtitle) recordsSubtitle.textContent = 'New coordinator bests (incl. first solves)';
           }
+        }
+        if (firstSolves && typeof res.data.first_solves === 'number') {
+          firstSolves.textContent = res.data.first_solves.toLocaleString();
         }
       } else {
         handleOffline();
@@ -145,36 +186,57 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     } catch {
       handleOffline();
     } finally {
+      inFlight = false;
       if (refreshBtn) {
         refreshBtn.disabled = false;
         refreshBtn.removeAttribute('aria-busy');
         refreshBtn.textContent = 'Refresh';
       }
+      scheduleNext();
     }
   }
 
   function handleOffline() {
     consecutiveErrors++;
     if (indicator) {
-      indicator.className = 'w-2 h-2 rounded-full bg-ink-muted';
+      indicator.className = hasLiveData
+        ? 'w-2 h-2 rounded-sm bg-cadmium'
+        : 'w-2 h-2 rounded-sm bg-ink-muted';
     }
     if (statusText) {
-      statusText.textContent = 'COORDINATOR: OFFLINE (STATIC DATA)';
-      statusText.className = 'font-semibold text-ink-secondary uppercase tracking-wider';
+      statusText.textContent = hasLiveData
+        ? 'COORDINATOR: STALE (LAST LIVE DATA)'
+        : 'COORDINATOR: OFFLINE (STATIC DATA)';
+      statusText.className = hasLiveData
+        ? 'font-semibold text-cadmium uppercase tracking-wider'
+        : 'font-semibold text-ink-secondary uppercase tracking-wider';
     }
     if (lastUpdated) {
-      lastUpdated.textContent = `Checked ${new Date().toLocaleTimeString()}`;
+      lastUpdated.textContent = hasLiveData && lastLiveTime
+        ? `Last live ${lastLiveTime}`
+        : `Checked ${new Date().toLocaleTimeString()}`;
     }
   }
 
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', () => updateStats(true));
+  if (refreshBtn && refreshBtn.dataset.bound !== '1') {
+    refreshBtn.dataset.bound = '1';
+    refreshBtn.addEventListener('click', () => {
+      void updateStats(true);
+    });
   }
 
-  updateStats(true);
-  pollTimer = window.setInterval(() => updateStats(false), 10000);
-
-  window.addEventListener('beforeunload', () => {
-    if (pollTimer !== null) clearInterval(pollTimer);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopPolling();
+    } else {
+      void updateStats(false);
+    }
   });
+
+  window.addEventListener('pagehide', stopPolling);
+  window.addEventListener('beforeunload', stopPolling);
+
+  if (!document.hidden) {
+    void updateStats(true);
+  }
 </script>

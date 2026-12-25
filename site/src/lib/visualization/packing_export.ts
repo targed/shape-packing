@@ -9,15 +9,40 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
 }
 
+const originalButtonNodes = new WeakMap<HTMLButtonElement, Node[]>();
+
 function showExportFeedback(btn: HTMLButtonElement): void {
-  const originalLabel = btn.dataset.originalLabel || btn.textContent || '';
-  btn.dataset.originalLabel = originalLabel;
+  const labelSpan = btn.querySelector<HTMLSpanElement>('span');
+  if (labelSpan) {
+    const originalLabel = btn.dataset.originalLabel || labelSpan.textContent || '';
+    btn.dataset.originalLabel = originalLabel;
+    btn.setAttribute('aria-live', 'polite');
+    labelSpan.textContent = 'Exported';
+    const prevTimer = Number(btn.dataset.feedbackTimer || '0');
+    if (prevTimer) window.clearTimeout(prevTimer);
+    const timer = window.setTimeout(() => {
+      labelSpan.textContent = originalLabel;
+      delete btn.dataset.feedbackTimer;
+    }, 1500);
+    btn.dataset.feedbackTimer = String(timer);
+    return;
+  }
+
+  if (!originalButtonNodes.has(btn)) {
+    originalButtonNodes.set(
+      btn,
+      Array.from(btn.childNodes).map((node) => node.cloneNode(true))
+    );
+  }
   btn.setAttribute('aria-live', 'polite');
   btn.textContent = 'Exported';
   const prevTimer = Number(btn.dataset.feedbackTimer || '0');
   if (prevTimer) window.clearTimeout(prevTimer);
   const timer = window.setTimeout(() => {
-    btn.textContent = originalLabel;
+    const saved = originalButtonNodes.get(btn);
+    if (saved) {
+      btn.replaceChildren(...saved.map((node) => node.cloneNode(true)));
+    }
     delete btn.dataset.feedbackTimer;
   }, 1500);
   btn.dataset.feedbackTimer = String(timer);
@@ -49,7 +74,7 @@ export function setupPackingExportButtons(): void {
       bgRect.setAttribute('y', String(vy));
       bgRect.setAttribute('width', String(vw));
       bgRect.setAttribute('height', String(vh));
-      bgRect.setAttribute('fill', '#0b0f17');
+      bgRect.setAttribute('fill', '#ffffff');
 
       const children = Array.from(clone.childNodes);
       clone.replaceChildren(bgRect, ...children);

@@ -15,16 +15,21 @@ describe('Design System Foundations', () => {
 
     assert.ok(themeExtend, 'theme.extend is defined');
     
-    // Check colors
-    assert.equal(themeExtend.colors.canvas, '#f7f6f2');
+    // Check Option A colors
+    assert.equal(themeExtend.colors.canvas, '#f6f8fb');
     assert.equal(themeExtend.colors.surface.DEFAULT, '#ffffff');
-    assert.equal(themeExtend.colors.surface.elevated, '#efede7');
-    assert.equal(themeExtend.colors.surface.hover, '#e6e3db');
-    assert.equal(themeExtend.colors.ink.DEFAULT, '#111315');
+    assert.equal(themeExtend.colors.surface.elevated, '#edf1f7');
+    assert.equal(themeExtend.colors.surface.hover, '#e2e8f0');
+    assert.equal(themeExtend.colors.ink.DEFAULT, '#0f172a');
+    assert.equal(themeExtend.colors.ink.secondary, '#475569');
+    assert.equal(themeExtend.colors.ink.muted, '#5b6678');
     assert.equal(themeExtend.colors.blueprint.DEFAULT, '#1d4ed8');
-    assert.equal(themeExtend.colors.cadmium.DEFAULT, '#b45309');
+    assert.equal(themeExtend.colors.blueprint.light, '#2563eb');
+    assert.equal(themeExtend.colors.cadmium.DEFAULT, '#a16207');
+    assert.equal(themeExtend.colors.cadmium.light, '#b45309');
     assert.equal(themeExtend.colors.verify.DEFAULT, '#047857');
-    assert.equal(themeExtend.colors.hairline, 'rgba(17, 19, 21, 0.12)');
+    assert.equal(themeExtend.colors.frontier.DEFAULT, '#4338ca');
+    assert.equal(themeExtend.colors.hairline, 'rgba(15, 23, 42, 0.10)');
 
     // Check fonts
     assert.ok(themeExtend.fontFamily.display[0].includes('Newsreader'));
@@ -76,7 +81,10 @@ describe('Design System Foundations', () => {
 
     assert.ok(fs.existsSync(faviconPath), 'site/public/favicon.svg exists');
     assert.ok(content.includes('favicon.svg'), 'BaseLayout.astro links favicon.svg');
-    assert.ok(content.includes('--blueprint-light: #1d4ed8;'), 'BaseLayout.astro defines --blueprint-light CSS token');
+    assert.ok(content.includes('--canvas: #f6f8fb;'), 'BaseLayout.astro defines --canvas CSS token');
+    assert.ok(content.includes('--blueprint-light: #2563eb;'), 'BaseLayout.astro defines --blueprint-light CSS token');
+    assert.ok(content.includes('--frontier: #4338ca;'), 'BaseLayout.astro defines --frontier CSS token');
+    assert.ok(content.includes("title.includes('| Shape Packing')"), 'BaseLayout.astro deduplicates title suffix');
     assert.ok(content.includes('var(--blueprint-light)'), ':focus-visible uses var(--blueprint-light)');
     assert.ok(!content.includes('v2.4'), 'Header removes arbitrary v2.4 badge clutter');
 
@@ -100,6 +108,13 @@ describe('Design System Foundations', () => {
     assert.ok(statsContent.includes('id="cluster-status-text" aria-live="polite"'), 'cluster-status-text has aria-live="polite"');
     assert.ok(statsContent.includes('min-h-[24px] inline-flex items-center'), 'Header links enforce 24px min tap height');
     assert.ok(statsContent.includes('res.data.tighter_bounds'), 'Displays live tighter_bounds when present');
+    assert.ok(statsContent.includes('familiesCount = 199'), 'Defaults familiesCount to 199');
+    assert.ok(statsContent.includes('problemsCount = 19755'), 'Defaults problemsCount to 19755');
+    assert.ok(statsContent.includes('stat-first-solves'), 'Displays first solves alongside tighter bounds');
+    assert.ok(statsContent.includes('Coordinator Live'), 'Labels attempts source as Coordinator Live');
+    assert.ok(statsContent.includes('Historical Slurm'), 'Labels snapshot attempts source as Historical Slurm');
+    assert.ok(statsContent.includes('aria-hidden="true"'), 'Marks status dot decorative with aria-hidden');
+    assert.ok(!statsContent.includes('rounded-full'), 'Enforces 3-tier radius without rounded-full');
     assert.ok(
       statsContent.includes('New coordinator bests (incl. first solves)'),
       'Clarifies Records Broken subtitle'
@@ -112,5 +127,21 @@ describe('Design System Foundations', () => {
       indexContent.includes('id="hero-plate-panel" role="tabpanel"'),
       'Hero plate container exposes id="hero-plate-panel" and role="tabpanel"'
     );
+    assert.ok(indexContent.includes('/results?tab=priority'), 'Explore Queue links to ?tab=priority');
+    assert.ok(indexContent.includes('/results?tab=NEW_BEST'), 'View All Bounds links to ?tab=NEW_BEST');
+    assert.ok(indexContent.includes('/api/v1/results/live'), 'Home refreshes Promising Open Targets live');
+
+    const recentPath = path.join(siteDir, 'src', 'components', 'RecentlyUpdated.astro');
+    const recentContent = fs.readFileSync(recentPath, 'utf-8');
+    assert.ok(recentContent.includes('UTC'), 'RecentlyUpdated displays full UTC date and time');
+    assert.ok(recentContent.includes('is_current_record'), 'RecentlyUpdated badges current records');
+    assert.ok(recentContent.includes('isSafeHttpUrl'), 'RecentlyUpdated validates source_url safely');
+
+    const canvasPath = path.join(siteDir, 'src', 'components', 'LivePackingCanvas.astro');
+    const canvasContent = fs.readFileSync(canvasPath, 'utf-8');
+    assert.ok(canvasContent.includes('#1d4ed8'), 'LivePackingCanvas uses Option A blueprint stroke');
+    assert.ok(canvasContent.includes('#475569'), 'LivePackingCanvas uses Option A ink-secondary text');
+    assert.ok(!canvasContent.includes('#38bdf8'), 'LivePackingCanvas removes neon #38bdf8 stroke');
+    assert.ok(!canvasContent.includes('#94a3b8'), 'LivePackingCanvas removes low-contrast #94a3b8 text');
   });
 });

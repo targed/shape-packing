@@ -21,7 +21,7 @@ describe('Shape Badge Generator (Task 4)', () => {
     assert.deepEqual(parseFamilySlug('line_in_4'), { inner: 'line', container: '4' });
   });
 
-  it('generates 20x20 SVG badge with container stroke #64748b and inner fill #38bdf8', async () => {
+  it('generates 20x20 SVG badge with container stroke #64748b and inner fill #1d4ed8', async () => {
     const { generateShapeBadgeSvg } = await import('../src/lib/visualization/shape_badge.ts');
 
     const svg = generateShapeBadgeSvg('3', '4');
@@ -29,16 +29,16 @@ describe('Shape Badge Generator (Task 4)', () => {
     assert.ok(svg.includes('width="20"'));
     assert.ok(svg.includes('height="20"'));
     assert.ok(svg.includes('stroke="#64748b"'));
-    assert.ok(svg.includes('fill="#38bdf8"'));
+    assert.ok(svg.includes('fill="#1d4ed8"'));
     assert.ok(svg.includes('<rect'), 'Container 4 should be a rect');
     assert.ok(svg.includes('<polygon'), 'Inner 3 should be a polygon');
   });
 
-  it('uses cadmium fill #f59e0b when isCadmium is true', async () => {
+  it('uses cadmium fill #a16207 when isCadmium is true', async () => {
     const { generateShapeBadgeSvg } = await import('../src/lib/visualization/shape_badge.ts');
 
     const svgCadmium = generateShapeBadgeSvg('6', 'circle', true);
-    assert.ok(svgCadmium.includes('fill="#f59e0b"'));
+    assert.ok(svgCadmium.includes('fill="#a16207"'));
     assert.ok(svgCadmium.includes('<circle'), 'Container circle should be a circle');
     assert.ok(svgCadmium.includes('<polygon'), 'Inner 6 should be a polygon');
   });
@@ -69,5 +69,12 @@ describe('Shape Badge Generator (Task 4)', () => {
 
     const trap = generateShapeBadgeSvg('3', 'trapezoid');
     assert.ok(trap.includes('<polygon'), 'Trapezoid container badge renders polygon, not square rect');
+
+    const arbTri = generateShapeBadgeSvg('circle', 'arbitrary_triangle');
+    assert.ok(arbTri.includes('<polygon'), 'Arbitrary triangle container renders polygon, not square rect');
+    assert.ok(!arbTri.includes('<rect'), 'Arbitrary triangle must not fall back to a square rect');
+
+    const ellipseInner = generateShapeBadgeSvg('ellipse', '4');
+    assert.ok(ellipseInner.includes('<ellipse'), 'Ellipse inner shape renders <ellipse> element');
   });
 });

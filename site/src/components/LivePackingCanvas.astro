@@ -10,7 +10,7 @@
     <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none z-10">
       <!-- Status pill -->
       <div class="flex items-center gap-1.5 bg-surface-elevated/90 backdrop-blur-sm px-2.5 py-1 rounded-md border border-hairline text-xs font-mono text-ink-secondary truncate min-w-0">
-        <span id="canvas-status-dot" class="w-1.5 h-1.5 rounded-sm bg-slate-500 shrink-0"></span>
+        <span id="canvas-status-dot" aria-hidden="true" class="w-1.5 h-1.5 rounded-sm bg-ink-muted shrink-0"></span>
         <span id="canvas-status-label" class="truncate">Worker Idle</span>
       </div>
 
@@ -67,19 +67,25 @@
   const inspectBanner = document.getElementById('canvas-inspect-banner');
   const resumeLiveBtn = document.getElementById('btn-resume-live');
   const ctx = canvas?.getContext('2d');
-  const LOGICAL_SIZE = 400;
-  const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
-  if (canvas && ctx) {
-    canvas.width = LOGICAL_SIZE * dpr;
-    canvas.height = LOGICAL_SIZE * dpr;
+  let logicalSize = 400;
+  function syncCanvasSize() {
+    if (!canvas || !ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const measured = Math.round(Math.min(rect.width || 400, rect.height || 400));
+    logicalSize = measured > 100 ? measured : 400;
+    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    canvas.width = logicalSize * dpr;
+    canvas.height = logicalSize * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+  syncCanvasSize();
   const supportsWasmWorkers = typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined';
 
   let currentInnerToken: string | number = '3';
   let currentContainerToken: string | number = 'CIRCLE';
   let isInspecting = false;
   let lastLiveDetail: any = null;
+  let lastRenderedDetail: any = null;
 
   resumeLiveBtn?.addEventListener('click', () => {
     isInspecting = false;
@@ -111,15 +117,15 @@
 
   function drawEmptyCanvas() {
     if (!ctx || !canvas) return;
-    const w = LOGICAL_SIZE;
-    const h = LOGICAL_SIZE;
+    const w = logicalSize;
+    const h = logicalSize;
     ctx.clearRect(0, 0, w, h);
 
-    // Drafting coordinate grid lines in rgba(17, 19, 21, 0.06)
+    // Drafting coordinate grid lines in rgba(15, 23, 42, 0.06)
     drawDraftingGrid(w, h);
 
-    // Origin crosshairs in rgba(17, 19, 21, 0.18)
-    ctx.strokeStyle = 'rgba(17, 19, 21, 0.18)';
+    // Origin crosshairs in rgba(15, 23, 42, 0.16)
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h / 2);
@@ -133,7 +139,7 @@
 
     // Corner crosshairs / precision ticks
     const tickLen = 8;
-    ctx.strokeStyle = 'rgba(17, 19, 21, 0.35)';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.30)';
     ctx.lineWidth = 1;
     // Top-left
     ctx.beginPath();
@@ -150,20 +156,20 @@
     ctx.moveTo(w - 20, h - 20); ctx.lineTo(w - 20, h - 20 - tickLen);
     ctx.stroke();
 
-    // Centered placeholder text in IBM Plex Mono font
-    ctx.fillStyle = '#94a3b8';
+    // Centered placeholder text in IBM Plex Mono font (Option A ink-secondary #475569)
+    ctx.fillStyle = '#475569';
     ctx.font = '12px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
     if (!supportsWasmWorkers) {
       if (statusLabel) statusLabel.textContent = 'Unsupported Browser';
       ctx.fillText('BROWSER UNSUPPORTED', w / 2, h / 2 - 10);
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#475569';
       ctx.font = '11px "IBM Plex Mono", monospace';
       ctx.fillText('Web Workers and WebAssembly are required', w / 2, h / 2 + 12);
       return;
     }
     ctx.fillText('STANDBY // OSCILLOSCOPE IDLE', w / 2, h / 2 - 10);
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#475569';
     ctx.font = '11px "IBM Plex Mono", monospace';
     ctx.fillText('Start cruncher to stream packing states', w / 2, h / 2 + 12);
   }
@@ -171,6 +177,8 @@
   drawEmptyCanvas();
 
   function renderPackingState(detail: any) {
+    if (!detail || typeof detail !== 'object') return;
+    lastRenderedDetail = detail;
     const { problem, n, s, container_s, coordinates, inner_token, container_token, status, is_inspect } = detail;
 
     if (inner_token) currentInnerToken = inner_token;
@@ -193,12 +201,12 @@
 
     if (!ctx || !canvas) return;
 
-    const w = LOGICAL_SIZE;
-    const h = LOGICAL_SIZE;
+    const w = logicalSize;
+    const h = logicalSize;
 
     ctx.clearRect(0, 0, w, h);
 
-    // Drafting coordinate grid lines in rgba(17, 19, 21, 0.06)
+    // Drafting coordinate grid lines in rgba(15, 23, 42, 0.06)
     drawDraftingGrid(w, h);
 
     // Determine actual geometric container scale factor S
@@ -241,8 +249,9 @@
     }
     const shapes: PreparedShape[] = [];
 
-    if (coordinates && coordinates.length >= 3 && N > 0) {
-      for (let i = 0; i < N; i++) {
+    if (Array.isArray(coordinates) && coordinates.length >= 3 && N > 0) {
+      const safeCount = Math.min(N, Math.floor(coordinates.length / 3));
+      for (let i = 0; i < safeCount; i++) {
         const rawX = coordinates[i * 3] || 0;
         const rawY = coordinates[i * 3 + 1] || 0;
         const rawAngle = coordinates[i * 3 + 2] || 0;
@@ -319,8 +328,8 @@
     ctx.lineTo(originX, h);
     ctx.stroke();
 
-    // Draw container boundary
-    ctx.strokeStyle = '#38bdf8';
+    // Draw container boundary (Option A blueprint #1d4ed8)
+    ctx.strokeStyle = '#1d4ed8';
     ctx.lineWidth = 2.0;
 
     if (isContainerCircle) {
@@ -362,12 +371,12 @@
 
     // Draw inner shapes or placeholder HUD
     if (!coordinates || coordinates.length < 3 || shapes.length === 0) {
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#475569';
       ctx.font = '12px "IBM Plex Mono", monospace';
       ctx.textAlign = 'center';
       const shapeDesc = `${n || ''} ${currentInnerToken} in ${currentContainerToken}`;
       ctx.fillText(`OPTIMIZING: ${shapeDesc}`, w / 2, h / 2 - 8);
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#475569';
       ctx.font = '10px "IBM Plex Mono", monospace';
       ctx.fillText('Searching configuration space...', w / 2, h / 2 + 14);
     } else {
@@ -400,9 +409,20 @@
     }
   }
 
+  if (typeof ResizeObserver !== 'undefined' && canvas?.parentElement) {
+    const ro = new ResizeObserver(() => {
+      syncCanvasSize();
+      if (lastRenderedDetail) renderPackingState(lastRenderedDetail);
+      else drawEmptyCanvas();
+    });
+    ro.observe(canvas.parentElement);
+    window.addEventListener('pagehide', () => ro.disconnect());
+  }
+
   window.addEventListener('update-live-packing', (e: Event) => {
     const customEvent = e as CustomEvent;
-    const detail = customEvent.detail;
+    const detail = customEvent?.detail;
+    if (!detail || typeof detail !== 'object') return;
 
     if (detail.is_inspect) {
       isInspecting = true;

@@ -48,8 +48,11 @@ describe('Results Explorer & Geometric Badges Table (Task 4)', () => {
     // Live status & summary/tab counter IDs
     for (const id of [
       'results-live-status',
+      'results-index-error',
       'results-summary-new-bests',
+      'results-summary-first-solves',
       'results-summary-matches',
+      'results-summary-with-coords',
       'results-summary-attempted',
       'total-problem-count',
       'tab-count-all',
@@ -57,6 +60,17 @@ describe('Results Explorer & Geometric Badges Table (Task 4)', () => {
       'tab-count-optimal',
       'tab-count-priority',
       'tab-count-frontier',
+      'opt-attempted-yes',
+      'opt-attempted-first-solve',
+      'opt-attempted-matches',
+      'opt-attempted-with-coords',
+      'opt-attempted-worse',
+      'opt-attempted-no',
+      'opt-status-best-known',
+      'opt-status-trivial',
+      'opt-status-unattempted',
+      'opt-status-frontier',
+      'opt-status-unsupported',
     ]) {
       assert.ok(content.includes(`id="${id}"`), `results.astro includes #${id}`);
     }

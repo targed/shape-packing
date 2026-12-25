@@ -7,7 +7,7 @@ import {
 } from '../visualization/render_packing';
 import { setupPackingExportButtons } from '../visualization/packing_export';
 
-interface ProblemDetail {
+export interface ProblemDetail {
   id: string;
   inner_token: string;
   container_token: string;
@@ -15,10 +15,21 @@ interface ProblemDetail {
   best_s: number | null;
   reference_s: number | null;
   status: string;
+  benchmark_type?: string | null;
+  comparison_status?: string | null;
   tier?: string;
   total_attempts?: number;
+  closeness_pct?: number | null;
+  density?: number | null;
+  lower_bound_s?: number | null;
+  source_note?: string | null;
+  source_url?: string | null;
+  worker_username?: string | null;
+  verified_at?: string | null;
   coordinates?: number[] | null;
 }
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function getBasePath(): string {
   const root = document.getElementById('problem-viewer-root');
@@ -34,6 +45,27 @@ function toFamilySlug(innerToken: string, containerToken: string): string {
 function setText(id: string, value: string): void {
   const el = document.getElementById(id);
   if (el) el.textContent = value;
+}
+
+export function isSafeHttpUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  return url.startsWith('https://') || url.startsWith('http://');
+}
+
+function renderSvgSafely(container: HTMLElement, svgHtml: string): boolean {
+  if (typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(svgHtml, 'image/svg+xml');
+    const root = doc.documentElement;
+    if (root && root.nodeName.toLowerCase() === 'svg') {
+      container.replaceChildren(document.importNode(root, true));
+      return true;
+    }
+  }
+  const fallback = document.createElementNS(SVG_NS, 'svg');
+  fallback.setAttribute('width', '20');
+  fallback.setAttribute('height', '20');
+  container.replaceChildren(fallback);
+  return false;
 }
 
 let cachedStaticProblems: Record<string, ProblemDetail> | null = null;
@@ -58,18 +90,29 @@ export function normalizeProblemId(rawId: string): string {
   return trimmed;
 }
 
-function formatProblemStatus(status: string): string {
+export function formatBenchmarkType(status: string | null | undefined): string {
   const s = String(status || '').trim().toLowerCase();
-  if (s === 'new_best') return 'NEW BEST';
   if (s === 'proved_optimal') return 'Proved Optimal';
-  if (s === 'matches_best_known') return 'Matches Record';
-  if (s === 'best_known') return 'Best Known';
-  if (s === 'worse_than_best_known') return 'Attempted';
-  if (s === 'no_best_known' || s === 'frontier_best') return 'Solved';
+  if (s === 'best_known') return 'Published Ref';
+  if (s === 'trivial') return 'Trivial';
+  if (s === 'frontier') return 'Frontier';
+  if (s === 'unsupported') return 'Unsupported';
+  return 'No Published Ref';
+}
+
+export function formatComparisonStatus(status: string | null | undefined): string {
+  const s = String(status || '').trim().toLowerCase();
+  if (s === 'new_best') return 'Tighter Bound';
+  if (s === 'proved_optimal') return 'Proved Optimal';
+  if (s === 'matches_best_known') return 'Matches Ref';
+  if (s === 'best_known') return 'Published Ref';
+  if (s === 'worse_than_best_known') return 'Searched';
+  if (s === 'metric_inversion_skipped') return 'Needs Re-verify';
+  if (s === 'first_solve' || s === 'no_best_known' || s === 'frontier_best') return 'First Solve';
   if (s === 'frontier') return 'Frontier';
   if (s === 'trivial') return 'Trivial';
-  if (s === 'unattempted') return 'Unattempted';
-  return s ? s.replace(/_/g, ' ') : 'Unattempted';
+  if (s === 'unattempted') return 'Not Searched';
+  return s ? s.replace(/_/g, ' ') : 'Not Searched';
 }
 
 function setStageMessage(message: string): void {
@@ -115,22 +158,60 @@ function showUnavailableState(message: string): void {
 function renderProblemDetail(prob: ProblemDetail): void {
   const base = getBasePath();
   const slug = toFamilySlug(prob.inner_token, prob.container_token);
+  const benchmarkType = prob.benchmark_type || prob.status || 'unattempted';
+  const isOptimal = String(benchmarkType).trim().toLowerCase() === 'proved_optimal';
+  const solverStatus = prob.comparison_status || prob.status || 'unattempted';
 
   setText('pv-title', `${prob.id}`);
   setText('pv-subtitle', `${prob.n} x ${prob.inner_token} in ${prob.container_token}`);
   setText('pv-n', String(prob.n));
-  setText('pv-status', formatProblemStatus(prob.status || 'unattempted'));
+  setText('pv-benchmark-type', formatBenchmarkType(benchmarkType));
+  setText('pv-status', formatComparisonStatus(solverStatus));
   setText('pv-tier', prob.tier || 'benchmark');
   setText('pv-attempts', (prob.total_attempts ?? 0).toLocaleString());
   setText('pv-best-s', typeof prob.best_s === 'number' ? prob.best_s.toFixed(6) : '--');
   setText('pv-ref-s', typeof prob.reference_s === 'number' ? prob.reference_s.toFixed(6) : '--');
+
+  const computedCloseness =
+    typeof prob.closeness_pct === 'number' && Number.isFinite(prob.closeness_pct)
+      ? prob.closeness_pct
+      : typeof prob.best_s === 'number' && typeof prob.reference_s === 'number' && prob.best_s > 0
+        ? (prob.reference_s / prob.best_s) * 100.0
+        : null;
+  setText('pv-closeness', computedCloseness !== null ? `${computedCloseness.toFixed(2)}%` : '--');
+  setText('pv-density', typeof prob.density === 'number' && Number.isFinite(prob.density) ? `${(prob.density * 100).toFixed(2)}%` : '--');
+  setText('pv-lower-bound', typeof prob.lower_bound_s === 'number' && Number.isFinite(prob.lower_bound_s) ? prob.lower_bound_s.toFixed(6) : '--');
+  setText('pv-worker', prob.worker_username ? String(prob.worker_username) : '--');
+  setText('pv-verified-at', prob.verified_at ? String(prob.verified_at) : '--');
+
+  const sourceRow = document.getElementById('pv-source-row');
+  const sourceNoteEl = document.getElementById('pv-source-note');
+  const sourceUrlEl = document.getElementById('pv-source-url') as HTMLAnchorElement | null;
+  const hasNote = Boolean(prob.source_note && String(prob.source_note).trim());
+  const hasSafeUrl = isSafeHttpUrl(prob.source_url);
+  if (sourceRow) {
+    sourceRow.classList.toggle('hidden', !hasNote && !hasSafeUrl);
+  }
+  if (sourceNoteEl) {
+    sourceNoteEl.textContent = hasNote ? String(prob.source_note).trim() : '';
+    sourceNoteEl.classList.toggle('hidden', !hasNote);
+  }
+  if (sourceUrlEl) {
+    if (hasSafeUrl) {
+      sourceUrlEl.href = String(prob.source_url);
+      sourceUrlEl.classList.remove('hidden');
+    } else {
+      sourceUrlEl.href = '#';
+      sourceUrlEl.classList.add('hidden');
+    }
+  }
 
   const deltaEl = document.getElementById('pv-delta');
   if (deltaEl) {
     if (typeof prob.best_s === 'number' && typeof prob.reference_s === 'number') {
       const diff = prob.best_s - prob.reference_s;
       deltaEl.textContent = diff <= 0 ? diff.toFixed(6) : `+${diff.toFixed(6)}`;
-      deltaEl.className = diff < -1e-6 ? 'font-mono text-sm font-bold text-verify' : 'font-mono text-sm font-semibold text-ink-secondary';
+      deltaEl.className = diff < -1e-5 ? 'font-mono text-sm font-bold text-verify' : 'font-mono text-sm font-semibold text-ink-secondary';
     } else {
       deltaEl.textContent = '--';
       deltaEl.className = 'font-mono text-sm font-semibold text-ink-muted';
@@ -145,7 +226,7 @@ function renderProblemDetail(prob: ProblemDetail): void {
 
   const contributeLink = document.getElementById('pv-contribute-link') as HTMLAnchorElement | null;
   if (contributeLink) {
-    contributeLink.href = `${base}/contribute?family=${encodeURIComponent(slug)}`;
+    contributeLink.href = `${base}/contribute?family=${encodeURIComponent(slug)}&n=${encodeURIComponent(String(prob.n))}`;
   }
 
   const submitLink = document.getElementById('pv-submit-link') as HTMLAnchorElement | null;
@@ -169,8 +250,19 @@ function renderProblemDetail(prob: ProblemDetail): void {
       values: prob.coordinates,
     };
     const rendered = renderSolutionSvgHtml(solPayload);
-    if (stage && rendered) {
-      stage.innerHTML = rendered.svgHtml;
+    if (!rendered) {
+      if (stage) {
+        setStageMessage('Unable to render packing geometry for this instance.');
+      }
+      setText('pv-span', '--');
+      if (exportSvgBtn) exportSvgBtn.disabled = true;
+      if (exportJsonBtn) exportJsonBtn.disabled = true;
+      if (copyTableBtn) copyTableBtn.disabled = true;
+      return;
+    }
+
+    if (stage) {
+      renderSvgSafely(stage, rendered.svgHtml);
       setText('pv-span', `${rendered.spanX.toFixed(4)} x ${rendered.spanY.toFixed(4)}`);
     }
     if (exportSvgBtn) {
@@ -184,7 +276,8 @@ function renderProblemDetail(prob: ProblemDetail): void {
     }
     if (copyTableBtn) {
       copyTableBtn.disabled = false;
-      const rows = [`# ${prob.id} s=${prob.best_s.toFixed(5)}+ (${prob.best_s.toFixed(12)})`];
+      const metricSuffix = isOptimal ? '' : '+';
+      const rows = [`# ${prob.id} s=${prob.best_s.toFixed(5)}${metricSuffix} (${prob.best_s.toFixed(12)})`];
       const step = prob.coordinates.length >= prob.n * 3 ? 3 : 2;
       for (let i = 0; i < prob.n; i++) {
         const x = prob.coordinates[i * step] ?? 0;
@@ -202,6 +295,9 @@ function renderProblemDetail(prob: ProblemDetail): void {
           }, 1500);
         } catch {
           copyTableBtn.textContent = 'Copy Failed';
+          window.setTimeout(() => {
+            copyTableBtn.textContent = 'Copy Table';
+          }, 1500);
         }
       };
     }
@@ -256,13 +352,12 @@ export async function initProblemViewer(): Promise<void> {
   if (statusBanner) statusBanner.textContent = 'Loading from coordinator...';
 
   const baseUrl = getDefaultCoordinatorUrl();
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 12000);
   try {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 12000);
     const res = await fetch(`${baseUrl}/api/v1/problems/${encodeURIComponent(canonicalId)}`, {
       signal: controller.signal,
     });
-    window.clearTimeout(timer);
 
     if (!res.ok) {
       const staticProb = await lookupStaticProblem(problemId);
@@ -288,7 +383,11 @@ export async function initProblemViewer(): Promise<void> {
     const msg = err instanceof Error ? err.message : String(err);
     if (statusBanner) statusBanner.textContent = `Coordinator unreachable (${msg})`;
     showUnavailableState(`Coordinator unreachable (${msg}) and no offline snapshot was found for ${canonicalId}.`);
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
-initProblemViewer();
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.getElementById('problem-viewer-root')) {
+  void initProblemViewer();
+}

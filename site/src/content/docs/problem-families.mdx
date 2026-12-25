@@ -6,7 +6,7 @@ order: 4
 
 # Problem Families Catalog
 
-The benchmark suit classifies packing configurations by their inner shape ($k_i$) and container shape ($k_c$).
+The benchmark suite classifies packing configurations by their inner shape (`k_i`) and container shape (`k_c`).
 
 ## Shape Tokens
 
@@ -16,11 +16,21 @@ The benchmark suit classifies packing configurations by their inner shape ($k_i$
 | `squ` / `4` | Square | 4-sided regular polygon |
 | `pen` / `5` | Regular Pentagon | 5-sided regular polygon |
 | `hex` / `6` | Regular Hexagon | 6-sided regular polygon |
+| `7` | Regular Heptagon | 7-sided regular polygon |
 | `oct` / `8` | Regular Octagon | 8-sided regular polygon |
-| `cir` / `CIRCLE` | Circle | Smooth boundary |
+| `9` | Regular Nonagon | 9-sided regular polygon |
+| `10` | Regular Decagon | 10-sided regular polygon |
+| `cir` / `CIRCLE` | Circle | Smooth circular boundary |
+| `SEMICIRCLE` | Semicircle | Half-circle bounded by a flat diameter edge |
+| `QUADRANT` | Quadrant | Quarter-circle bounded by two perpendicular radii |
 | `dom` / `DOMINO` | Domino | 2x1 rectangle |
 | `L` | L-tromino | 3-square L shape |
-| `tan` / `TAN` | Tan (7-iamond) | 7-triangle polyiamond |
+| `tan` / `TAN` | Tan | 3-vertex isosceles right triangle (tangram tan) |
+| `RHOMBUS` | Rhombus | Equilateral quadrilateral |
+| `PARALLELOGRAM` | Parallelogram | Quadrilateral with two pairs of parallel sides |
+| `TRAPEZOID` | Trapezoid | Quadrilateral with at least one pair of parallel sides |
+| `ELLIPSE` | Ellipse | Smooth closed curve with semi-major and semi-minor axes |
+| `ARBITRARY_TRIANGLE` | Arbitrary Triangle | General non-equilateral triangle |
 
 ## Problem Naming Format
 
@@ -29,4 +39,4 @@ Problems are specified in the format `<N>_<inner_shape>_in_<container_shape>`.
 For example:
 - `10_3_in_3`: Packing 10 equilateral triangles into an equilateral triangle container.
 - `5_4_in_6`: Packing 5 squares into a regular hexagon container.
-- `7_cir_in_cir`: Packing 7 circles into a circle container.
+- `7_CIRCLE_in_CIRCLE`: Packing 7 circles into a circle container.

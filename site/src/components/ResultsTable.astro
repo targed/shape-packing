@@ -5,6 +5,7 @@ import { parseShapeToken } from '../lib/visualization/render_packing';
 interface Problem {
   id: string;
   problem_family: string;
+  family_name?: string;
   N: number;
   inner_shape?: string;
   container_shape?: string;
@@ -27,6 +28,7 @@ interface Problem {
   tier?: string;
   source_url?: string;
   source_note?: string;
+  has_coords?: boolean;
   solution?: any;
 }
 
@@ -34,6 +36,49 @@ interface Props {
   problems: Problem[];
   limit?: number;
   clientPaginated?: boolean;
+}
+
+function isSafeHttpUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  return url.startsWith('https://') || url.startsWith('http://');
+}
+
+function getBenchmarkBadge(status: string): { label: string; className: string } {
+  const s = String(status || '').trim().toLowerCase();
+  if (s === 'proved_optimal') {
+    return {
+      label: 'Proved Optimal',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30',
+    };
+  }
+  if (s === 'best_known') {
+    return {
+      label: 'Published Ref',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30',
+    };
+  }
+  if (s === 'trivial') {
+    return {
+      label: 'Trivial',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-elevated text-ink-muted border border-hairline',
+    };
+  }
+  if (s === 'frontier') {
+    return {
+      label: 'Frontier',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-frontier/10 text-frontier border border-frontier/30',
+    };
+  }
+  if (s === 'unsupported') {
+    return {
+      label: 'Unsupported',
+      className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-surface-elevated text-ink-muted border border-hairline',
+    };
+  }
+  return {
+    label: 'No Published Ref',
+    className: 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-ink-muted border border-hairline',
+  };
 }
 
 const { problems, limit, clientPaginated = false } = Astro.props;
@@ -44,7 +89,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
 <div class="w-full space-y-4">
-  <div class="overflow-x-auto border-y border-hairline bg-surface">
+  <div class="overflow-x-auto border border-hairline rounded-lg bg-surface">
     <table class="w-full text-left text-sm text-ink-secondary" data-base={base} data-index-url={clientPaginated ? `${base}/results-index.json` : undefined}>
       <thead class="bg-surface-elevated/60 text-xs uppercase text-ink-muted border-b border-hairline tracking-wider">
         <tr>
@@ -55,7 +100,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <span class="sort-indicator text-[10px] text-ink-muted" aria-hidden="true"></span>
             </button>
           </th>
-          <th scope="col" class="px-4 py-3.5 font-semibold text-center">Benchmark Status</th>
+          <th scope="col" class="px-4 py-3.5 font-semibold text-center">Benchmark Type</th>
           <th scope="col" class="px-4 py-3.5 font-semibold text-right" aria-sort="none">
             <button type="button" class="sort-col-btn inline-flex items-center justify-end gap-1 cursor-pointer hover:text-ink transition-colors uppercase tracking-wider ml-auto" data-sort-key="known">
               <span>Previous Best</span>
@@ -84,24 +129,42 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           const isCadmium = p.comparison_status === 'NEW_BEST';
           const badgeSvg = generateShapeBadgeSvg(innerToken, containerToken, isCadmium);
           const problemId = `${p.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`;
+          const hasCoords = Boolean(
+            typeof p.has_coords === 'boolean'
+              ? p.has_coords
+              : p.solution && Array.isArray(p.solution.values) && p.solution.values.length > 0
+          );
+          const benchBadge = getBenchmarkBadge(p.status);
+          const comp = p.comparison_status || 'unattempted';
+          const isFirstSolve =
+            comp === 'first_solve' ||
+            ((comp === 'no_best_known' || comp === 'frontier_best') && p.attempted && p.our_best_metric !== null && p.our_best_metric !== undefined);
+          const isKnownComp =
+            comp === 'NEW_BEST' ||
+            comp === 'matches_best_known' ||
+            comp === 'worse_than_best_known' ||
+            comp === 'metric_inversion_skipped' ||
+            comp === 'unattempted' ||
+            isFirstSolve;
 
           return (
             <tr
-              class={`hover:bg-surface-elevated/40 transition-colors group ${isCadmium ? 'bg-cadmium/5' : ''}`}
+              class={`hover:bg-surface-hover/50 transition-colors group ${isCadmium ? 'bg-cadmium/5' : ''}`}
               data-problem-id={problemId}
               data-family={p.problem_family}
               data-status={p.status}
               data-tier={p.tier || 'benchmark'}
               data-attempted={p.attempted ? 'yes' : 'no'}
-              data-comparison={p.comparison_status}
+              data-comparison={comp}
+              data-has-coords={hasCoords ? 'yes' : 'no'}
               data-priority={p.priority_rank && p.priority_rank <= 25 ? 'yes' : 'no'}
-              data-search={`${p.problem_family} N=${p.N} ${p.status} ${p.tier || 'benchmark'} ${p.comparison_status} ${p.known_value ?? ''} ${p.our_best_metric ?? ''}`.toLowerCase()}
+              data-search={`${problemId} ${p.problem_family} ${p.family_name || ''} N=${p.N} ${p.status} ${p.tier || 'benchmark'} ${comp} ${p.source_note || ''} ${p.known_value ?? ''} ${p.our_best_metric ?? ''}`.toLowerCase()}
             >
               <!-- Family with Mini SVG Shape Badge -->
               <td class="px-4 py-3 font-sans font-medium text-ink">
                 <div class="flex items-center gap-2.5">
                   <div class="w-5 h-5 shrink-0 flex items-center justify-center" set:html={badgeSvg} />
-                  <a href={`${base}/family/${p.problem_family}`} class="hover:text-blueprint transition-colors inline-flex items-center min-h-[24px] gap-1 font-medium text-ink">
+                  <a href={`${base}/family/${encodeURIComponent(p.problem_family)}`} class="hover:text-blueprint transition-colors inline-flex items-center min-h-[24px] gap-1 font-medium text-ink">
                     <span>{p.problem_family}</span>
                     <svg class="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-blueprint" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -113,7 +176,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <!-- N -->
               <td class="px-3 py-3 text-center font-mono font-semibold text-ink tabular-nums">
                 <a
-                  href={`${base}/problem?id=${encodeURIComponent(`${p.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`)}`}
+                  href={`${base}/problem?id=${encodeURIComponent(problemId)}`}
                   class="inline-flex items-center min-h-[24px] hover:text-blueprint underline underline-offset-2 decoration-hairline hover:decoration-blueprint"
                   title="Inspect problem geometry and live status"
                 >
@@ -121,33 +184,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                 </a>
               </td>
 
-              <!-- Benchmark Status -->
+              <!-- Benchmark Type -->
               <td class="px-4 py-3 text-center font-sans">
-                {p.status === 'proved_optimal' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30">
-                    Proved Optimal
-                  </span>
-                )}
-                {p.status === 'best_known' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30">
-                    Best Known
-                  </span>
-                )}
-                {p.status === 'trivial' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-surface-elevated text-ink-muted border border-hairline">
-                    Trivial
-                  </span>
-                )}
-                {p.status === 'frontier' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-surface-elevated text-ink-secondary border border-hairline">
-                    Frontier
-                  </span>
-                )}
-                {p.status !== 'proved_optimal' && p.status !== 'best_known' && p.status !== 'trivial' && p.status !== 'frontier' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-cadmium/10 text-cadmium border border-cadmium/30">
-                    {p.status}
-                  </span>
-                )}
+                <span class={benchBadge.className}>
+                  {benchBadge.label}
+                </span>
               </td>
 
               <!-- Known Ref -->
@@ -163,7 +204,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <td class="px-4 py-3 text-right font-mono tabular-nums" data-live-cell="best_s">
                 {p.our_best_metric !== null && p.our_best_metric !== undefined ? (
                   <div class="flex flex-col items-end">
-                    <span class={p.comparison_status === 'NEW_BEST' ? 'text-cadmium font-bold' : p.comparison_status === 'matches_best_known' ? 'text-verify font-semibold' : 'text-blueprint'}>
+                    <span class={comp === 'NEW_BEST' ? 'text-cadmium font-bold' : comp === 'matches_best_known' ? 'text-verify font-semibold' : 'text-blueprint'}>
                       s = {p.our_best_metric.toFixed(5)}
                     </span>
                     {p.our_best_s && (
@@ -177,40 +218,50 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
               <!-- Solver Result & Gap -->
               <td class="px-4 py-3 text-center font-sans" data-live-cell="status">
-                {p.comparison_status === 'NEW_BEST' && (
+                {comp === 'NEW_BEST' && (
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[10px] font-bold bg-cadmium/15 text-cadmium border border-cadmium/40">
-                      NEW BEST
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-cadmium/15 text-cadmium border border-cadmium/40">
+                      Tighter Bound
                     </span>
                     <span class="text-[10px] font-mono text-cadmium tabular-nums">{p.diff !== null ? p.diff.toFixed(5) : ''}</span>
                   </div>
                 )}
-                {p.comparison_status === 'matches_best_known' && (
+                {comp === 'matches_best_known' && (
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30">
-                      Matches Previous Best
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30">
+                      Matches Ref
                     </span>
                     <span class="text-[10px] font-mono text-ink-muted tabular-nums">100.0% match</span>
                   </div>
                 )}
-                {p.comparison_status === 'worse_than_best_known' && (
+                {comp === 'worse_than_best_known' && (
                   <div class="flex flex-col items-center gap-0.5">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-medium bg-surface-elevated text-ink-secondary border border-hairline">
-                      Attempted
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-ink-secondary border border-hairline">
+                      Searched
                     </span>
                     <span class="text-[10px] font-mono text-blueprint tabular-nums">
-                      {p.diff !== null ? `+${p.diff.toFixed(5)}` : ''} ({p.closeness_pct ? `${p.closeness_pct.toFixed(1)}%` : ''})
+                      {p.diff !== null ? `+${p.diff.toFixed(5)}` : ''} {p.closeness_pct ? `(${p.closeness_pct.toFixed(1)}%)` : ''}
                     </span>
                   </div>
                 )}
-                {p.comparison_status === 'unattempted' && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-medium bg-canvas text-ink-muted border border-hairline">
-                    Unattempted
+                {comp === 'metric_inversion_skipped' && (
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-ink-muted border border-hairline">
+                    Needs Re-verify
                   </span>
                 )}
-                {(p.comparison_status === 'no_best_known' || p.comparison_status === 'frontier_best') && p.attempted && (
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30">
-                    Solved
+                {isFirstSolve && (
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30">
+                    First Solve
+                  </span>
+                )}
+                {comp === 'unattempted' && (
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-canvas text-ink-muted border border-hairline">
+                    Not Searched
+                  </span>
+                )}
+                {!isKnownComp && (
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-surface-elevated text-ink-muted border border-hairline">
+                    {p.attempted ? 'Searched' : 'Not Searched'}
                   </span>
                 )}
               </td>
@@ -218,17 +269,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               <!-- Visual Plate / Source Link -->
               <td class="px-4 py-3 text-right font-sans">
                 <div class="flex items-center justify-end gap-2">
-                  {p.solution && (
+                  {hasCoords && (
                     <button
                       type="button"
-                      class="solution-popover-trigger compact-btn min-h-[28px] inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-[10px] font-mono font-medium text-blueprint bg-blueprint/10 border border-blueprint/30 hover:bg-blueprint/20 transition-colors cursor-pointer [&>*]:pointer-events-none"
+                      class="solution-popover-trigger compact-btn min-h-[28px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-blueprint bg-blueprint/10 border border-blueprint/30 hover:bg-blueprint/20 transition-colors cursor-pointer [&>*]:pointer-events-none"
                       data-problem-id={problemId}
                       data-has-solution="yes"
                       data-family={p.problem_family}
                       data-n={p.N}
                       data-status={p.status}
-                      data-comparison={p.comparison_status}
-                      data-metric={p.our_best_metric ?? p.solution.final_metric ?? p.solution.S ?? ''}
+                      data-comparison={comp}
+                      data-metric={p.our_best_metric ?? p.solution?.final_metric ?? p.solution?.S ?? ''}
                       aria-label={`Preview solution plate for ${p.problem_family} N=${p.N}`}
                     >
                       <svg class="w-3 h-3 text-blueprint" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -240,12 +291,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                   )}
                   <a
                     href={`${base}/problem?id=${encodeURIComponent(problemId)}`}
-                    class="compact-btn min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-sm text-[10px] font-mono font-medium text-ink bg-surface-elevated border border-hairline hover:bg-surface-hover transition-colors"
+                    class="compact-btn min-h-[28px] inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-mono font-medium text-ink-secondary bg-surface-elevated border border-hairline hover:bg-surface-hover hover:text-ink transition-colors"
                     title={`Inspect ${p.problem_family} N=${p.N}`}
                   >
                     Inspect
                   </a>
-                  {p.source_url ? (
+                  {isSafeHttpUrl(p.source_url) ? (
                     <a
                       href={p.source_url}
                       target="_blank"
@@ -269,7 +320,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
             <button
               id="empty-reset-filters"
               type="button"
-              class="ml-2 px-3 py-1.5 rounded-sm bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink cursor-pointer"
+              class="ml-2 px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink cursor-pointer"
             >
               Reset all filters
             </button>
@@ -289,18 +340,18 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   data-base={base}
   class="hidden fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-sm p-4"
 >
-  <div class="w-full max-w-sm bg-surface border border-hairline p-4 space-y-3 text-left">
+  <div class="w-full max-w-sm bg-surface border border-hairline rounded-xl p-4 space-y-3 text-left">
     <div class="flex items-center justify-between gap-2 border-b border-hairline pb-2.5">
       <div class="flex items-center gap-1.5 min-w-0">
         <span id="popover-badge-icon" class="w-4 h-4 shrink-0 flex items-center justify-center"></span>
         <span id="popover-title" class="font-mono text-xs text-ink font-semibold truncate"></span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <span id="popover-status-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-sm font-semibold shrink-0"></span>
+        <span id="popover-status-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold shrink-0"></span>
         <button
           type="button"
           id="modal-close-preview"
-          class="px-2 py-1 rounded-sm bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink font-mono text-[11px] cursor-pointer transition-colors"
+          class="px-2 py-1 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink font-mono text-[11px] cursor-pointer transition-colors"
           aria-label="Close plate preview"
         >
           Close
@@ -308,7 +359,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       </div>
     </div>
 
-    <div class="w-full aspect-square relative flex items-center justify-center bg-surface border border-hairline p-2 overflow-hidden">
+    <div class="w-full aspect-square relative flex items-center justify-center bg-canvas border border-hairline rounded-lg p-2 overflow-hidden">
       <div class="absolute top-1.5 left-2 pointer-events-none font-mono text-[9px] text-ink-muted tracking-wider select-none z-10">
         (0, 0)
       </div>
@@ -335,18 +386,20 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 </div>
 
 <script>
+  import { getDefaultCoordinatorUrl } from '../lib/api';
   import { renderSolutionSvgHtml, inverseFriedmanMetric } from '../lib/visualization/render_packing';
   import { parseFamilySlug, generateShapeBadgeSvg } from '../lib/visualization/shape_badge';
 
-  interface StaticProblemRecord {
+  interface ProblemRecord {
     id: string;
     n: number;
     inner_token: string;
     container_token: string;
     best_s?: number | null;
-    coordinates?: number[];
+    coordinates?: number[] | null;
   }
 
+  const SVG_NS = 'http://www.w3.org/2000/svg';
   const modal = document.getElementById('solution-preview-modal');
   const closeBtn = document.getElementById('modal-close-preview') as HTMLButtonElement | null;
   const inspectLink = document.getElementById('modal-inspect-link') as HTMLAnchorElement | null;
@@ -357,17 +410,53 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const popoverMetric = document.getElementById('popover-metric');
   const popoverBadgeIcon = document.getElementById('popover-badge-icon');
 
-  let staticProblemsCache: Record<string, StaticProblemRecord> | null = null;
-  let staticProblemsPromise: Promise<Record<string, StaticProblemRecord>> | null = null;
+  let staticProblemsCache: Record<string, ProblemRecord> | null = null;
+  let staticProblemsPromise: Promise<Record<string, ProblemRecord>> | null = null;
   let lastFocusedTrigger: HTMLElement | null = null;
+  let activePreviewRequestId = 0;
 
-  async function loadStaticProblems(basePath: string): Promise<Record<string, StaticProblemRecord>> {
+  function renderSvgSafely(container: HTMLElement, svgHtml: string): boolean {
+    if (typeof DOMParser !== 'undefined') {
+      const doc = new DOMParser().parseFromString(svgHtml, 'image/svg+xml');
+      const root = doc.documentElement;
+      if (root && root.nodeName.toLowerCase() === 'svg') {
+        container.replaceChildren(document.importNode(root, true));
+        return true;
+      }
+    }
+    const fallback = document.createElementNS(SVG_NS, 'svg');
+    fallback.setAttribute('width', '20');
+    fallback.setAttribute('height', '20');
+    container.replaceChildren(fallback);
+    return false;
+  }
+
+  async function fetchLiveProblemGeometry(problemId: string): Promise<ProblemRecord | null> {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 8000) : null;
+    try {
+      const url = `${getDefaultCoordinatorUrl()}/api/v1/problems/${encodeURIComponent(problemId)}`;
+      const res = await fetch(url, { signal: controller ? controller.signal : undefined });
+      if (!res.ok) return null;
+      const data = (await res.json()) as ProblemRecord;
+      if (data && Array.isArray(data.coordinates) && data.coordinates.length > 0 && typeof data.best_s === 'number') {
+        return data;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      if (timer !== null) window.clearTimeout(timer);
+    }
+  }
+
+  async function loadStaticProblems(basePath: string): Promise<Record<string, ProblemRecord>> {
     if (staticProblemsCache) return staticProblemsCache;
     if (!staticProblemsPromise) {
       staticProblemsPromise = fetch(`${basePath}/static-problems.json`)
         .then(async (res) => {
           if (!res.ok) return {};
-          return (await res.json()) as Record<string, StaticProblemRecord>;
+          return (await res.json()) as Record<string, ProblemRecord>;
         })
         .catch(() => ({}))
         .then((data) => {
@@ -379,6 +468,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   }
 
   function closeModal(): void {
+    activePreviewRequestId += 1;
     if (!modal) return;
     modal.classList.add('hidden');
     if (lastFocusedTrigger && document.contains(lastFocusedTrigger)) {
@@ -431,6 +521,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       const target = (e.target as HTMLElement)?.closest('.solution-popover-trigger') as HTMLElement | null;
       if (!target) return;
 
+      const requestId = ++activePreviewRequestId;
       const problemId = target.getAttribute('data-problem-id') || '';
       const family = target.getAttribute('data-family') || '';
       const n = target.getAttribute('data-n') || '';
@@ -450,28 +541,31 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       }
       if (popoverBadgeIcon) {
         const tokens = parseFamilySlug(family);
-        popoverBadgeIcon.innerHTML = generateShapeBadgeSvg(tokens.inner, tokens.container, comp === 'NEW_BEST');
+        renderSvgSafely(popoverBadgeIcon, generateShapeBadgeSvg(tokens.inner, tokens.container, comp === 'NEW_BEST'));
       }
       if (popoverStatus) {
         if (comp === 'NEW_BEST') {
-          popoverStatus.textContent = 'NEW BEST';
-          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-cadmium/10 text-cadmium-light border border-cadmium/40 shrink-0';
+          popoverStatus.textContent = 'Tighter Bound';
+          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-cadmium/15 text-cadmium border border-cadmium/40 shrink-0';
         } else if (status === 'proved_optimal') {
           popoverStatus.textContent = 'Proved Optimal';
-          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-verify/10 text-verify-light border border-verify/40 shrink-0';
+          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-verify/10 text-verify border border-verify/30 shrink-0';
         } else if (comp === 'matches_best_known') {
-          popoverStatus.textContent = 'Matches Record';
-          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-verify/10 text-verify-light border border-verify/30 shrink-0';
+          popoverStatus.textContent = 'Matches Ref';
+          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-verify/10 text-verify border border-verify/30 shrink-0';
+        } else if (comp === 'metric_inversion_skipped') {
+          popoverStatus.textContent = 'Needs Re-verify';
+          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-medium bg-surface-elevated text-ink-muted border border-hairline shrink-0';
         } else {
-          popoverStatus.textContent = 'Solved';
-          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-blueprint/10 text-blueprint-light border border-blueprint/30 shrink-0';
+          popoverStatus.textContent = 'First Solve';
+          popoverStatus.className = 'font-mono text-[10px] px-2 py-0.5 rounded-md font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30 shrink-0';
         }
       }
 
       if (popoverDim) popoverDim.textContent = '...';
       if (popoverSvg) {
         const loadingEl = document.createElement('div');
-        loadingEl.className = 'text-xs font-mono text-slate-400';
+        loadingEl.className = 'text-xs font-mono text-ink-muted';
         loadingEl.textContent = 'Loading plate...';
         popoverSvg.replaceChildren(loadingEl);
       }
@@ -479,9 +573,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       modal.classList.remove('hidden');
       closeBtn?.focus();
 
-      const allProblems = await loadStaticProblems(basePath);
-      const prob = allProblems[problemId] || allProblems[problemId.toUpperCase()];
-      if (prob && Array.isArray(prob.coordinates) && typeof prob.best_s === 'number') {
+      // Try live coordinator geometry first before falling back to 16 MB static-problems.json
+      let prob = await fetchLiveProblemGeometry(problemId);
+      if (requestId !== activePreviewRequestId) return;
+
+      if (!prob) {
+        const allProblems = await loadStaticProblems(basePath);
+        if (requestId !== activePreviewRequestId) return;
+        prob = allProblems[problemId] || allProblems[problemId.toUpperCase()] || null;
+      }
+
+      if (prob && Array.isArray(prob.coordinates) && prob.coordinates.length > 0 && typeof prob.best_s === 'number') {
         const solverS = inverseFriedmanMetric(prob.best_s, prob.inner_token, prob.container_token);
         const rendered = renderSolutionSvgHtml({
           N: prob.n,
@@ -493,7 +595,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         });
         if (rendered) {
           if (popoverDim) popoverDim.textContent = `${rendered.spanX.toFixed(2)} x ${rendered.spanY.toFixed(2)}`;
-          if (popoverSvg) popoverSvg.innerHTML = rendered.svgHtml;
+          if (popoverSvg) renderSvgSafely(popoverSvg, rendered.svgHtml);
           return;
         }
       }
@@ -501,7 +603,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       if (popoverDim) popoverDim.textContent = '--';
       if (popoverSvg) {
         const emptyEl = document.createElement('div');
-        emptyEl.className = 'text-xs font-mono text-slate-400 text-center px-3';
+        emptyEl.className = 'text-xs font-mono text-ink-muted text-center px-3';
         emptyEl.textContent = 'Plate geometry unavailable for this instance.';
         popoverSvg.replaceChildren(emptyEl);
       }

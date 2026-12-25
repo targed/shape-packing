@@ -376,8 +376,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   if (localStorage.getItem('shape_packing_username') && usernameInput) {
     usernameInput.value = localStorage.getItem('shape_packing_username') || 'web_volunteer';
   }
-  if (localStorage.getItem('shape_packing_coordinator_url') && serverUrlInput) {
-    serverUrlInput.value = localStorage.getItem('shape_packing_coordinator_url') || 'https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net';
+  const storedCoordinatorUrl = validateCoordinatorUrl(
+    localStorage.getItem('shape_packing_coordinator_url'),
+    { allowCustomHttps: true }
+  );
+  if (storedCoordinatorUrl && serverUrlInput) {
+    serverUrlInput.value = storedCoordinatorUrl;
   }
   if (localStorage.getItem('shape_packing_cores') && coresSelect) {
     coresSelect.value = localStorage.getItem('shape_packing_cores') || '4';
@@ -626,6 +630,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
               }
               if (typeof reg.worker_secret === 'string' && reg.worker_secret) {
                 workerSecret = reg.worker_secret;
+                workerSecrets[threadId] = reg.worker_secret;
                 workerSecrets[assignedWorkerId] = reg.worker_secret;
               }
               if (i === 0) {
@@ -681,7 +686,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                 })
               );
             } else if (data.type === 'iteration_complete') {
-              const isRecord = data.success && typeof data.best_s === 'number' && data.best_s > 0;
+              const isRecord = data.type === 'record_beaten';
               const targetS = targetMap[data.problem] || 0;
 
               addCalculationLog({
@@ -742,7 +747,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         startBtn.disabled = true;
         startBtn.setAttribute('aria-busy', 'false');
         startBtn.className =
-          'flex-1 py-2.5 px-4 bg-surface-elevated text-ink-muted border border-hairline font-bold text-xs rounded-md cursor-not-allowed font-mono';
+          'flex-1 py-2.5 px-4 bg-surface-elevated text-ink-muted border border-hairline font-bold text-xs rounded-md flex items-center justify-center gap-2 cursor-not-allowed font-mono';
       }
       if (stopBtn) {
         stopBtn.disabled = false;
@@ -762,8 +767,16 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       DEFAULT_COORDINATOR_URL;
 
     workers.forEach((w) => {
-      w.postMessage({ command: 'stop' });
-      w.terminate();
+      try {
+        w.postMessage({ command: 'stop' });
+      } catch {
+        // Ignore if worker already closed
+      }
+      if (keepalive) {
+        w.terminate();
+      } else {
+        window.setTimeout(() => w.terminate(), 250);
+      }
     });
     workers = [];
 
@@ -794,7 +807,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     if (stopBtn) {
       stopBtn.disabled = true;
       stopBtn.className =
-        'flex-1 py-2.5 px-4 bg-surface-elevated text-ink-muted border border-hairline font-bold text-xs rounded-md cursor-not-allowed font-mono';
+        'flex-1 py-2.5 px-4 bg-surface-elevated text-ink-muted border border-hairline font-bold text-xs rounded-md flex items-center justify-center gap-2 cursor-not-allowed font-mono';
     }
   }
 

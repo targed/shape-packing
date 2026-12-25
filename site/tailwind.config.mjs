@@ -7,16 +7,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#f7f6f2',
+        canvas: '#f6f8fb',
         surface: {
           DEFAULT: '#ffffff',
-          elevated: '#efede7',
-          hover: '#e6e3db',
+          elevated: '#edf1f7',
+          hover: '#e2e8f0',
         },
         ink: {
-          DEFAULT: '#111315',
-          secondary: '#4b525c',
-          muted: '#6b7280',
+          DEFAULT: '#0f172a',
+          secondary: '#475569',
+          muted: '#5b6678',
         },
         blueprint: {
           DEFAULT: '#1d4ed8',
@@ -24,15 +24,19 @@ export default {
           dark: '#1e40af',
         },
         cadmium: {
-          DEFAULT: '#b45309',
-          light: '#d97706',
-          dark: '#92400e',
+          DEFAULT: '#a16207',
+          light: '#b45309',
+          dark: '#854d0e',
         },
         verify: {
           DEFAULT: '#047857',
           light: '#059669',
         },
-        hairline: 'rgba(17, 19, 21, 0.12)',
+        frontier: {
+          DEFAULT: '#4338ca',
+          light: '#4f46e5',
+        },
+        hairline: 'rgba(15, 23, 42, 0.10)',
       },
       fontFamily: {
         display: ['"Newsreader"', 'Georgia', 'serif'],

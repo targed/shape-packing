@@ -1,24 +1,44 @@
 ---
 // site/src/components/LeaderboardTable.astro
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
-<div class="space-y-4">
-  <div class="flex items-center justify-between">
+<div class="space-y-4" id="leaderboard-root" data-base={base}>
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div class="flex items-center gap-3">
-      <h2 class="text-2xl font-medium font-display text-ink tracking-tight">Active Contributors</h2>
-      <span id="leaderboard-count-badge" class="px-2 py-0.5 rounded-sm text-xs font-mono bg-surface-elevated text-blueprint border border-hairline">
-        0 Volunteers
+      <h2 class="text-2xl font-medium font-display text-ink tracking-tight">Contributors</h2>
+      <span id="leaderboard-count-badge" aria-live="polite" class="px-2 py-0.5 rounded-sm text-xs font-mono bg-surface-elevated text-blueprint border border-hairline">
+        0 Contributors
       </span>
     </div>
-    <button
-      id="btn-refresh-leaderboard"
-      class="bg-surface hover:bg-surface-elevated text-ink border border-hairline rounded-sm font-mono text-xs px-3 py-1.5 flex items-center gap-1.5 cursor-pointer transition-colors"
-    >
-      <svg class="w-3.5 h-3.5 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
-      </svg>
-      <span>Refresh Rankings</span>
-    </button>
+    <div class="flex flex-wrap items-center gap-2">
+      <input
+        id="leaderboard-search"
+        type="search"
+        placeholder="Filter contributor..."
+        aria-label="Filter contributors by name"
+        class="bg-surface border border-hairline rounded-md px-3 py-1.5 text-xs font-mono text-ink placeholder-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light"
+      />
+      <select
+        id="leaderboard-sort"
+        aria-label="Sort leaderboard"
+        class="bg-surface border border-hairline rounded-md px-2.5 py-1.5 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light"
+      >
+        <option value="tighter">Sort: Tighter Bounds</option>
+        <option value="verified">Sort: Total Verified</option>
+        <option value="attempts">Sort: Attempts</option>
+      </select>
+      <button
+        id="btn-refresh-leaderboard"
+        type="button"
+        class="bg-surface hover:bg-surface-elevated text-ink border border-hairline rounded-sm font-mono text-xs px-3 py-1.5 flex items-center gap-1.5 cursor-pointer transition-colors"
+      >
+        <svg class="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+        </svg>
+        <span>Refresh Rankings</span>
+      </button>
+    </div>
   </div>
 
   <div class="overflow-x-auto border-y border-hairline bg-surface">
@@ -26,15 +46,17 @@
       <thead class="bg-surface-elevated/60 uppercase text-ink-muted border-b border-hairline font-semibold tracking-wider font-mono text-[11px]">
         <tr>
           <th scope="col" class="px-4 py-3 text-center w-16">Rank</th>
-          <th scope="col" class="px-5 py-3">Volunteer</th>
-          <th scope="col" class="px-5 py-3 text-right">Compute Attempts</th>
-          <th scope="col" class="px-5 py-3 text-right text-cadmium">Improved Bounds</th>
+          <th scope="col" class="px-5 py-3">Contributor</th>
+          <th scope="col" class="px-4 py-3 text-right text-cadmium">Tighter Bounds</th>
+          <th scope="col" class="px-4 py-3 text-right">Total Verified</th>
+          <th scope="col" class="px-4 py-3 text-right">Attempts</th>
+          <th scope="col" class="px-4 py-3 text-center">Status</th>
         </tr>
       </thead>
       <tbody id="leaderboard-tbody" class="divide-y divide-hairline font-mono">
         <tr>
-          <td colspan="4" class="px-6 py-8 text-center text-ink-muted font-mono text-xs">
-            Querying coordinator for active rankings...
+          <td colspan="6" class="px-6 py-8 text-center text-ink-muted font-mono text-xs">
+            Querying coordinator for live contributor rankings...
           </td>
         </tr>
       </tbody>
@@ -43,79 +65,250 @@
 </div>
 
 <script>
-  import { fetchLeaderboard } from '../lib/api';
+  import { getDefaultCoordinatorUrl, type LeaderboardEntry } from '../lib/api';
 
+  const root = document.getElementById('leaderboard-root');
+  const base = root?.getAttribute('data-base') || '';
   const tbody = document.getElementById('leaderboard-tbody');
   const countBadge = document.getElementById('leaderboard-count-badge');
+  const searchInput = document.getElementById('leaderboard-search') as HTMLInputElement | null;
+  const sortSelect = document.getElementById('leaderboard-sort') as HTMLSelectElement | null;
   const refreshBtn = document.getElementById('btn-refresh-leaderboard') as HTMLButtonElement | null;
 
-  async function renderLeaderboard() {
+  let cachedEntries: LeaderboardEntry[] = [];
+  let inFlight = false;
+
+  function formatCountLabel(count: number): string {
+    return `${count} ${count === 1 ? 'Contributor' : 'Contributors'}`;
+  }
+
+  function getSortScore(row: LeaderboardEntry, mode: string): number {
+    if (mode === 'verified') return Number(row.records_broken ?? 0);
+    if (mode === 'attempts') return Number(row.total_attempts ?? 0);
+    return Number(row.tighter_bounds ?? row.records_broken ?? 0);
+  }
+
+  function renderOfflineState(isError: boolean) {
+    if (!tbody) return;
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.className = 'px-6 py-8 text-center text-ink-muted font-mono text-xs';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'flex flex-col items-center gap-3';
+    const msg = document.createElement('p');
+    msg.textContent = isError
+      ? 'Coordinator is currently offline. Connect to the live coordinator to view rankings.'
+      : 'No contributor records registered yet. Run a browser or native worker to appear here.';
+    wrap.appendChild(msg);
+
+    const actions = document.createElement('div');
+    actions.className = 'flex flex-wrap items-center justify-center gap-2';
+
+    const contributeLink = document.createElement('a');
+    contributeLink.href = `${base}/contribute`;
+    contributeLink.className = 'px-3 py-1.5 rounded-md bg-blueprint text-white hover:bg-blueprint-dark font-semibold transition-colors';
+    contributeLink.textContent = 'Run Browser Solver';
+
+    const submitLink = document.createElement('a');
+    submitLink.href = `${base}/submit`;
+    submitLink.className = 'px-3 py-1.5 rounded-md bg-surface-elevated text-ink border border-hairline hover:bg-surface-hover transition-colors';
+    submitLink.textContent = 'Submit Solution';
+
+    actions.append(contributeLink, submitLink);
+
+    if (isError) {
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'px-3 py-1.5 rounded-md bg-surface text-ink border border-hairline hover:bg-surface-elevated cursor-pointer transition-colors';
+      retryBtn.textContent = 'Retry';
+      retryBtn.addEventListener('click', () => {
+        void loadLeaderboard();
+      });
+      actions.appendChild(retryBtn);
+    }
+
+    wrap.appendChild(actions);
+    td.appendChild(wrap);
+    tr.appendChild(td);
+    tbody.replaceChildren(tr);
+
+    if (countBadge) countBadge.textContent = formatCountLabel(0);
+  }
+
+  function renderRows() {
+    if (!tbody) return;
+    const query = (searchInput?.value || '').trim().toLowerCase();
+    const mode = sortSelect?.value || 'tighter';
+
+    const filtered = cachedEntries.filter((row) => {
+      if (!query) return true;
+      const types = Array.isArray(row.client_types) ? row.client_types.join(' ').toLowerCase() : '';
+      return row.username.toLowerCase().includes(query) || types.includes(query);
+    });
+
+    const sorted = [...filtered].sort((a, b) => {
+      const diff = getSortScore(b, mode) - getSortScore(a, mode);
+      if (diff !== 0) return diff;
+      const attDiff = Number(b.total_attempts ?? 0) - Number(a.total_attempts ?? 0);
+      if (attDiff !== 0) return attDiff;
+      return a.username.localeCompare(b.username);
+    });
+
+    if (countBadge) {
+      countBadge.textContent = formatCountLabel(sorted.length);
+    }
+
+    if (sorted.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.className = 'px-6 py-8 text-center text-ink-muted font-mono text-xs';
+      td.textContent = cachedEntries.length === 0
+        ? 'No contributor records registered yet.'
+        : 'No contributors match your filter.';
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
+      return;
+    }
+
+    tbody.replaceChildren();
+    let lastScore: number | null = null;
+    let currentRank = 0;
+
+    sorted.forEach((row, index) => {
+      const score = getSortScore(row, mode);
+      if (lastScore === null || score !== lastScore) {
+        currentRank = index + 1;
+        lastScore = score;
+      }
+      const rank = currentRank;
+      const tr = document.createElement('tr');
+      tr.className = 'hover:bg-surface-elevated/40 transition-colors border-b border-hairline last:border-b-0';
+
+      const rankTd = document.createElement('td');
+      rankTd.className = 'px-4 py-3.5 text-center';
+      const rankSpan = document.createElement('span');
+      if (rank === 1) {
+        rankSpan.className = 'px-2 py-0.5 rounded-sm text-xs font-mono font-bold bg-cadmium/10 text-cadmium border border-cadmium/30';
+      } else if (rank === 2 || rank === 3) {
+        rankSpan.className = 'px-2 py-0.5 rounded-sm text-xs font-mono font-bold bg-surface-elevated text-ink border border-hairline';
+      } else {
+        rankSpan.className = 'px-2 py-0.5 rounded-sm text-xs font-mono text-ink-muted';
+      }
+      rankSpan.textContent = `#${rank}`;
+      rankTd.appendChild(rankSpan);
+
+      const userTd = document.createElement('td');
+      userTd.className = 'px-5 py-3.5 font-mono text-ink';
+      const userWrap = document.createElement('div');
+      userWrap.className = 'flex items-center gap-2 flex-wrap';
+
+      const isActive = row.is_active === true;
+      const dot = document.createElement('span');
+      dot.setAttribute('aria-hidden', 'true');
+      dot.className = isActive
+        ? 'w-2 h-2 rounded-sm bg-verify shrink-0'
+        : 'w-2 h-2 rounded-sm bg-ink-muted/50 shrink-0';
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'font-semibold';
+      nameSpan.textContent = String(row.username || 'anonymous');
+      userWrap.append(dot, nameSpan);
+
+      const clientTypes = Array.isArray(row.client_types) ? row.client_types : [];
+      for (const ct of clientTypes.slice(0, 3)) {
+        const badge = document.createElement('span');
+        badge.className = 'px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-surface-elevated text-ink-secondary border border-hairline';
+        badge.textContent = String(ct);
+        userWrap.appendChild(badge);
+      }
+
+      if (typeof row.worker_count === 'number' && row.worker_count > 1) {
+        const workersSpan = document.createElement('span');
+        workersSpan.className = 'text-[10px] text-ink-muted';
+        workersSpan.textContent = `${row.worker_count} workers`;
+        userWrap.appendChild(workersSpan);
+      }
+
+      userTd.appendChild(userWrap);
+
+      const tighterTd = document.createElement('td');
+      if (row.tighter_bounds == null) {
+        tighterTd.className = 'px-4 py-3.5 text-right font-mono text-ink-muted tabular-nums';
+        tighterTd.title = 'Coordinator does not yet report tighter_bounds separately';
+        tighterTd.textContent = '-';
+      } else {
+        tighterTd.className = 'px-4 py-3.5 text-right font-mono font-semibold text-cadmium tabular-nums';
+        tighterTd.textContent = row.tighter_bounds.toLocaleString();
+      }
+
+      const verifiedTd = document.createElement('td');
+      verifiedTd.className = 'px-4 py-3.5 text-right font-mono text-ink tabular-nums';
+      verifiedTd.textContent = (row.records_broken ?? 0).toLocaleString();
+
+      const attemptsTd = document.createElement('td');
+      attemptsTd.className = 'px-4 py-3.5 text-right font-mono text-ink-secondary tabular-nums';
+      attemptsTd.textContent = (row.total_attempts ?? 0).toLocaleString();
+
+      const statusTd = document.createElement('td');
+      statusTd.className = 'px-4 py-3.5 text-center font-mono text-[11px]';
+      const statusBadge = document.createElement('span');
+      if (isActive) {
+        statusBadge.className = 'px-2 py-0.5 rounded-sm bg-verify/10 text-verify border border-verify/30 font-medium';
+        statusBadge.textContent = 'Online';
+      } else {
+        statusBadge.className = 'px-2 py-0.5 rounded-sm bg-surface-elevated text-ink-muted border border-hairline';
+        statusBadge.textContent = 'Idle';
+      }
+      statusTd.appendChild(statusBadge);
+
+      tr.append(rankTd, userTd, tighterTd, verifiedTd, attemptsTd, statusTd);
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function loadLeaderboard() {
+    if (inFlight) return;
+    inFlight = true;
     const labelSpan = refreshBtn?.querySelector('span');
     if (refreshBtn) {
       refreshBtn.disabled = true;
       refreshBtn.setAttribute('aria-busy', 'true');
       if (labelSpan) labelSpan.textContent = 'Refreshing...';
     }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12000);
     try {
-      const res = await fetchLeaderboard();
-      if (!tbody) return;
-
-      if (!res.ok || !res.data || res.data.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="4" class="px-6 py-8 text-center text-ink-muted font-mono text-xs">
-              ${res.ok ? 'No volunteer records registered yet. Start a native or browser worker to appear here.' : 'Coordinator is offline. Connect to coordinator to view live rankings.'}
-            </td>
-          </tr>
-        `;
-        if (countBadge) countBadge.textContent = '0 Volunteers';
+      const response = await fetch(`${getDefaultCoordinatorUrl()}/api/v1/leaderboard?limit=100`, {
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        renderOfflineState(true);
         return;
       }
-
-      if (countBadge) {
-        countBadge.textContent = `${res.data.length} Volunteers`;
+      const raw = await response.json();
+      cachedEntries = (Array.isArray(raw) ? raw : []).map((entry: any) => ({
+        username: String(entry.username || 'anonymous'),
+        total_attempts: Number(entry.total_attempts || 0),
+        records_broken: Number(entry.records_broken || 0),
+        tighter_bounds: entry.tighter_bounds != null ? Number(entry.tighter_bounds) : undefined,
+        client_types: Array.isArray(entry.client_types) ? entry.client_types.map(String) : [],
+        worker_count: entry.worker_count != null ? Number(entry.worker_count) : undefined,
+        last_seen_at: typeof entry.last_seen_at === 'string' ? entry.last_seen_at : null,
+        is_active: entry.is_active === true,
+      }));
+      if (cachedEntries.length === 0) {
+        renderOfflineState(false);
+      } else {
+        renderRows();
       }
-
-      tbody.replaceChildren();
-      res.data.forEach((row, index) => {
-        const rank = index + 1;
-        const tr = document.createElement('tr');
-        tr.className = 'hover:bg-surface-elevated/40 transition-colors border-b border-hairline last:border-b-0';
-
-        const rankTd = document.createElement('td');
-        rankTd.className = 'px-4 py-3.5 text-center';
-        const rankSpan = document.createElement('span');
-        if (rank === 1) {
-          rankSpan.className = 'px-2 py-0.5 rounded-sm text-xs font-mono font-bold bg-cadmium/10 text-cadmium border border-cadmium/30';
-        } else if (rank === 2 || rank === 3) {
-          rankSpan.className = 'px-2 py-0.5 rounded-sm text-xs font-mono font-bold bg-surface-elevated text-ink border border-hairline';
-        } else {
-          rankSpan.className = 'px-2 py-0.5 rounded-sm text-xs font-mono text-ink-muted';
-        }
-        const rankLabels: Record<number, string> = { 1: '#1', 2: '#2', 3: '#3' };
-        rankSpan.textContent = rankLabels[rank] ?? `#${rank}`;
-        rankTd.appendChild(rankSpan);
-
-        const userTd = document.createElement('td');
-        userTd.className = 'px-5 py-3.5 font-mono font-semibold text-ink flex items-center gap-2';
-        const dot = document.createElement('span');
-        dot.className = 'w-2 h-2 rounded-sm bg-verify shrink-0';
-        const nameSpan = document.createElement('span');
-        nameSpan.textContent = String(row.username || 'anonymous');
-        userTd.append(dot, nameSpan);
-
-        const attemptsTd = document.createElement('td');
-        attemptsTd.className = 'px-5 py-3.5 text-right font-mono text-ink-secondary tabular-nums';
-        attemptsTd.textContent = (row.total_attempts ?? 0).toLocaleString();
-
-        const recordsTd = document.createElement('td');
-        recordsTd.className = 'px-5 py-3.5 text-right font-mono font-semibold text-cadmium tabular-nums';
-        recordsTd.textContent = (row.records_broken ?? 0).toLocaleString();
-
-        tr.append(rankTd, userTd, attemptsTd, recordsTd);
-        tbody.appendChild(tr);
-      });
+    } catch {
+      renderOfflineState(true);
     } finally {
+      window.clearTimeout(timer);
+      inFlight = false;
       if (refreshBtn) {
         refreshBtn.disabled = false;
         refreshBtn.removeAttribute('aria-busy');
@@ -124,9 +317,11 @@
     }
   }
 
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', renderLeaderboard);
-  }
+  refreshBtn?.addEventListener('click', () => {
+    void loadLeaderboard();
+  });
+  searchInput?.addEventListener('input', renderRows);
+  sortSelect?.addEventListener('change', renderRows);
 
-  renderLeaderboard();
+  void loadLeaderboard();
 </script>

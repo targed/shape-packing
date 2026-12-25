@@ -25,11 +25,11 @@ const docCategories: Record<string, string> = {
       </p>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 border-y border-hairline bg-surface divide-y md:divide-y-0 md:divide-x divide-hairline">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-px bg-hairline border-y border-hairline">
       {docs.map((doc) => (
         <a
           href={`${base}/docs/${doc.slug}`}
-          class="group p-6 border-b border-hairline hover:bg-surface-elevated/40 transition-colors flex flex-col justify-between space-y-4"
+          class="group p-6 bg-surface hover:bg-surface-elevated/60 transition-colors flex flex-col justify-between space-y-4"
         >
           <div class="space-y-2">
             <div>

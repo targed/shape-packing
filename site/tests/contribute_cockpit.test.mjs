@@ -233,4 +233,37 @@ describe('Volunteer Contributor Cockpit (Task 6)', () => {
     assert.ok(detailsBlock.includes('id="worker-batch-size"'), 'Advanced drawer wraps #worker-batch-size');
     assert.ok(detailsBlock.includes('id="worker-pacing"'), 'Advanced drawer wraps #worker-pacing');
   });
+
+  it('uses record_beaten check, validates stored coordinator URL, stores workerSecrets by threadId, and stops gracefully', () => {
+    const content = fs.readFileSync(contributePagePath, 'utf-8');
+
+    assert.ok(
+      content.includes("const isRecord = data.type === 'record_beaten';"),
+      'isRecord strictly checks data.type === record_beaten'
+    );
+    assert.ok(
+      !content.includes('data.success && typeof data.best_s'),
+      'does not misclassify non-record iteration_complete payloads as records'
+    );
+    assert.ok(
+      content.includes("validateCoordinatorUrl(\n    localStorage.getItem('shape_packing_coordinator_url')") ||
+        content.includes("validateCoordinatorUrl(localStorage.getItem('shape_packing_coordinator_url')"),
+      'validates localStorage coordinator URL on restore'
+    );
+    assert.ok(
+      content.includes('workerSecrets[threadId] = reg.worker_secret;'),
+      'stores workerSecrets keyed by threadId'
+    );
+    assert.ok(
+      content.includes("window.setTimeout(() => w.terminate(), 250)"),
+      'gives workers a 250ms grace timeout after stop command before terminate'
+    );
+    const runningBtnIdx = content.indexOf("startBtn.setAttribute('aria-busy', 'false');\n        startBtn.className =");
+    assert.ok(runningBtnIdx !== -1, 'running startBtn class update found');
+    const runningBtnBlock = content.slice(runningBtnIdx, runningBtnIdx + 300);
+    assert.ok(
+      runningBtnBlock.includes('flex items-center justify-center gap-2'),
+      'preserves flex alignment classes on running startBtn'
+    );
+  });
 });

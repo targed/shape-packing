@@ -80,6 +80,8 @@ export function parseShapeToken(val: any): string | number {
   if (val === undefined || val === null) return 3;
   const s = String(val).trim().toUpperCase();
   if (s === 'CIRCLE' || s === 'CIR' || s === 'CIRC' || s === '0') return 'CIRCLE';
+  if (s === 'ELLIPSE' || s === 'ELL') return 'ELLIPSE';
+  if (s === 'ARBITRARY_TRIANGLE' || s === 'TRIANGLE (ARBITRARY)' || s === 'ARBITRARY TRIANGLE') return 'ARBITRARY_TRIANGLE';
   if (s === 'DOMINO' || s === 'DOM') return 'DOMINO';
   if (s === 'TAN' || s === 'TANGRAM') return 'TAN';
   if (s === 'L' || s === 'L-TROMINO' || s === 'LTROMINO' || s === 'L_TROMINO' || s === 'EL') return 'L';
@@ -113,6 +115,24 @@ export function getUnitShapeVertices(token: string | number): PolygonPoint[] | n
   const parsed = parseShapeToken(token);
   if (parsed === 'CIRCLE') {
     return null; // Circles are rendered via SVG <circle>
+  }
+  if (parsed === 'ELLIPSE') {
+    // Polygon approximation for default 2:1 ellipse when per-instance semi-axes are absent
+    const points: PolygonPoint[] = [];
+    const segments = 32;
+    for (let i = 0; i < segments; i++) {
+      const angle = (2 * Math.PI * i) / segments;
+      points.push({ x: Math.cos(angle), y: 0.5 * Math.sin(angle) });
+    }
+    return points;
+  }
+  if (parsed === 'ARBITRARY_TRIANGLE') {
+    // Scalene triangle placeholder; exact vertices vary by problem instance
+    return [
+      { x: -1.0, y: -0.6 },
+      { x: 1.0, y: -0.6 },
+      { x: -0.3, y: 0.9 },
+    ];
   }
   if (parsed === 'DOMINO') {
     return [
@@ -202,7 +222,8 @@ export function inverseFriedmanMetric(fMetric: number, innerToken: any, containe
   if (typeof iToken === 'number') {
     iScale = 2.0 * Math.sin(Math.PI / iToken);
   } else if (
-    iToken === 'CIRCLE' || iToken === 'DOMINO' || iToken === 'TAN' || iToken === 'L' ||
+    iToken === 'CIRCLE' || iToken === 'ELLIPSE' || iToken === 'ARBITRARY_TRIANGLE' ||
+    iToken === 'DOMINO' || iToken === 'TAN' || iToken === 'L' ||
     iToken === 'SEMICIRCLE' || iToken === 'QUADRANT' || iToken === 'RHOMBUS' ||
     iToken === 'PARALLELOGRAM' || iToken === 'TRAPEZOID'
   ) {
@@ -215,7 +236,8 @@ export function inverseFriedmanMetric(fMetric: number, innerToken: any, containe
   const cMetric = fMetric * iScale;
 
   if (
-    cToken === 'CIRCLE' || cToken === 'TAN' || cToken === 'DOMINO' ||
+    cToken === 'CIRCLE' || cToken === 'ELLIPSE' || cToken === 'ARBITRARY_TRIANGLE' ||
+    cToken === 'TAN' || cToken === 'DOMINO' ||
     cToken === 'SEMICIRCLE' || cToken === 'QUADRANT' || cToken === 'RHOMBUS' ||
     cToken === 'PARALLELOGRAM' || cToken === 'TRAPEZOID'
   ) {
@@ -250,6 +272,9 @@ export function generatePackingSvgElements(solution: SolutionData, width: number
 
   const N = solution.N;
   const values = solution.values;
+  if (N <= 0 || values.length < N * 2) {
+    return null;
+  }
   const rawContainer = solution.container_token ?? solution.container_sides ?? solution.nsc;
   const rawInner = solution.inner_token ?? solution.inner_sides ?? solution.nsi;
 
@@ -430,7 +455,7 @@ export function renderSolutionSvgHtml(solution: SolutionData): { svgHtml: string
     return '';
   }).join('');
 
-  const svgHtml = `<svg viewBox="${data.viewBox}" class="w-full h-full overflow-visible">${containerElem}${shapesElems}</svg>`;
+  const svgHtml = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${data.viewBox}" class="packing-svg w-full h-full overflow-visible">${containerElem}${shapesElems}</svg>`;
 
   return {
     svgHtml,

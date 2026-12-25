@@ -46,13 +46,25 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
       'Table container uses bg-surface and border-hairline'
     );
 
-    // Accessible column headers (F10)
+    // Accessible column headers (6 columns: Rank, Contributor, Tighter Bounds, Total Verified, Attempts, Status)
     const thMatches = content.match(/<th\b[^>]*>/g) || [];
-    assert.equal(thMatches.length, 4, 'Leaderboard table has 4 column headers');
+    assert.equal(thMatches.length, 6, 'Leaderboard table has 6 column headers');
     assert.ok(
       thMatches.every((th) => th.includes('scope="col"')),
       'Every <th> in LeaderboardTable.astro includes scope="col"'
     );
+
+    // Honest labels and controls
+    assert.ok(content.includes('>Contributors<'), 'Uses honest Contributors heading');
+    assert.ok(content.includes('Tighter Bounds'), 'Includes Tighter Bounds column');
+    assert.ok(content.includes('Total Verified'), 'Includes Total Verified column');
+    assert.ok(content.includes('is_active === true'), 'Only lights online dot when is_active === true');
+    assert.ok(content.includes('id="leaderboard-search"'), 'Includes search filter');
+    assert.ok(content.includes('id="leaderboard-sort"'), 'Includes sort selector');
+    assert.ok(content.includes('/contribute'), 'Includes /contribute CTA in empty/offline state');
+    assert.ok(content.includes('/submit'), 'Includes /submit CTA in empty/offline state');
+    assert.ok(!content.includes('rankLabels'), 'Removes dead rankLabels map');
+    assert.ok(!content.includes('.innerHTML'), 'Avoids innerHTML assignment');
 
     // Refresh button
     assert.ok(
@@ -64,8 +76,8 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
     assert.ok(content.includes('font-mono'), 'Uses font-mono');
     assert.ok(content.includes('w-2 h-2 rounded-sm bg-verify'), 'Volunteer indicator dot uses w-2 h-2 rounded-sm bg-verify');
 
-    // Clean badges without medal emojis
-    assert.ok(content.includes('#1') && content.includes('#2') && content.includes('#3'), 'Renders clean badges #1, #2, #3');
+    // Competition tie-ranking badges without medal emojis
+    assert.ok(content.includes('`#${rank}`'), 'Renders clean competition tie-rank badges #1, #1, #3');
     assert.ok(!content.includes('(Gold)') && !content.includes('(Silver)') && !content.includes('(Bronze)'), 'No medal text');
   });
 

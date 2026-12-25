@@ -142,10 +142,14 @@ export function estimateMinimalEnclosingScale(
   values: number[],
   innerToken: string | number,
   containerToken: string | number
-): { S: number; metricS: number } {
+): { S: number; metricS: number; flatEdgeViolation: boolean } {
   const n = Math.floor(values.length / 3);
   if (n <= 0) {
-    return { S: 1.0, metricS: computeMetricFromContainerS(1.0, innerToken, containerToken) };
+    return {
+      S: 1.0,
+      metricS: computeMetricFromContainerS(1.0, innerToken, containerToken),
+      flatEdgeViolation: false,
+    };
   }
 
   const iToken = parseShapeToken(innerToken);
@@ -168,13 +172,26 @@ export function estimateMinimalEnclosingScale(
   }
 
   let requiredS = 0.0;
+  let flatEdgeViolation = false;
   if (cToken === 'CIRCLE' || cToken === 'SEMICIRCLE' || cToken === 'QUADRANT') {
     if (isInnerCircle) {
       for (const c of centers) {
+        if (cToken === 'SEMICIRCLE' && c.y - 1.0 < -1e-6) {
+          flatEdgeViolation = true;
+        }
+        if (cToken === 'QUADRANT' && (c.x - 1.0 < -1e-6 || c.y - 1.0 < -1e-6)) {
+          flatEdgeViolation = true;
+        }
         requiredS = Math.max(requiredS, Math.hypot(c.x, c.y) + 1.0);
       }
     } else {
       for (const p of points) {
+        if (cToken === 'SEMICIRCLE' && p.y < -1e-6) {
+          flatEdgeViolation = true;
+        }
+        if (cToken === 'QUADRANT' && (p.x < -1e-6 || p.y < -1e-6)) {
+          flatEdgeViolation = true;
+        }
         requiredS = Math.max(requiredS, Math.hypot(p.x, p.y));
       }
     }
@@ -244,6 +261,7 @@ export function estimateMinimalEnclosingScale(
   return {
     S: finalS,
     metricS: computeMetricFromContainerS(finalS, iToken, cToken),
+    flatEdgeViolation,
   };
 }
 

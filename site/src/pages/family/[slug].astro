@@ -4,6 +4,7 @@ import ResultsTable from '../../components/ResultsTable.astro';
 import PackingVisual from '../../components/PackingVisual.astro';
 import BenchmarkCurve from '../../components/BenchmarkCurve.astro';
 import { parseFamilySlug, getShapeBadgeSvg } from '../../lib/visualization/shape_badge';
+import { parseShapeToken } from '../../lib/visualization/render_packing';
 import fs from 'node:fs';
 import path from 'node:path';
 import familySlugs from '../../data/family_slugs.json';
@@ -122,7 +123,7 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
         <!-- Technical Badges -->
         <div class="flex flex-wrap items-center gap-2.5 font-mono text-xs">
           {family.tier === 'frontier' && (
-            <span class="px-3 py-1.5 rounded-md bg-violet-500/10 text-violet-300 border border-violet-500/30 font-semibold">
+            <span class="px-3 py-1.5 rounded-md bg-frontier/10 text-frontier border border-frontier/25 font-semibold">
               Frontier Family
             </span>
           )}
@@ -178,6 +179,7 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
                   <PackingVisual
                     solution={p.solution}
                     title={`${family.slug} (N=${p.N})`}
+                    href={`${base}/problem?id=${encodeURIComponent(p.id)}`}
                     fallbackInner={family.inner_shape}
                     fallbackContainer={family.container_shape}
                   />
@@ -254,8 +256,8 @@ const badgeSvg = getShapeBadgeSvg(innerToken, containerToken, hasRecords);
     <!-- Benchmark Results Table -->
     <section
       id="family-live-root"
-      data-inner={String(innerToken).toUpperCase()}
-      data-container={String(containerToken).toUpperCase()}
+      data-inner={String(parseShapeToken(innerToken)).toUpperCase()}
+      data-container={String(parseShapeToken(containerToken)).toUpperCase()}
       data-slug={family.slug}
       data-base={base}
       class="space-y-4"

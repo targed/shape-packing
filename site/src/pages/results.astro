@@ -8,6 +8,32 @@ const siteData = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/dat
 
 const { summary, priority_targets, families, problems, recent_solutions = [] } = siteData;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+const firstSolvesCount =
+  typeof summary.first_solves === 'number'
+    ? summary.first_solves
+    : problems.filter(
+        (p: any) =>
+          p.comparison_status === 'first_solve' ||
+          ((p.comparison_status === 'no_best_known' || p.comparison_status === 'frontier_best') &&
+            p.attempted &&
+            typeof p.our_best_metric === 'number')
+      ).length;
+
+const withCoordsCount =
+  typeof summary.with_coords === 'number'
+    ? summary.with_coords
+    : problems.filter(
+        (p: any) =>
+          p.has_coords === true ||
+          (p.solution && Array.isArray(p.solution.values) && p.solution.values.length > 0)
+      ).length;
+
+const worseCount = problems.filter((p: any) => p.comparison_status === 'worse_than_best_known').length;
+const notSearchedCount = problems.filter((p: any) => !p.attempted).length;
+const noPublishedRefCount = problems.filter((p: any) => (p.status || '').toLowerCase() === 'unattempted').length;
+const frontierStatusCount = problems.filter((p: any) => (p.status || '').toLowerCase() === 'frontier').length;
+const unsupportedStatusCount = problems.filter((p: any) => (p.status || '').toLowerCase() === 'unsupported').length;
 ---
 
 <BaseLayout title="Results & Solver Analysis | Shape Packing">
@@ -23,20 +49,31 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
         <a
           href={`${base}/submit`}
-          class="inline-flex items-center px-3 py-1.5 rounded-sm font-medium bg-blueprint hover:bg-blueprint-dark text-white transition-colors"
+          class="inline-flex items-center px-3 py-1.5 rounded-md font-medium bg-blueprint hover:bg-blueprint-dark text-white transition-colors"
         >
           Submit Packing &rarr;
         </a>
-        <span id="results-summary-new-bests" class="inline-flex items-center px-2.5 py-1 rounded-sm font-medium bg-cadmium/10 text-cadmium border border-cadmium/30">
-          {summary.total_new_bests} Tighter Bounds
+        <span id="results-summary-new-bests" class="inline-flex items-center px-2.5 py-1 rounded-md font-medium bg-cadmium/10 text-cadmium border border-cadmium/30">
+          {Number(summary.total_new_bests || 0).toLocaleString()} Tighter Bounds
         </span>
-        <span id="results-summary-matches" class="inline-flex items-center px-2.5 py-1 rounded-sm font-medium bg-verify/10 text-verify border border-verify/30">
-          {summary.total_matches} Matches Previous Best
+        <span id="results-summary-first-solves" class="inline-flex items-center px-2.5 py-1 rounded-md font-medium bg-blueprint/10 text-blueprint border border-blueprint/30">
+          {Number(firstSolvesCount).toLocaleString()} First Solves
         </span>
-        <span id="results-summary-attempted" class="inline-flex items-center px-2.5 py-1 rounded-sm font-medium bg-surface border border-hairline text-ink-secondary">
-          {summary.total_attempted} Attempted
+        <span id="results-summary-matches" class="inline-flex items-center px-2.5 py-1 rounded-md font-medium bg-verify/10 text-verify border border-verify/30">
+          {Number(summary.total_matches || 0).toLocaleString()} Matches Ref
+        </span>
+        <span id="results-summary-with-coords" class="inline-flex items-center px-2.5 py-1 rounded-md font-medium bg-surface border border-hairline text-ink-secondary">
+          {Number(withCoordsCount).toLocaleString()} With Coords
+        </span>
+        <span id="results-summary-attempted" class="inline-flex items-center px-2.5 py-1 rounded-md font-medium bg-surface border border-hairline text-ink-secondary">
+          {Number(summary.total_attempted || 0).toLocaleString()} Attempted
         </span>
       </div>
+    </div>
+
+    <!-- Inline Error Banner (shown if results-index.json fails to load) -->
+    <div id="results-index-error" role="alert" class="hidden rounded-lg border border-cadmium/40 bg-cadmium/10 px-4 py-3 text-xs font-mono text-cadmium">
+      Failed to load full problem index. Filtering is limited to the initial page of snapshot rows.
     </div>
 
     <!-- Interactive Filters for Full Table -->
@@ -57,10 +94,10 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           type="button"
           data-tab="all"
           aria-pressed="true"
-          class="quick-filter-tab px-3.5 py-2 rounded-sm text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-ink/40 text-ink font-sans"
+          class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-ink/40 text-ink font-sans"
         >
           <span>All Problems</span>
-          <span id="tab-count-all" class="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-surface-elevated text-ink-secondary border border-hairline tabular-nums">
+          <span id="tab-count-all" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-surface-elevated text-ink-secondary border border-hairline tabular-nums">
             {problems.length.toLocaleString()}
           </span>
         </button>
@@ -69,12 +106,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           type="button"
           data-tab="NEW_BEST"
           aria-pressed="false"
-          class="quick-filter-tab px-3.5 py-2 rounded-sm text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-hairline text-ink-secondary hover:text-cadmium hover:border-cadmium/40 font-sans"
+          class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-hairline text-ink-secondary hover:text-cadmium hover:border-cadmium/40 font-sans"
         >
-          <span class="w-1.5 h-1.5 rounded-sm bg-cadmium shrink-0"></span>
+          <span class="w-1.5 h-1.5 rounded-md bg-cadmium shrink-0"></span>
           <span>Tighter Bounds</span>
-          <span id="tab-count-new-best" class="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-cadmium/10 text-cadmium border border-cadmium/30 tabular-nums">
-            {summary.total_new_bests}
+          <span id="tab-count-new-best" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-cadmium/10 text-cadmium border border-cadmium/30 tabular-nums">
+            {Number(summary.total_new_bests || 0).toLocaleString()}
           </span>
         </button>
 
@@ -82,12 +119,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           type="button"
           data-tab="proved_optimal"
           aria-pressed="false"
-          class="quick-filter-tab px-3.5 py-2 rounded-sm text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-hairline text-ink-secondary hover:text-verify hover:border-verify/40 font-sans"
+          class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-hairline text-ink-secondary hover:text-verify hover:border-verify/40 font-sans"
         >
-          <span class="w-1.5 h-1.5 rounded-sm bg-verify shrink-0"></span>
+          <span class="w-1.5 h-1.5 rounded-md bg-verify shrink-0"></span>
           <span>Proved Optimal</span>
-          <span id="tab-count-optimal" class="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-verify/10 text-verify border border-verify/30 tabular-nums">
-            {summary.proved_optimal}
+          <span id="tab-count-optimal" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-verify/10 text-verify border border-verify/30 tabular-nums">
+            {Number(summary.proved_optimal || 0).toLocaleString()}
           </span>
         </button>
 
@@ -95,12 +132,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           type="button"
           data-tab="priority"
           aria-pressed="false"
-          class="quick-filter-tab px-3.5 py-2 rounded-sm text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-hairline text-ink-secondary hover:text-blueprint hover:border-blueprint/40 font-sans"
+          class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-hairline text-ink-secondary hover:text-blueprint hover:border-blueprint/40 font-sans"
         >
-          <span class="w-1.5 h-1.5 rounded-sm bg-blueprint shrink-0"></span>
+          <span class="w-1.5 h-1.5 rounded-md bg-blueprint shrink-0"></span>
           <span>Priority Targets</span>
-          <span id="tab-count-priority" class="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-blueprint/10 text-blueprint border border-blueprint/30 tabular-nums">
-            {priority_targets.length}
+          <span id="tab-count-priority" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-blueprint/10 text-blueprint border border-blueprint/30 tabular-nums">
+            {priority_targets.length.toLocaleString()}
           </span>
         </button>
 
@@ -108,56 +145,62 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           type="button"
           data-tab="frontier"
           aria-pressed="false"
-          class="quick-filter-tab px-3.5 py-2 rounded-sm text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-hairline text-ink-secondary hover:text-ink hover:border-ink/40 font-sans"
+          class="quick-filter-tab px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors flex items-center gap-2 cursor-pointer bg-surface border-hairline text-ink-secondary hover:text-frontier hover:border-frontier/40 font-sans"
         >
-          <span class="w-1.5 h-1.5 rounded-sm bg-ink-muted shrink-0"></span>
+          <span class="w-1.5 h-1.5 rounded-md bg-frontier shrink-0"></span>
           <span>Frontier</span>
-          <span id="tab-count-frontier" class="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-surface-elevated text-ink-secondary border border-hairline tabular-nums">
-            {summary.frontier_problems ?? 0}
+          <span id="tab-count-frontier" class="font-mono text-[11px] px-1.5 py-0.5 rounded-md bg-frontier/10 text-frontier border border-frontier/30 tabular-nums">
+            {Number(summary.frontier_problems ?? 0).toLocaleString()}
           </span>
         </button>
       </div>
 
       <!-- Secondary Controls & Search -->
-      <div class="bg-surface border border-hairline p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
+      <div class="bg-surface border border-hairline rounded-lg p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
         <div class="w-full flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <!-- Family Filter -->
-          <select id="family-filter" aria-label="Filter by shape family" class="bg-canvas border border-hairline rounded-sm px-3 py-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint font-sans">
-            <option value="">All Families ({families.length})</option>
-            {families.map((f) => (
+          <select id="family-filter" aria-label="Filter by shape family" class="bg-canvas border border-hairline rounded-md px-3 py-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint font-sans">
+            <option value="">All Families ({families.length.toLocaleString()})</option>
+            {families.map((f: any) => (
               <option value={f.slug}>{f.name} ({f.slug})</option>
             ))}
           </select>
 
-          <!-- Attempted Filter -->
-          <select id="attempted-filter" aria-label="Filter by attempt status" class="bg-canvas border border-hairline rounded-sm px-3 py-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint font-sans">
-            <option value="">All Attempt Statuses</option>
-            <option value="yes">Attempted Only ({summary.total_attempted})</option>
-            <option value="matches_best_known">Matches Previous Best ({summary.total_matches})</option>
-            <option value="worse_than_best_known">Attempted (With Gap)</option>
-            <option value="no">Unattempted Only</option>
+          <!-- Solver Result / Attempted Filter -->
+          <select id="attempted-filter" aria-label="Filter by solver result" class="bg-canvas border border-hairline rounded-md px-3 py-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint font-sans">
+            <option value="">All Solver Results</option>
+            <option id="opt-attempted-yes" value="yes">Attempted Only ({Number(summary.total_attempted || 0).toLocaleString()})</option>
+            <option id="opt-attempted-first-solve" value="first_solve">First Solves ({Number(firstSolvesCount).toLocaleString()})</option>
+            <option id="opt-attempted-matches" value="matches_best_known">Matches Ref ({Number(summary.total_matches || 0).toLocaleString()})</option>
+            <option id="opt-attempted-with-coords" value="with_coords">With Coords ({Number(withCoordsCount).toLocaleString()})</option>
+            <option id="opt-attempted-worse" value="worse_than_best_known">Searched With Gap ({Number(worseCount).toLocaleString()})</option>
+            <option id="opt-attempted-no" value="no">Not Searched ({Number(notSearchedCount).toLocaleString()})</option>
           </select>
 
-          <!-- Ref Status Filter -->
-          <select id="status-filter" aria-label="Filter by benchmark classification" class="bg-canvas border border-hairline rounded-sm px-3 py-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint font-sans">
+          <!-- Benchmark Type Filter -->
+          <select id="status-filter" aria-label="Filter by benchmark type" class="bg-canvas border border-hairline rounded-md px-3 py-2 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint font-sans">
             <option value="">All Benchmark Types</option>
-            <option value="best_known">Best Known ({summary.best_known})</option>
-            <option value="trivial">Trivial ({summary.trivial})</option>
+            <option id="opt-status-best-known" value="best_known">Published Ref ({Number(summary.best_known || 0).toLocaleString()})</option>
+            <option id="opt-status-trivial" value="trivial">Trivial ({Number(summary.trivial || 0).toLocaleString()})</option>
+            <option id="opt-status-unattempted" value="unattempted">No Published Ref ({Number(noPublishedRefCount).toLocaleString()})</option>
+            <option id="opt-status-frontier" value="frontier">Frontier ({Number(frontierStatusCount).toLocaleString()})</option>
+            <option id="opt-status-unsupported" value="unsupported">Unsupported ({Number(unsupportedStatusCount).toLocaleString()})</option>
           </select>
 
           <!-- Search Input -->
           <input
             type="text"
             id="search-input"
-            aria-label="Search problems by family, N, or status"
-            placeholder="Search family, N, status..."
-            class="bg-canvas border border-hairline rounded-sm px-3 py-2 text-xs text-ink placeholder-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint font-sans"
+            aria-label="Search problems by ID, family, N, or note"
+            placeholder="Search ID, family, N, note..."
+            class="bg-canvas border border-hairline rounded-md px-3 py-2 text-xs text-ink placeholder-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint font-sans"
           />
         </div>
 
         <button
           id="reset-filters"
-          class="w-full md:w-auto px-4 py-2 rounded-sm bg-surface-elevated hover:bg-surface-hover text-xs font-medium text-ink border border-hairline transition-colors cursor-pointer font-sans"
+          type="button"
+          class="w-full md:w-auto px-4 py-2 rounded-md bg-surface-elevated hover:bg-surface-hover text-xs font-medium text-ink border border-hairline transition-colors cursor-pointer font-sans"
         >
           Reset
         </button>
@@ -169,11 +212,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       </div>
 
       <!-- Pagination Controls -->
-      <div id="results-pagination" class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-surface border border-hairline px-4 py-3 text-xs font-mono text-ink-secondary">
+      <div id="results-pagination" class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-surface border border-hairline rounded-lg px-4 py-3 text-xs font-mono text-ink-secondary">
         <div class="flex items-center gap-3">
           <span id="pagination-range">Showing 1-50 of {problems.length.toLocaleString()}</span>
           <label for="page-size-select" class="text-ink-muted">Per page:</label>
-          <select id="page-size-select" aria-label="Problems per page" class="bg-canvas border border-hairline rounded-sm px-2 py-1 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint">
+          <select id="page-size-select" aria-label="Problems per page" class="bg-canvas border border-hairline rounded-md px-2 py-1 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint">
             <option value="25">25</option>
             <option value="50" selected>50</option>
             <option value="100">100</option>
@@ -184,7 +227,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           <button
             type="button"
             id="pagination-prev"
-            class="px-3 py-1.5 rounded-sm bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
           >
             Previous
           </button>
@@ -192,7 +235,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           <button
             type="button"
             id="pagination-next"
-            class="px-3 py-1.5 rounded-sm bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            class="px-3 py-1.5 rounded-md bg-surface-elevated hover:bg-surface-hover border border-hairline text-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
           >
             Next
           </button>
@@ -201,7 +244,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     </div>
 
     <!-- Collapsed Live Coordinator Activity Feed -->
-    <details id="recent-live-drawer" class="bg-surface border border-hairline">
+    <details id="recent-live-drawer" class="bg-surface border border-hairline rounded-lg">
       <summary class="px-5 py-3.5 cursor-pointer font-mono text-xs font-medium text-ink flex items-center justify-between">
         Live Coordinator Activity Feed (Click to expand)
       </summary>

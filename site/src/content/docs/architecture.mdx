@@ -21,12 +21,12 @@ graph TD
     style B fill:#ffffff,stroke:#0369a1,stroke-width:1.5px,color:#111315
     style C fill:#ffffff,stroke:#4338ca,stroke-width:1.5px,color:#111315
     style D fill:#ffffff,stroke:#047857,stroke-width:1.5px,color:#111315
-    style E fill:#ffffff,stroke:#b45309,stroke-width:1.5px,color:#111315
+    style E fill:#ffffff,stroke:#a16207,stroke-width:1.5px,color:#111315
 ```
 
 ## Key Components
 
 1. **Agent Loop (`agent_loop.py`):** Selects candidate problems based on priority queue rankings and status gaps.
 2. **Rust Solver (`packer_rs`):** Executes 10,000 to 100,000 random starts per second for non-overlapping polygon placements.
-3. **Verification Layer (`verify_solution.py`):** Enforces float tolerances ($10^{-5}$ precision) using Separating Axis Theorem (SAT).
+3. **Verification Layer (`verify_solution.py`):** Enforces Separating Axis Theorem (SAT) overlap checks and boundary tolerances (`1e-7` SAT, `1e-6` metric, `1e-5` record improvement).
 4. **Site Builder (`build_site_data.py`):** Aggregates solutions and benchmark status into JSON artifacts at build time.

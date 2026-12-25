@@ -35,6 +35,11 @@ from shape_packing.catalog import (
     load_catalog,
     normalize_token,
 )
+
+try:
+    from shape_packing.server.database import RECORD_MIN_IMPROVEMENT
+except Exception:
+    RECORD_MIN_IMPROVEMENT = 1e-5
 PACKING_VERIFICATION_DIR = (
     ROOT_DIR / "data" / "packingVerification"
     if (ROOT_DIR / "data" / "packingVerification").exists()
@@ -509,6 +514,97 @@ def generate_key_variants(entry: Dict[str, Any]) -> List[str]:
     return res
 
 
+def _has_coords(sol_data: Any) -> bool:
+    if not isinstance(sol_data, dict):
+        return False
+    vals = sol_data.get("values")
+    return isinstance(vals, list) and len(vals) > 0
+
+
+def _is_circle_in_8_inversion_fp(
+    family_slug: str,
+    sol_data: Any,
+    our_best_metric: Any,
+    known_value: Any,
+    inner_shape: Any = None,
+    container_shape: Any = None,
+) -> bool:
+    is_c8 = family_slug.lower() in ("circle_in_8", "cirinoct")
+    if not is_c8 and inner_shape is not None and container_shape is not None:
+        is_c8 = (
+            _db_token_slug(str(inner_shape)) == "circle"
+            and _db_token_slug(str(container_shape)) == "8"
+        )
+    if not is_c8:
+        return False
+    if sol_data is not None:
+        return False
+    if our_best_metric is None or known_value is None:
+        return False
+    return abs(our_best_metric * known_value - 2.0 * math.sin(math.pi / 8.0)) < 1e-3
+
+
+def _classify_comparison(
+    family_slug: str,
+    sol_data: Any,
+    our_best_metric: Any,
+    known_value: Any,
+    *,
+    is_frontier: bool = False,
+    inner_shape: Any = None,
+    container_shape: Any = None,
+):
+    if our_best_metric is None:
+        return "unattempted", None, None
+    if is_frontier and known_value is None:
+        return "frontier_best", None, None
+    if known_value is None:
+        return "no_best_known", None, None
+    if _is_circle_in_8_inversion_fp(
+        family_slug,
+        sol_data,
+        our_best_metric,
+        known_value,
+        inner_shape=inner_shape,
+        container_shape=container_shape,
+    ):
+        return "metric_inversion_skipped", None, None
+    if our_best_metric < known_value - RECORD_MIN_IMPROVEMENT:
+        diff = our_best_metric - known_value
+        closeness_pct = (known_value / our_best_metric) * 100.0 if our_best_metric > 0 else 0.0
+        return "NEW_BEST", diff, closeness_pct
+    if abs(our_best_metric - known_value) < 1e-4:
+        return "matches_best_known", 0.0, 100.0
+    diff = our_best_metric - known_value
+    closeness_pct = (known_value / our_best_metric) * 100.0 if our_best_metric > 0 else 0.0
+    return "worse_than_best_known", diff, closeness_pct
+
+
+def _diversify_new_bests(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    by_family: Dict[str, List[Dict[str, Any]]] = {}
+    for item in items:
+        by_family.setdefault(item["problem_family"], []).append(item)
+    for fam_items in by_family.values():
+        fam_items.sort(key=lambda p: (-(abs(p["diff"]) if p.get("diff") is not None else 0.0), p["N"]))
+    ordered_families = sorted(
+        by_family.keys(),
+        key=lambda slug: (-(abs(by_family[slug][0]["diff"]) if by_family[slug][0].get("diff") is not None else 0.0), slug),
+    )
+    result: List[Dict[str, Any]] = []
+    idx = 0
+    while True:
+        added = False
+        for slug in ordered_families:
+            fam_items = by_family[slug]
+            if idx < len(fam_items):
+                result.append(fam_items[idx])
+                added = True
+        if not added:
+            break
+        idx += 1
+    return result
+
+
 def main():
     ref_entries = load_reference_entries()
     if not ref_entries:
@@ -623,34 +719,34 @@ def main():
                 pq_item = pq_dict[pk]
                 break
 
-        db_prob = db_problems.get((family_slug, int(prob_n))) if prob_n is not None else None
+        db_prob = None
+        if prob_n is not None:
+            n_int = int(prob_n)
+            lookup_slug = "circle_in_8" if family_slug.lower() == "cirinoct" else family_slug
+            db_prob = db_problems.get((lookup_slug, n_int))
+            if db_prob is None and lookup_slug == "circle_in_8":
+                db_prob = db_problems.get(("cirinoct", n_int))
+            if db_prob is None and inner_shape is not None and container_shape is not None:
+                norm_slug = f"{_db_token_slug(str(inner_shape))}_in_{_db_token_slug(str(container_shape))}"
+                db_prob = db_problems.get((norm_slug, n_int))
         db_attempts = db_prob["total_attempts"] if db_prob else 0
-        attempted = (sol_data is not None) or (l_stat.get("starts", 0) > 0) or (db_attempts > 0)
+        our_best_metric = sol_data.get("computed_metric") if sol_data else (db_prob["best_s"] if db_prob else None)
+        attempted = (sol_data is not None) or (l_stat.get("starts", 0) > 0) or (db_attempts > 0) or (our_best_metric is not None)
         if attempted:
             fam["attempted_count"] += 1
 
         # Comparison status & diff metric
-        our_best_metric = sol_data.get("computed_metric") if sol_data else (db_prob["best_s"] if db_prob else None)
-        comparison_status = "unattempted"
-        diff = None
-        closeness_pct = None
-
-        if our_best_metric is not None:
-            if known_value is None:
-                comparison_status = "no_best_known"
-            elif our_best_metric < known_value - 1e-6:
-                comparison_status = "NEW_BEST"
-                fam["new_best_count"] += 1
-                diff = our_best_metric - known_value
-                closeness_pct = (known_value / our_best_metric) * 100.0
-            elif abs(our_best_metric - known_value) < 1e-4:
-                comparison_status = "matches_best_known"
-                diff = 0.0
-                closeness_pct = 100.0
-            else:
-                comparison_status = "worse_than_best_known"
-                diff = our_best_metric - known_value
-                closeness_pct = (known_value / our_best_metric) * 100.0 if our_best_metric > 0 else 0.0
+        comparison_status, diff, closeness_pct = _classify_comparison(
+            family_slug,
+            sol_data,
+            our_best_metric,
+            known_value,
+            is_frontier=False,
+            inner_shape=inner_shape,
+            container_shape=container_shape,
+        )
+        if comparison_status == "NEW_BEST":
+            fam["new_best_count"] += 1
 
         item = {
             "id": entry_id,
@@ -662,8 +758,10 @@ def main():
             "known_value": known_value,
             "best_value": known_value,
             "ref_status": ref_status,
+            "benchmark_type": ref_status,
             "status": ref_status,
             "attempted": attempted,
+            "has_coords": _has_coords(sol_data),
             "our_best_metric": round(our_best_metric, 6) if our_best_metric is not None else None,
             "our_best_s": round(sol_data.get("S"), 6) if sol_data and sol_data.get("S") else None,
             "comparison_status": comparison_status,
@@ -727,11 +825,16 @@ def main():
                 if pk and pk in solutions:
                     sol_data = solutions[pk]
                     break
-            our_best_metric = sol_data.get("computed_metric") if sol_data else None
-            attempted = sol_data is not None
+            db_prob = db_problems.get((f_slug, int(prob_n)))
+            db_attempts = db_prob["total_attempts"] if db_prob else 0
+            our_best_metric = sol_data.get("computed_metric") if sol_data else (db_prob["best_s"] if db_prob else None)
+            attempted = (sol_data is not None) or (db_attempts > 0) or (our_best_metric is not None)
             if attempted:
                 fam["attempted_count"] += 1
 
+            s_val = sol_data.get("S") if sol_data and sol_data.get("S") else (
+                inverse_friedman_metric(our_best_metric, f_inner, f_container) if our_best_metric is not None else None
+            )
             f_item = {
                 "id": entry_id,
                 "problem_family": f_slug,
@@ -742,19 +845,23 @@ def main():
                 "known_value": None,
                 "best_value": None,
                 "ref_status": "frontier",
+                "benchmark_type": "frontier",
                 "status": "frontier",
                 "attempted": attempted,
+                "has_coords": _has_coords(sol_data),
                 "our_best_metric": round(our_best_metric, 6) if our_best_metric is not None else None,
-                "our_best_s": round(sol_data.get("S"), 6) if sol_data and sol_data.get("S") else None,
+                "our_best_s": round(s_val, 6) if s_val is not None else None,
                 "comparison_status": "frontier_best" if our_best_metric is not None else "unattempted",
                 "diff": None,
                 "closeness_pct": None,
                 "starts": 0,
-                "attempts": 0,
+                "attempts": db_attempts,
                 "successes": 0,
                 "fails": 0,
                 "priority_rank": None,
-                "density": None,
+                "density": round(db_prob["density_rank"], 4) if db_prob and db_prob.get("density_rank") else None,
+                "lower_bound_s": None,
+                "gap_ratio": None,
                 "source_url": None,
                 "source_note": "Original Frontier family (canonical quadrilateral prototype).",
                 "solution": sol_data,
@@ -814,28 +921,17 @@ def main():
         if attempted:
             fam["attempted_count"] += 1
 
-        comparison_status = "unattempted"
-        diff = None
-        closeness_pct = None
-        if our_best_metric is not None:
-            if c_tier == "frontier" and known_value is None:
-                comparison_status = "frontier_best"
-            elif known_value is None:
-                comparison_status = "no_best_known"
-            elif our_best_metric < known_value - 1e-6:
-                comparison_status = "NEW_BEST"
-                fam["new_best_count"] += 1
-                diff = our_best_metric - known_value
-                closeness_pct = (known_value / our_best_metric) * 100.0
-            elif abs(our_best_metric - known_value) < 1e-4:
-                comparison_status = "matches_best_known"
-                diff = 0.0
-                closeness_pct = 100.0
-            else:
-                comparison_status = "worse_than_best_known"
-                diff = our_best_metric - known_value
-                closeness_pct = (known_value / our_best_metric) * 100.0 if our_best_metric > 0 else 0.0
+        comparison_status, diff, closeness_pct = _classify_comparison(
+            f_slug,
+            sol_data,
+            our_best_metric,
+            known_value,
+            is_frontier=(c_tier == "frontier"),
+        )
+        if comparison_status == "NEW_BEST":
+            fam["new_best_count"] += 1
 
+        bench_type = "frontier" if c_tier == "frontier" else ("best_known" if known_value is not None else "unattempted")
         s_val = sol_data.get("S") if sol_data and sol_data.get("S") else (
             inverse_friedman_metric(our_best_metric, c_inner, c_container) if our_best_metric is not None else None
         )
@@ -848,9 +944,11 @@ def main():
             "tier": c_tier,
             "known_value": known_value,
             "best_value": known_value,
-            "ref_status": "frontier" if c_tier == "frontier" else ("best_known" if known_value is not None else "unattempted"),
-            "status": "frontier" if c_tier == "frontier" else ("best_known" if known_value is not None else "unattempted"),
+            "ref_status": bench_type,
+            "benchmark_type": bench_type,
+            "status": bench_type,
             "attempted": attempted,
+            "has_coords": _has_coords(sol_data),
             "our_best_metric": round(our_best_metric, 6) if our_best_metric is not None else None,
             "our_best_s": round(s_val, 6) if s_val is not None else None,
             "comparison_status": comparison_status,
@@ -862,6 +960,8 @@ def main():
             "fails": 0,
             "priority_rank": None,
             "density": round(db_prob["density_rank"], 4) if db_prob and db_prob.get("density_rank") else None,
+            "lower_bound_s": None,
+            "gap_ratio": None,
             "source_url": None,
             "source_note": "Original Frontier family (canonical quadrilateral prototype)." if c_tier == "frontier" else None,
             "solution": sol_data,
@@ -910,6 +1010,21 @@ def main():
             next_rank += 1
             priority_targets.append(cand)
 
+    final_priority_targets = priority_targets[:25]
+    selected_priority_ids = {p["id"] for p in final_priority_targets}
+    for p in problems_list:
+        if p["id"] not in selected_priority_ids:
+            p["priority_rank"] = None
+    for idx, pt in enumerate(final_priority_targets, 1):
+        pt["priority_rank"] = idx
+
+    new_best_list = _diversify_new_bests(new_best_list)
+    with_coords_count = sum(1 for p in problems_list if p.get("has_coords"))
+    first_solves_count = sum(
+        1 for p in problems_list
+        if p.get("known_value") is None and p.get("our_best_metric") is not None
+    )
+
     def sanitize_floats(obj):
         if isinstance(obj, float):
             if math.isnan(obj) or math.isinf(obj):
@@ -934,13 +1049,15 @@ def main():
             "total_attempted": len(attempted_list),
             "total_new_bests": len(new_best_list),
             "total_matches": len(matches_best_list),
-            "total_visualizations": len(solutions),
+            "first_solves": first_solves_count,
+            "with_coords": with_coords_count,
+            "total_visualizations": with_coords_count,
             "total_slurm_starts": sum(p["starts"] for p in problems_list),
             "total_slurm_attempts": sum(p["attempts"] for p in problems_list),
         },
         "new_bests": new_best_list,
         "matches_bests": matches_best_list,
-        "priority_targets": priority_targets[:25],
+        "priority_targets": final_priority_targets,
         "recent_solutions": recent_solutions,
         "families": families_list,
         "problems": problems_list,
