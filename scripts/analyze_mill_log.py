@@ -17,6 +17,7 @@ import pandas as pd
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Advanced Log Analysis & Visualization for Shape Packing Slurm Runs")
+    parser.add_argument("log_file", nargs="?", default=None, help="Path to mill-*.out log file (defaults to latest found)")
     default_out = "data/analysis" if os.path.exists("data/analysis") else "analysis"
     parser.add_argument("--output-dir", type=str, default=default_out, help="Directory to save report and generated charts (default: data/analysis)")
     parser.add_argument("--top-n", type=int, default=15, help="Number of items to show in top tables and charts (default: 15)")
@@ -74,6 +75,8 @@ def extract_features(df, args):
         total_starts=('type', 'count'),
         total_attempts=('attempts', 'sum')
     ).reset_index()
+    if starts.empty:
+        return pd.DataFrame()
     
     successes = df[df['type'] == 'success'].groupby('problem').size().reset_index(name='total_successes')
     no_improves = df[df['type'] == 'no_improvement'].groupby('problem').size().reset_index(name='total_no_improvement')
@@ -151,7 +154,7 @@ def generate_charts(agg_df, df, output_dir="analysis", top_n=15):
         plt.scatter(valid['N'], valid['success_rate'] * 100, alpha=0.6, color='#9b59b6', edgecolors='k', s=60)
         
         # Fit trend line if enough points
-        if len(valid) > 2:
+        if len(valid) > 2 and valid['N'].nunique() >= 2:
             z = np.polyfit(valid['N'], valid['success_rate'] * 100, 1)
             p = np.poly1d(z)
             x_seq = np.linspace(valid['N'].min(), valid['N'].max(), 100)
@@ -184,7 +187,7 @@ def generate_charts(agg_df, df, output_dir="analysis", top_n=15):
         plt.close()
 
     # Chart 5: Attempts Distribution Requested
-    start_events = df[df['type'] == 'start']
+    start_events = df[(df['type'] == 'start') & (df['problem'].isin(agg_df['problem']))]
     if not start_events.empty:
         plt.figure(figsize=(9, 5))
         counts = start_events['attempts'].value_counts().sort_index()

@@ -5,6 +5,7 @@ ASGI request body size limits, security headers, and Azure proxy client IP extra
 """
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections import OrderedDict
@@ -16,14 +17,19 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
 def get_client_ip(request: Request) -> str:
-    """Extract client IP, preferring Azure App Service's X-Azure-ClientIP header."""
-    azure_ip = request.headers.get("x-azure-clientip", "").strip()
-    if azure_ip:
-        return azure_ip
-    xff = request.headers.get("x-forwarded-for", "").strip()
-    if xff:
-        # Take first client entry only when behind reverse proxy; cap length to avoid key bloat
-        return xff.split(",")[0].strip()[:64]
+    """Extract client IP, preferring Azure App Service headers only behind a trusted proxy."""
+    trust_proxy = bool(
+        os.environ.get("WEBSITE_INSTANCE_ID")
+        or os.environ.get("SHAPE_PACKING_TRUST_PROXY_HEADERS", "").strip().lower() in ("1", "true", "yes")
+    )
+    if trust_proxy:
+        azure_ip = request.headers.get("x-azure-clientip", "").strip()
+        if azure_ip:
+            return azure_ip[:64]
+        xff = request.headers.get("x-forwarded-for", "").strip()
+        if xff:
+            # Take first client entry only when behind reverse proxy; cap length to avoid key bloat
+            return xff.split(",")[0].strip()[:64]
     if request.client and request.client.host:
         return str(request.client.host)[:64]
     return "unknown"

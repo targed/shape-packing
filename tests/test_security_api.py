@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-import math
 import sqlite3
+import tempfile
 
 import pytest
 
@@ -509,6 +509,7 @@ def test_results_live_no_double_counting_and_rate_limits_and_export_cleanup(tmp_
     import glob
     from unittest import mock
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("SHAPE_PACKING_BACKUP_TOKEN", raising=False)
     monkeypatch.setenv("SHAPE_PACKING_ALLOW_UNAUTH_EXPORT", "1")
     from src.shape_packing.server.app import create_app
     from src.shape_packing.server.database import init_db
@@ -543,22 +544,61 @@ def test_results_live_no_double_counting_and_rate_limits_and_export_cleanup(tmp_
     assert 429 in statuses_probs
 
     # Export cleanup on conn.backup failure: no leaked shape_packing_backup_*.db in tmp_path
-    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    backup_called = False
+
     class _FailConn:
         def __init__(self, real):
             self._real = real
         def backup(self, _dest):
+            nonlocal backup_called
+            backup_called = True
             raise sqlite3.OperationalError("simulated backup error")
         def __getattr__(self, name):
             return getattr(self._real, name)
 
     real_connect = sqlite3.connect
     with mock.patch("src.shape_packing.server.app.sqlite3.connect", side_effect=lambda *a, **kw: _FailConn(real_connect(*a, **kw)) if str(a[0]) == db_path else real_connect(*a, **kw)):
-        try:
+        with pytest.raises(sqlite3.OperationalError, match="simulated backup error"):
             asyncio.run(_asgi_call(app, "GET", "/api/v1/export/db"))
-        except sqlite3.OperationalError:
-            pass
+    assert backup_called is True
     leaked = glob.glob(str(tmp_path / "shape_packing_backup_*.db"))
     assert leaked == []
+
+
+def test_get_client_ip_proxy_headers_gated_and_bounded(monkeypatch):
+    """Proxy headers are only trusted when Azure/proxy env flag is enabled, and all IPs are capped at 64 chars."""
+    from starlette.requests import Request
+    from src.shape_packing.server.security import get_client_ip
+
+    def _req(headers: dict[str, str], client_host: str = "198.51.100.10") -> Request:
+        scope = {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [(k.lower().encode("latin1"), v.encode("latin1")) for k, v in headers.items()],
+            "client": (client_host, 12345),
+        }
+        return Request(scope)
+
+    monkeypatch.delenv("WEBSITE_INSTANCE_ID", raising=False)
+    monkeypatch.delenv("SHAPE_PACKING_TRUST_PROXY_HEADERS", raising=False)
+
+    # Untrusted environment: ignore spoofed proxy headers
+    assert get_client_ip(_req({"X-Azure-ClientIP": "203.0.113.5", "X-Forwarded-For": "203.0.113.9"})) == "198.51.100.10"
+
+    # Trusted via WEBSITE_INSTANCE_ID
+    monkeypatch.setenv("WEBSITE_INSTANCE_ID", "azure-inst-1")
+    assert get_client_ip(_req({"X-Azure-ClientIP": "203.0.113.5", "X-Forwarded-For": "203.0.113.9"})) == "203.0.113.5"
+    long_azure_ip = "2001:db8::" + "a" * 80
+    assert get_client_ip(_req({"X-Azure-ClientIP": long_azure_ip})) == long_azure_ip[:64]
+    assert len(get_client_ip(_req({"X-Azure-ClientIP": long_azure_ip}))) == 64
+    assert get_client_ip(_req({"X-Forwarded-For": "203.0.113.9, 10.0.0.1"})) == "203.0.113.9"
+
+    # Trusted via SHAPE_PACKING_TRUST_PROXY_HEADERS
+    monkeypatch.delenv("WEBSITE_INSTANCE_ID", raising=False)
+    monkeypatch.setenv("SHAPE_PACKING_TRUST_PROXY_HEADERS", " true ")
+    assert get_client_ip(_req({"X-Azure-ClientIP": "203.0.113.7"})) == "203.0.113.7"
+    assert get_client_ip(_req({"X-Forwarded-For": "203.0.113.8, 10.0.0.2"})) == "203.0.113.8"
 
 

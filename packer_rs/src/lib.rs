@@ -3,7 +3,7 @@ pub mod solver;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod worker;
 
-#[cfg(feature = "wasm")]
+#[cfg(all(feature = "wasm", target_arch = "wasm32"))]
 pub mod wasm;
 
 #[cfg(feature = "python")]
@@ -39,7 +39,6 @@ mod python_bindings {
         initial_positions: Option<Vec<f64>>,
         target_s: Option<f64>,
     ) -> PyResult<Option<Bound<'py, PyDict>>> {
-        let _ = solution_file;
         let config = SolveConfig {
             inner_polygons,
             inner_shape,
@@ -57,6 +56,27 @@ mod python_bindings {
         let result = py.allow_threads(|| solve(&config));
 
         if result.success {
+            if let Some(path) = solution_file {
+                let payload = serde_json::json!({
+                    "S": result.best_s,
+                    "inner_token": &result.inner_token,
+                    "container_token": &result.container_token,
+                    "final_metric": result.final_metric,
+                    "N": config.inner_polygons,
+                    "values": &result.values,
+                });
+                let formatted = serde_json::to_string_pretty(&payload).map_err(|e| {
+                    pyo3::exceptions::PyValueError::new_err(format!(
+                        "Failed to serialize solution JSON: {e}"
+                    ))
+                })?;
+                std::fs::write(&path, format!("{formatted}\n")).map_err(|e| {
+                    pyo3::exceptions::PyIOError::new_err(format!(
+                        "Failed to write solution file '{path}': {e}"
+                    ))
+                })?;
+            }
+
             let dict = PyDict::new_bound(py);
             dict.set_item("N", config.inner_polygons)?;
             dict.set_item("S", result.best_s)?;
