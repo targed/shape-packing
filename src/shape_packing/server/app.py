@@ -24,7 +24,7 @@ import sys
 import tempfile
 import threading
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Dict, Generator, List, Literal, Optional
@@ -34,7 +34,10 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Res
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
+from starlette.routing import BaseRoute, Match, NoMatchFound
+from starlette.types import ASGIApp, Receive, Scope, Send
 
+from . import service
 from .database import (
     BACKFILL_METRIC_TOLERANCE,
     RECORD_MIN_IMPROVEMENT,
@@ -59,12 +62,7 @@ from .security import (
     sanitize_untrusted_text,
     validate_public_source_url,
 )
-from ..solution_tools import (
-    Solution,
-    inverse_friedman_metric,
-    verify_solution_obj,
-)
-from ..catalog import is_pair_supported, is_problem_enabled
+from ..catalog import is_pair_supported, is_problem_enabled, normalize_token
 
 logger = logging.getLogger(__name__)
 
@@ -111,9 +109,11 @@ for _alias, _canon in _SHAPE_TOKEN_ALIASES.items():
 
 
 def _normalize_shape_token(token: str) -> str:
-    """Normalize legacy/word shape tokens to canonical API identifiers."""
+    """Normalize legacy/word shape tokens to canonical API identifiers via catalog.normalize_token."""
     raw = (token or "").strip().upper()
-    return _SHAPE_TOKEN_ALIASES.get(raw, raw)
+    if raw == "TRIANGLE (ARBITRARY)":
+        return "ARBITRARY_TRIANGLE"
+    return normalize_token(raw)
 
 
 def _db_token_candidates(token: str) -> tuple[str, ...]:
@@ -149,7 +149,7 @@ _UNBACKED_CIRCLE_IN_8_SQL = (
 
 class WorkerRegisterRequest(BaseModel):
     username: str = Field(..., min_length=1, max_length=64)
-    client_type: Literal["native", "wasm", "python", "web"] = "native"
+    client_type: Literal["native", "wasm", "python", "web", "agent"] = "native"
     worker_id: Optional[str] = Field(default=None, max_length=64)
 
     @field_validator("username")
@@ -173,11 +173,18 @@ class SolutionSubmitRequest(BaseModel):
     coordinates: List[float] = Field(..., min_length=3, max_length=600)
     source_note: Optional[str] = Field(default=None, max_length=240)
     source_url: Optional[str] = Field(default=None, max_length=500)
+    ai_model: Optional[str] = Field(default=None, max_length=80)
+    ai_harness: Optional[str] = Field(default=None, max_length=80)
 
     @field_validator("source_note")
     @classmethod
     def _clean_source_note(cls, v: Optional[str]) -> Optional[str]:
         return sanitize_untrusted_text(v, 240)
+
+    @field_validator("ai_model", "ai_harness")
+    @classmethod
+    def _clean_agent_meta(cls, v: Optional[str]) -> Optional[str]:
+        return sanitize_untrusted_text(v, 80)
 
     @field_validator("source_url")
     @classmethod
@@ -223,8 +230,11 @@ def _enforce_rate_limit(limiter: TokenBucketRateLimiter, key: str) -> None:
 def get_db(request: Request) -> Generator[sqlite3.Connection, None, None]:
     """
     FastAPI dependency yielding a thread-isolated SQLite connection.
-    Schema initialization runs once at startup lifespan.
+    Ensures lazy lock-guarded schema initialization for non-lifespan TestClient callers.
     """
+    ensure_fn = getattr(request.app.state, "ensure_bootstrapped", None)
+    if ensure_fn is not None:
+        ensure_fn()
     db_path = getattr(request.app.state, "db_path", "shape_packing.db")
     conn = sqlite3.connect(db_path, timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -236,7 +246,30 @@ def get_db(request: Request) -> Generator[sqlite3.Connection, None, None]:
         conn.close()
 
 
-def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> FastAPI:
+class _ExactPathAsgiRoute(BaseRoute):
+    """Route matching a single exact HTTP path without 307/404 trailing-slash redirects."""
+
+    def __init__(self, path: str, asgi_app: ASGIApp) -> None:
+        self.path = path
+        self.asgi_app = asgi_app
+
+    def matches(self, scope: Scope):
+        if scope.get("type") == "http" and scope.get("path") == self.path:
+            return Match.FULL, {}
+        return Match.NONE, {}
+
+    def url_path_for(self, name: str, /, **path_params: Any):
+        raise NoMatchFound(name, path_params)
+
+    async def handle(self, scope: Scope, receive: Receive, send: Send) -> None:
+        await self.asgi_app(scope, receive, send)
+
+
+def create_app(
+    db_path: str = "shape_packing.db",
+    auto_seed: bool = False,
+    enable_mcp: Optional[bool] = None,
+) -> FastAPI:
     """
     Factory creating a FastAPI coordinator service instance.
 
@@ -255,34 +288,31 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             os.makedirs(parent, exist_ok=True)
         shutil.copy2("shape_packing.db", db_path)
 
+    bootstrap_lock = threading.Lock()
+    db_bootstrapped = False
+
     def _bootstrap_db() -> None:
-        init_conn = init_db(db_path)
-        try:
-            if auto_seed:
-                sync_problem_catalog(init_conn)
-            sync_records_to_db(init_conn)
-        except Exception as exc:
-            logger.warning("Startup DB sync warning: %s", exc)
-        finally:
-            init_conn.close()
+        nonlocal db_bootstrapped
+        if db_bootstrapped:
+            return
+        with bootstrap_lock:
+            if db_bootstrapped:
+                return
+            init_conn = init_db(db_path)
+            try:
+                if auto_seed:
+                    sync_problem_catalog(init_conn)
+                sync_records_to_db(init_conn)
+            except Exception as exc:
+                logger.warning("Startup DB sync warning: %s", exc)
+            finally:
+                init_conn.close()
+            db_bootstrapped = True
 
     _bootstrap_db()
 
-    @asynccontextmanager
-    async def lifespan(_app: FastAPI):
-        yield
-
-    enable_docs = os.environ.get("SHAPE_PACKING_ENABLE_DOCS", "0") == "1"
-    app = FastAPI(
-        title="Distributed Shape Packing Coordinator",
-        description="REST API for coordinating continuous geometric shape-packing optimization.",
-        version="1.0.0",
-        docs_url="/docs" if enable_docs else None,
-        redoc_url="/redoc" if enable_docs else None,
-        openapi_url="/openapi.json" if enable_docs else None,
-        lifespan=lifespan,
-    )
-    app.state.db_path = db_path
+    if enable_mcp is None:
+        enable_mcp = os.environ.get("SHAPE_PACKING_MCP_ENABLED", "1").strip() != "0"
 
     default_origins = [
         "https://targed.github.io",
@@ -295,27 +325,23 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         for o in os.environ.get("SHAPE_PACKING_ALLOWED_ORIGINS", "").split(",")
         if o.strip()
     ]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=default_origins + extra_origins,
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization"],
-    )
-    app.add_middleware(
-        BodySizeLimitMiddleware,
-        path_limits={
-            "/api/v1/solutions": 65_536,
-            "/api/v1/workers/register": 8_192,
-            "/api/v1/workers/deregister": 4_096,
-            "/api/v1/heartbeat": 8_192,
-            "/api/v1/work/heartbeat": 8_192,
-        },
-        default_limit=16_384,
-    )
-    app.add_middleware(SecurityHeadersMiddleware)
+    raw_mcp_origins = os.environ.get("SHAPE_PACKING_MCP_ALLOWED_ORIGINS")
+    if raw_mcp_origins is None:
+        mcp_allowed_origins = set(default_origins + extra_origins)
+    else:
+        mcp_allowed_origins = {o.strip() for o in raw_mcp_origins.split(",") if o.strip()}
 
-    # Donor-friendly rate limiters & 10s read cache
+    raw_mcp_hosts = os.environ.get(
+        "SHAPE_PACKING_MCP_ALLOWED_HOSTS",
+        "shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net,localhost:*,127.0.0.1:*,[::1]:*,testserver",
+    )
+    mcp_allowed_hosts = [h.strip() for h in raw_mcp_hosts.split(",") if h.strip()]
+    try:
+        hourly_cpu_limit = float(os.environ.get("SHAPE_PACKING_VERIFY_EXACT_HOURLY_CPU_SEC", "600"))
+    except ValueError:
+        hourly_cpu_limit = 600.0
+
+    # Shared rate limiters, caches, and single-slot exact verifier semaphore
     register_ip_limiter = TokenBucketRateLimiter(rate_per_sec=10.0 / 60.0, capacity=20.0)
     work_worker_limiter = TokenBucketRateLimiter(rate_per_sec=60.0 / 60.0, capacity=15.0)
     work_ip_limiter = TokenBucketRateLimiter(rate_per_sec=600.0 / 60.0, capacity=120.0)
@@ -326,9 +352,77 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
     read_cache = TTLCache(ttl_seconds=10.0, max_items=128)
     problem_cache = TTLCache(ttl_seconds=10.0, max_items=256)
     exact_verify_semaphore = threading.Semaphore(1)
+
+    mcp_server_obj = None
+    mcp_asgi_app = None
+    if enable_mcp:
+        from .mcp_server import build_mcp_app
+
+        mcp_server_obj, mcp_asgi_app = build_mcp_app(
+            db_path=db_path,
+            allowed_origins=mcp_allowed_origins,
+            allowed_hosts=mcp_allowed_hosts,
+            read_cache=read_cache,
+            problem_cache=problem_cache,
+            limiters={
+                "read_ip": read_ip_limiter,
+                "solution_ip": solution_ip_limiter,
+                "solution_worker": solution_worker_limiter,
+            },
+            exact_semaphore=exact_verify_semaphore,
+            verify_exact_mod=_VERIFY_EXACT,
+            hourly_cpu_limit_sec=hourly_cpu_limit,
+        )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        _bootstrap_db()
+        async with AsyncExitStack() as stack:
+            if mcp_server_obj is not None:
+                await stack.enter_async_context(mcp_server_obj.session_manager.run())
+            yield
+
+    enable_docs = os.environ.get("SHAPE_PACKING_ENABLE_DOCS", "0") == "1"
+    app = FastAPI(
+        title="Distributed Shape Packing Coordinator",
+        description="REST API for coordinating continuous geometric shape-packing optimization.",
+        version="1.0.0",
+        docs_url="/docs" if enable_docs else None,
+        redoc_url="/redoc" if enable_docs else None,
+        openapi_url="/openapi.json" if enable_docs else None,
+        lifespan=lifespan,
+    )
+    app.state.db_path = db_path
+    app.state.ensure_bootstrapped = _bootstrap_db
+    app.state.mcp_enabled = bool(enable_mcp)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=default_origins + extra_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "Mcp-Method", "Mcp-Name", "Mcp-Protocol-Version"],
+    )
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        path_limits={
+            "/api/v1/solutions": 65_536,
+            "/api/v1/workers/register": 8_192,
+            "/api/v1/workers/deregister": 4_096,
+            "/api/v1/heartbeat": 8_192,
+            "/api/v1/work/heartbeat": 8_192,
+            "/mcp": 65_536,
+            "/mcp/": 65_536,
+        },
+        default_limit=16_384,
+    )
+    app.add_middleware(SecurityHeadersMiddleware)
+
     app.state.read_cache = read_cache
     app.state.problem_cache = problem_cache
     app.state.exact_verify_semaphore = exact_verify_semaphore
+    if mcp_asgi_app is not None:
+        app.router.routes.append(_ExactPathAsgiRoute("/mcp", mcp_asgi_app))
 
     @app.post("/api/v1/workers/register", status_code=status.HTTP_200_OK)
     def register(
@@ -341,14 +435,20 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         _enforce_rate_limit(register_ip_limiter, f"reg:{get_client_ip(request)}")
         clean_worker_id = req.worker_id.strip() if req.worker_id and req.worker_id.strip() else None
 
-        result = register_worker(
-            conn,
-            username=req.username,
-            client_type=req.client_type,
-            worker_id=clean_worker_id,
-            presented_secret=_extract_bearer(authorization),
-            require_secret_on_existing=True,
-        )
+        try:
+            result = register_worker(
+                conn,
+                username=req.username,
+                client_type=req.client_type,
+                worker_id=clean_worker_id,
+                presented_secret=_extract_bearer(authorization),
+                require_secret_on_existing=True,
+            )
+        except PermissionError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=str(exc) or "Worker key revoked",
+            )
         return {
             "worker_id": result["worker_id"],
             "worker_secret": result["worker_secret"],
@@ -438,189 +538,36 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
                 content={"status": "rejected", "verified": False, "message": "worker_id cannot be empty"},
             )
 
+        _enforce_rate_limit(solution_ip_limiter, f"sol_ip:{get_client_ip(request)}")
         _require_worker_auth(conn, clean_worker_id, authorization)
         _enforce_rate_limit(solution_worker_limiter, f"sol_w:{clean_worker_id}")
-        _enforce_rate_limit(solution_ip_limiter, f"sol_ip:{get_client_ip(request)}")
 
-        if math.isnan(req.s) or math.isinf(req.s) or req.s <= 0.0 or req.s > 1e6:
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={"status": "rejected", "verified": False, "message": "Metric s must be finite and within bounds."},
-            )
-
-        prob = get_problem(conn, req.problem)
-        if not prob:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Problem not found",
-            )
-
-        prob_status = str(prob.get("status") or "").lower()
-        if prob_status in ("proved_optimal", "trivial", "unsupported"):
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={"status": "rejected", "verified": False, "message": f"Problem is closed ({prob_status})."},
-            )
-
-        n_shapes = int(prob["n"])
-        expected_coords = n_shapes * 3
-        if len(req.coordinates) != expected_coords:
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={"status": "rejected", "verified": False, "message": f"Expected {expected_coords} coordinates (3 * N)."},
-            )
-
-        for idx, val in enumerate(req.coordinates):
-            if math.isnan(val) or math.isinf(val) or abs(val) > 1e9:
-                return JSONResponse(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    content={"status": "rejected", "verified": False, "message": f"Coordinate at index {idx} is invalid."},
-                )
-
-        inner_token = prob["inner_token"]
-        container_token = prob["container_token"]
-        if not is_pair_supported(inner_token, container_token) or not is_problem_enabled(req.problem, inner_token, container_token):
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={"status": "rejected", "verified": False, "message": "Shape problem is disabled or unsupported."},
-            )
-
-        # Cheap pre-SAT rejection: only verify candidates that improve on best_s
-        # or backfill missing verified geometry for an existing bound.
-        current_best = prob.get("best_s")
-        can_backfill_pre = False
-        if current_best is not None:
-            best_f = float(current_best)
-            if req.s >= (best_f - RECORD_MIN_IMPROVEMENT):
-                is_tie = abs(req.s - best_f) <= BACKFILL_METRIC_TOLERANCE
-                can_backfill_pre = is_tie and not has_active_solution_geometry(conn, req.problem)
-                if not can_backfill_pre:
-                    return {
-                        "status": "duplicate",
-                        "verified": False,
-                        "is_new_record": False,
-                        "backfilled_geometry": False,
-                        "metric_s": req.s,
-                        "previous_best_s": current_best,
-                        "message": "Not lower than current best record.",
-                    }
-
-        try:
-            solver_s = inverse_friedman_metric(req.s, inner_token, container_token)
-            sol_obj = Solution(
-                path="<api>",
-                N=n_shapes,
-                inner_token=inner_token,
-                container_token=container_token,
-                S=float(solver_s),
-                final_metric=float(req.s),
-                values=[float(c) for c in req.coordinates],
-            )
-            res = verify_solution_obj(sol_obj, problem_str=req.problem, check_record=False, fast_fail=True)
-        except Exception:
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={"status": "rejected", "verified": False, "message": "Geometric verification failed."},
-            )
-
-        if not res.valid:
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={"status": "rejected", "verified": False, "message": "Geometric verification failed (overlap or containment violation)."},
-            )
-
-        # Post-f64 authoritative strict-mp60 gate (1e-12 clearance; run_rational=False for Free F1 CPU safety)
-        acquired = exact_verify_semaphore.acquire(timeout=5.0)
-        if not acquired:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Verification busy, please retry.",
-                headers={"Retry-After": "2"},
-            )
-        try:
-            with localcontext() as ctx:
-                ctx.prec = _VERIFY_EXACT.MP_PREC
-                m_dec = Decimal(str(req.s))
-                unit_m = _VERIFY_EXACT.mp_compute_friedman_metric(Decimal(1), inner_token, container_token)
-                s_dec = m_dec / unit_m
-            exact_res = _VERIFY_EXACT.verify_exact_payload(
-                {
-                    "N": n_shapes,
-                    "inner_token": inner_token,
-                    "container_token": container_token,
-                    "S": str(s_dec),
-                    "final_metric": str(req.s),
-                    "values": [str(c) for c in req.coordinates],
-                },
-                tol=_VERIFY_EXACT.DEFAULT_MP_TOL,
-                run_rational=False,
-            )
-        except Exception:
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={"status": "rejected", "verified": False, "message": "Exact geometric verification failed."},
-            )
-        finally:
-            exact_verify_semaphore.release()
-
-        metric_tol = max(1e-12, 1e-13 * abs(float(res.metric)))
-        if not exact_res.valid_mp60 or abs(exact_res.calc_metric - float(res.metric)) > metric_tol:
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={"status": "rejected", "verified": False, "message": "Geometric verification failed at strict 1e-12 tolerance."},
-            )
-
-        cursor = conn.cursor()
-        cursor.execute("SELECT username FROM workers WHERE id = ?", (clean_worker_id,))
-        w_row = cursor.fetchone()
-        username = (w_row["username"] if hasattr(w_row, "keys") else w_row[0]) if w_row else clean_worker_id
-
-        improved = update_solution_record(
+        code, body = service.submit_candidate_payload(
             conn=conn,
-            problem_id=req.problem,
             worker_id=clean_worker_id,
-            username=username,
-            metric_s=res.metric,
+            problem_id=req.problem,
+            metric_s=req.s,
             coordinates=req.coordinates,
+            verify_exact_mod=_VERIFY_EXACT,
+            exact_semaphore=exact_verify_semaphore,
+            read_cache=read_cache,
+            problem_cache=problem_cache,
             source_note=req.source_note,
             source_url=req.source_url,
+            ai_model=req.ai_model,
+            ai_harness=req.ai_harness,
         )
-        backfilled = False
-        if not improved and can_backfill_pre:
-            backfilled = commit_backfill_solution(
-                conn=conn,
-                problem_id=req.problem,
-                worker_id=clean_worker_id,
-                username=username,
-                metric_s=res.metric,
-                coordinates=req.coordinates,
-                source_note=req.source_note,
-                source_url=req.source_url,
+        if code == 404:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=body.get("detail", "Problem not found"))
+        if code == 429:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=body.get("detail", "Verification busy, please retry."),
+                headers={"Retry-After": "2"},
             )
-
-        accepted = improved or backfilled
-        if accepted:
-            read_cache.clear()
-            problem_cache.clear()
-
-        if improved:
-            msg = "New improved bound registered and verified."
-        elif backfilled:
-            msg = "Verified reference geometry archived for existing bound."
-        else:
-            msg = "Valid packing, but not lower than current best."
-
-        return {
-            "status": "accepted" if accepted else "duplicate",
-            "verified": True,
-            "is_new_record": improved,
-            "backfilled_geometry": backfilled,
-            "metric_s": res.metric,
-            "previous_best_s": prob["best_s"],
-            "source_note": req.source_note,
-            "source_url": req.source_url,
-            "message": msg,
-        }
+        if code != 200:
+            return JSONResponse(status_code=code, content=body)
+        return body
 
     @app.post("/api/v1/heartbeat", status_code=status.HTTP_200_OK)
     @app.post("/api/v1/work/heartbeat", status_code=status.HTTP_200_OK)
@@ -1031,7 +978,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
                 GROUP_CONCAT(DISTINCT w.client_type) AS client_types,
                 COUNT(*) AS worker_count,
                 MAX(w.last_seen_at) AS last_seen_at,
-                CASE WHEN MAX(w.last_seen_at) >= datetime('now', '-10 minutes') THEN 1 ELSE 0 END AS is_active,
+                CASE WHEN MAX(CASE WHEN w.revoked_at IS NULL THEN w.last_seen_at END) >= datetime('now', '-10 minutes') THEN 1 ELSE 0 END AS is_active,
                 (
                     SELECT COUNT(*)
                     FROM solutions s
@@ -1153,6 +1100,60 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             })
         read_cache.set(cache_key, results)
         return results
+
+    @app.get("/api/v1/open-problems", status_code=status.HTTP_200_OK)
+    def get_open_problems(
+        request: Request,
+        response: Response,
+        family: Optional[str] = Query(None, max_length=64),
+        tier: Optional[str] = Query(None, max_length=32),
+        min_n: int = Query(4, ge=1, le=100),
+        max_n: Optional[int] = Query(None, ge=1, le=100),
+        min_gap_pct: Optional[float] = Query(None, ge=0.0, le=100.0),
+        include_unsolved: bool = Query(False),
+        limit: int = Query(10, ge=1, le=50),
+        conn: sqlite3.Connection = Depends(get_db),
+    ) -> Any:
+        """Ranked open packing targets (JSON default; Accept: text/markdown returns compact table)."""
+        _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        response.headers["Cache-Control"] = "public, max-age=5"
+        payload = service.query_open_targets(
+            conn,
+            family=family,
+            tier=tier,
+            min_n=min_n,
+            max_n=max_n,
+            min_gap_pct=min_gap_pct,
+            include_unsolved=include_unsolved,
+            limit=limit,
+            read_cache=read_cache,
+        )
+        accept = (request.headers.get("accept") or "").lower()
+        if "text/markdown" in accept:
+            return Response(
+                content=service.format_open_targets_markdown(payload),
+                media_type="text/markdown",
+                headers={"Cache-Control": "public, max-age=5"},
+            )
+        return payload
+
+    @app.get("/api/v1/targets/{problem_id}", status_code=status.HTTP_200_OK)
+    def get_target_spec(
+        request: Request,
+        response: Response,
+        problem_id: str,
+        conn: sqlite3.Connection = Depends(get_db),
+    ) -> Dict[str, Any]:
+        """Canonical problem spec including vertices, S-to-s factor, active coords, and untrusted attribution."""
+        _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        payload = service.get_problem_spec_payload(conn, problem_id, problem_cache=problem_cache)
+        if payload is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Problem '{problem_id}' not found",
+            )
+        response.headers["Cache-Control"] = "public, max-age=5"
+        return payload
 
     @app.get("/api/v1/problems/{problem_id}", status_code=status.HTTP_200_OK)
     def get_problem_detail(

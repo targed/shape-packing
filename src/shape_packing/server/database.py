@@ -83,6 +83,9 @@ CANONICAL_SHAPE_TOKENS: Dict[str, str] = {
     "L-TROMINO": "L",
 }
 
+VALID_VERIFICATION_TIERS = ("exact-rational", "strict-mp60", "float-sat")
+
+
 SCHEMA: str = """
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
@@ -113,6 +116,9 @@ CREATE TABLE IF NOT EXISTS solutions (
     is_current_record BOOLEAN DEFAULT 1,
     source_note TEXT,
     source_url TEXT,
+    ai_model TEXT CHECK (ai_model IS NULL OR length(ai_model) <= 80),
+    ai_harness TEXT CHECK (ai_harness IS NULL OR length(ai_harness) <= 80),
+    verification_tier TEXT CHECK (verification_tier IS NULL OR verification_tier IN ('exact-rational', 'strict-mp60', 'float-sat')),
     verified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -121,6 +127,7 @@ CREATE TABLE IF NOT EXISTS workers (
     username TEXT NOT NULL,
     client_type TEXT NOT NULL DEFAULT 'native',
     secret_hash TEXT,
+    revoked_at TIMESTAMP,
     total_attempts INTEGER DEFAULT 0,
     records_broken INTEGER DEFAULT 0,
     last_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -142,16 +149,17 @@ CREATE INDEX IF NOT EXISTS idx_problems_status_attempts ON problems(status, tota
 CREATE INDEX IF NOT EXISTS idx_problems_tier_status ON problems(tier, status, total_attempts);
 CREATE INDEX IF NOT EXISTS idx_workers_records_broken ON workers(records_broken DESC, total_attempts DESC);
 CREATE INDEX IF NOT EXISTS idx_workers_username ON workers(username);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_workers_secret_hash ON workers(secret_hash) WHERE secret_hash IS NOT NULL;
 """
 
 
 def normalize_shape_token(token: Any) -> str:
-    """Normalize shape token to canonical format expected by solvers and verifiers."""
+    """Normalize shape token to canonical format via catalog.normalize_token."""
     if token is None:
         return ""
     s = str(token).strip().upper()
-    if s in CANONICAL_SHAPE_TOKENS:
-        return CANONICAL_SHAPE_TOKENS[s]
+    if s == "TRIANGLE (ARBITRARY)":
+        return "ARBITRARY_TRIANGLE"
     return normalize_token(s)
 
 
@@ -190,6 +198,9 @@ def init_db(db_path: str = "data/distributed.db") -> sqlite3.Connection:
         if "secret_hash" not in wcols:
             conn.execute("ALTER TABLE workers ADD COLUMN secret_hash TEXT")
             conn.commit()
+        if "revoked_at" not in wcols:
+            conn.execute("ALTER TABLE workers ADD COLUMN revoked_at TIMESTAMP")
+            conn.commit()
 
     existing_solutions = conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='solutions'"
@@ -201,6 +212,18 @@ def init_db(db_path: str = "data/distributed.db") -> sqlite3.Connection:
             conn.commit()
         if "source_url" not in scols:
             conn.execute("ALTER TABLE solutions ADD COLUMN source_url TEXT")
+            conn.commit()
+        if "ai_model" not in scols:
+            conn.execute("ALTER TABLE solutions ADD COLUMN ai_model TEXT CHECK (ai_model IS NULL OR length(ai_model) <= 80)")
+            conn.commit()
+        if "ai_harness" not in scols:
+            conn.execute("ALTER TABLE solutions ADD COLUMN ai_harness TEXT CHECK (ai_harness IS NULL OR length(ai_harness) <= 80)")
+            conn.commit()
+        if "verification_tier" not in scols:
+            conn.execute(
+                "ALTER TABLE solutions ADD COLUMN verification_tier TEXT "
+                "CHECK (verification_tier IS NULL OR verification_tier IN ('exact-rational', 'strict-mp60', 'float-sat'))"
+            )
             conn.commit()
 
     conn.executescript(SCHEMA)
@@ -217,16 +240,40 @@ def verify_worker_secret(
     worker_id: str,
     presented_secret: Optional[str],
 ) -> bool:
-    """Verify a bearer worker_secret against the stored SHA-256 secret_hash."""
-    if not worker_id or not presented_secret:
+    """Verify a bearer worker_secret against the stored SHA-256 secret_hash (rejecting revoked workers)."""
+    if not worker_id or not presented_secret or not str(presented_secret).strip():
         return False
-    row = conn.execute("SELECT secret_hash FROM workers WHERE id = ?", (worker_id.strip(),)).fetchone()
+    row = conn.execute(
+        "SELECT secret_hash, revoked_at FROM workers WHERE id = ?",
+        (worker_id.strip(),),
+    ).fetchone()
     if row is None:
         return False
     stored_hash = row["secret_hash"] if hasattr(row, "keys") else row[0]
-    if not stored_hash:
+    revoked_at = row["revoked_at"] if hasattr(row, "keys") else row[1]
+    if not stored_hash or revoked_at is not None:
         return False
     return hmac.compare_digest(str(stored_hash), _hash_worker_secret(presented_secret.strip()))
+
+
+def resolve_worker_id_by_secret(
+    conn: sqlite3.Connection,
+    presented_secret: Optional[str],
+) -> Optional[str]:
+    """Resolve an active (non-revoked) worker_id from a bearer secret using idx_workers_secret_hash."""
+    if not presented_secret or not isinstance(presented_secret, str) or not presented_secret.strip():
+        return None
+    secret_hash = _hash_worker_secret(presented_secret.strip())
+    row = conn.execute(
+        "SELECT id, secret_hash FROM workers WHERE secret_hash = ? AND revoked_at IS NULL",
+        (secret_hash,),
+    ).fetchone()
+    if row is None:
+        return None
+    stored_hash = row["secret_hash"] if hasattr(row, "keys") else row[1]
+    if not stored_hash or not hmac.compare_digest(str(stored_hash), secret_hash):
+        return None
+    return str(row["id"] if hasattr(row, "keys") else row[0])
 
 
 def register_worker(
@@ -246,20 +293,25 @@ def register_worker(
     w_id = str(worker_id).strip() if worker_id and str(worker_id).strip() else str(uuid.uuid4())
     cursor = conn.cursor()
 
-    existing = cursor.execute("SELECT secret_hash FROM workers WHERE id = ?", (w_id,)).fetchone()
+    existing = cursor.execute("SELECT secret_hash, revoked_at FROM workers WHERE id = ?", (w_id,)).fetchone()
     if existing is not None:
         stored_hash = existing["secret_hash"] if hasattr(existing, "keys") else existing[0]
+        revoked_at = existing["revoked_at"] if hasattr(existing, "keys") else existing[1]
         secret_matches = bool(
             stored_hash and presented_secret and hmac.compare_digest(str(stored_hash), _hash_worker_secret(presented_secret.strip()))
         )
+        if secret_matches and revoked_at is not None:
+            raise PermissionError("Worker key revoked")
         if secret_matches or not require_secret_on_existing:
+            if revoked_at is not None:
+                raise PermissionError("Worker key revoked")
             new_secret = presented_secret.strip() if secret_matches else secrets.token_urlsafe(32)
             new_hash = stored_hash if secret_matches else _hash_worker_secret(new_secret)
             cursor.execute(
                 """
                 UPDATE workers
                 SET last_seen_at = CURRENT_TIMESTAMP, username = ?, client_type = ?, secret_hash = COALESCE(secret_hash, ?)
-                WHERE id = ?
+                WHERE id = ? AND revoked_at IS NULL
                 """,
                 (username, client_type, new_hash, w_id),
             )
@@ -353,6 +405,13 @@ def _normalize_optional_text(value: Optional[str], max_len: int) -> Optional[str
     return sanitize_untrusted_text(value, max_len)
 
 
+def _normalize_verification_tier(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    tier = str(value).strip().lower()
+    return tier if tier in VALID_VERIFICATION_TIERS else None
+
+
 def update_solution_record(
     conn: sqlite3.Connection,
     problem_id: str,
@@ -362,6 +421,9 @@ def update_solution_record(
     coordinates: List[float],
     source_note: Optional[str] = None,
     source_url: Optional[str] = None,
+    ai_model: Optional[str] = None,
+    ai_harness: Optional[str] = None,
+    verification_tier: Optional[str] = None,
 ) -> bool:
     """
     Atomically verify improvement and commit new solution record.
@@ -376,6 +438,9 @@ def update_solution_record(
 
     clean_note = _normalize_optional_text(source_note, 240)
     clean_url = _normalize_optional_text(source_url, 500)
+    clean_model = _normalize_optional_text(ai_model, 80)
+    clean_harness = _normalize_optional_text(ai_harness, 80)
+    clean_tier = _normalize_verification_tier(verification_tier)
 
     if conn.in_transaction:
         conn.commit()
@@ -383,6 +448,11 @@ def update_solution_record(
     cursor = conn.cursor()
     cursor.execute("BEGIN IMMEDIATE")
     try:
+        w_row = cursor.execute("SELECT revoked_at FROM workers WHERE id = ?", (worker_id,)).fetchone()
+        if w_row is not None and (w_row["revoked_at"] if hasattr(w_row, "keys") else w_row[0]) is not None:
+            conn.rollback()
+            return False
+
         cursor.execute("SELECT best_s, status FROM problems WHERE id = ?", (problem_id,))
         row = cursor.fetchone()
         if not row:
@@ -407,9 +477,9 @@ def update_solution_record(
             """
             INSERT INTO solutions (
                 problem_id, metric_s, worker_username, worker_id, coordinates_json,
-                is_current_record, source_note, source_url
+                is_current_record, source_note, source_url, ai_model, ai_harness, verification_tier
             )
-            VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+            VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
             """,
             (
                 problem_id,
@@ -419,6 +489,9 @@ def update_solution_record(
                 json.dumps(coords_list, allow_nan=False),
                 clean_note,
                 clean_url,
+                clean_model,
+                clean_harness,
+                clean_tier,
             ),
         )
         # Update problem's current best metric, timestamp, and empty source_attribution
@@ -460,6 +533,9 @@ def commit_backfill_solution(
     coordinates: List[float],
     source_note: Optional[str] = None,
     source_url: Optional[str] = None,
+    ai_model: Optional[str] = None,
+    ai_harness: Optional[str] = None,
+    verification_tier: Optional[str] = None,
 ) -> bool:
     """
     Atomically backfill verified geometry for a problem whose best_s is seeded without active coordinates.
@@ -473,6 +549,9 @@ def commit_backfill_solution(
 
     clean_note = _normalize_optional_text(source_note, 240)
     clean_url = _normalize_optional_text(source_url, 500)
+    clean_model = _normalize_optional_text(ai_model, 80)
+    clean_harness = _normalize_optional_text(ai_harness, 80)
+    clean_tier = _normalize_verification_tier(verification_tier)
 
     if conn.in_transaction:
         conn.commit()
@@ -480,6 +559,11 @@ def commit_backfill_solution(
     cursor = conn.cursor()
     cursor.execute("BEGIN IMMEDIATE")
     try:
+        w_row = cursor.execute("SELECT revoked_at FROM workers WHERE id = ?", (worker_id,)).fetchone()
+        if w_row is not None and (w_row["revoked_at"] if hasattr(w_row, "keys") else w_row[0]) is not None:
+            conn.rollback()
+            return False
+
         cursor.execute("SELECT best_s, status FROM problems WHERE id = ?", (problem_id,))
         row = cursor.fetchone()
         if not row or row["best_s"] is None:
@@ -511,9 +595,9 @@ def commit_backfill_solution(
             """
             INSERT INTO solutions (
                 problem_id, metric_s, worker_username, worker_id, coordinates_json,
-                is_current_record, source_note, source_url
+                is_current_record, source_note, source_url, ai_model, ai_harness, verification_tier
             )
-            VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+            VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
             """,
             (
                 problem_id,
@@ -523,6 +607,9 @@ def commit_backfill_solution(
                 json.dumps(coords_list, allow_nan=False),
                 clean_note,
                 clean_url,
+                clean_model,
+                clean_harness,
+                clean_tier,
             ),
         )
         cursor.execute(

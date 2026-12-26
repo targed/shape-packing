@@ -29,6 +29,7 @@ export interface CompactProblem {
   has_solution: boolean;
   source_url: string | null;
   source_note: string | null;
+  verification_tier?: string | null;
 }
 
 export interface LiveProblemUpdate {
@@ -379,6 +380,12 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     badge.className = solverInfo.className;
     badge.textContent = solverInfo.label;
     tdComp.appendChild(badge);
+  }
+  if (p.verification_tier) {
+    const tierBadge = document.createElement('span');
+    tierBadge.className = 'mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-verify/10 text-verify border border-verify/30';
+    tierBadge.textContent = String(p.verification_tier);
+    tdComp.appendChild(tierBadge);
   }
 
   // Col 7: Visual Plate / Source Link
