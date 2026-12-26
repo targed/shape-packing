@@ -71,10 +71,21 @@ def save_desktop_config(cfg: DesktopConfig, path: Optional[str] = None) -> None:
             except Exception:
                 existing = {}
         existing.update(asdict(cfg))
-        with open(target_path, "w", encoding="utf-8") as f:
-            json.dump(existing, f, indent=2)
-        if os.name == "posix":
-            os.chmod(target_path, 0o600)
+        parent = os.path.dirname(os.path.abspath(target_path))
+        os.makedirs(parent, exist_ok=True)
+        tmp_path = os.path.join(parent, f".{os.path.basename(target_path)}.{os.getpid()}.{threading.get_ident()}.tmp")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+        fd = os.open(tmp_path, flags, 0o600) if os.name == "posix" else os.open(tmp_path, flags)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(existing, f, indent=2)
+            if os.name == "posix":
+                os.chmod(tmp_path, 0o600)
+            os.replace(tmp_path, target_path)
+        except Exception:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
     except Exception:
         pass
 

@@ -90,12 +90,12 @@ def _validate_solution_fields(sol: "Solution") -> None:
         raise ValueError(f"Solution N must be a positive integer, got {sol.N!r}")
     if len(sol.values) != 3 * sol.N:
         raise ValueError(f"Solution values length {len(sol.values)} does not match 3 * N ({3 * sol.N})")
-    if not (isinstance(sol.S, (int, float)) and math.isfinite(sol.S) and sol.S > 0.0):
+    if isinstance(sol.S, bool) or not (isinstance(sol.S, (int, float)) and math.isfinite(sol.S) and sol.S > 0.0):
         raise ValueError(f"Solution S must be finite and positive, got {sol.S!r}")
-    if not (isinstance(sol.final_metric, (int, float)) and math.isfinite(sol.final_metric) and sol.final_metric > 0.0):
+    if isinstance(sol.final_metric, bool) or not (isinstance(sol.final_metric, (int, float)) and math.isfinite(sol.final_metric) and sol.final_metric > 0.0):
         raise ValueError(f"Solution final_metric must be finite and positive, got {sol.final_metric!r}")
     for idx, v in enumerate(sol.values):
-        if not (isinstance(v, (int, float)) and math.isfinite(v)):
+        if isinstance(v, bool) or not (isinstance(v, (int, float)) and math.isfinite(v)):
             raise ValueError(f"Non-finite coordinate at index {idx}: {v!r}")
 
 
@@ -114,15 +114,23 @@ def load_solution(path: str) -> "Solution":
     with open(path, "r", encoding="utf-8") as f:
         sol = json.load(f)
 
-    N = int(sol["N"])
+    raw_n = sol["N"]
+    if isinstance(raw_n, bool):
+        raise ValueError(f"Solution N must be an integer, got {raw_n!r}")
+    N = int(raw_n)
+
+    def _req_float(val: Any, label: str) -> float:
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            raise ValueError(f"Solution {label} must be numeric, got {val!r}")
+        return float(val)
 
     # A) values-style
     if "values" in sol:
         inner_token = str(sol.get("inner_token", sol.get("inner_sides", 3)))
         container_token = str(sol.get("container_token", sol.get("container_sides", 3)))
-        S = float(sol["S"])
-        final_metric = float(sol["final_metric"])
-        values = [float(v) for v in sol["values"]]
+        S = _req_float(sol["S"], "S")
+        final_metric = _req_float(sol["final_metric"], "final_metric")
+        values = [_req_float(v, "values entry") for v in sol["values"]]
         loaded = Solution(
             path=path,
             N=N,
@@ -139,19 +147,19 @@ def load_solution(path: str) -> "Solution":
     if "positions" in sol:
         inner_token = str(sol.get("nsi", sol.get("inner_token", "3")))
         container_token = str(sol.get("nsc", sol.get("container_token", "3")))
-        S = float(sol["S"])
+        S = _req_float(sol["S"], "S")
         positions: List[Any] = sol["positions"]
 
         values: List[float] = []
         for p in positions:
-            cx = float(p["cx"])
-            cy = float(p["cy"])
-            a = float(p["a"])
+            cx = _req_float(p["cx"], "position.cx")
+            cy = _req_float(p["cy"], "position.cy")
+            a = _req_float(p["a"], "position.a")
             values.extend([cx, cy, a])
 
         final_metric = compute_friedman_metric(S, inner_token, container_token)
 
-        return Solution(
+        loaded = Solution(
             path=path,
             N=N,
             inner_token=inner_token,
@@ -160,6 +168,8 @@ def load_solution(path: str) -> "Solution":
             final_metric=final_metric,
             values=values,
         )
+        _validate_solution_fields(loaded)
+        return loaded
 
     raise ValueError(
         f"Unsupported solution JSON format in {path}: "
@@ -263,7 +273,7 @@ def _verify_l_container_bounds(
     """Verify bounds and reflex cutout constraints for L-shaped containers."""
     errors: List[str] = []
     S = sol.S
-    is_inner_circle = sol.inner_token.upper() in ("CIRCLE", "CIR")
+    is_inner_circle = normalize_token(sol.inner_token) == "CIRCLE"
 
     r_cutout = np.array([
         [1.0 / 6.0 * S, 1.0 / 6.0 * S],
@@ -323,12 +333,12 @@ def _verify_l_container_bounds(
                 for (p_v, p_n) in inner_parts:
                     t_v = transform_polygon(p_v, posx, posy, rot)
                     t_n = _rotate_vectors_nb(rot, p_n) if hasattr(p_n, "shape") else polygon_normals(t_v)
-                    overlap, depth = sat_check_overlap(t_v, r_cutout, t_n, r_cutout_normals)
+                    overlap, depth = sat_check_overlap(t_v, r_cutout, t_n, r_cutout_normals, tolerance=tolerance)
                     if overlap and depth > tolerance:
                         errors.append(f"Shape {i} intersects L-container reflex cut-out! Depth: {depth}")
             else:
                 poly_n = polygon_normals(poly)
-                overlap, depth = sat_check_overlap(poly, r_cutout, poly_n, r_cutout_normals)
+                overlap, depth = sat_check_overlap(poly, r_cutout, poly_n, r_cutout_normals, tolerance=tolerance)
                 if overlap and depth > tolerance:
                     errors.append(f"Shape {i} intersects L-container reflex cut-out! Depth: {depth}")
     return errors
@@ -342,7 +352,7 @@ def _verify_circle_container_bounds(
     """Verify radial bounds for circular containers."""
     errors: List[str] = []
     S = sol.S
-    is_inner_circle = sol.inner_token.upper() in ("CIRCLE", "CIR")
+    is_inner_circle = normalize_token(sol.inner_token) == "CIRCLE"
 
     for i, poly in enumerate(polygons):
         posx = sol.values[i * 3]
@@ -371,7 +381,7 @@ def _verify_polygon_container_bounds(
     """Verify half-plane boundary constraints for convex polygonal containers."""
     errors: List[str] = []
     S = sol.S
-    is_inner_circle = sol.inner_token.upper() in ("CIRCLE", "CIR")
+    is_inner_circle = normalize_token(sol.inner_token) == "CIRCLE"
     container_limits = unit_container_radii * S
     container_normals = [(float(v[0]), float(v[1])) for v in unit_container_vectors]
 
@@ -509,7 +519,7 @@ def _verify_overlap(
             for j in range(i + 1, N):
                 for (p1_v, p1_n) in transformed_parts[i]:
                     for (p2_v, p2_n) in transformed_parts[j]:
-                        overlap, depth = sat_check_overlap(p1_v, p2_v, p1_n, p2_n)
+                        overlap, depth = sat_check_overlap(p1_v, p2_v, p1_n, p2_n, tolerance=tolerance)
                         if overlap and depth > tolerance:
                             errors.append(f"Shapes {i} and {j} overlap! Depth: {depth}")
                             if fast_fail:
@@ -532,6 +542,7 @@ def _verify_overlap(
                 polygons[j],
                 poly_normals_list[i],
                 poly_normals_list[j],
+                tolerance=tolerance,
             )
             if overlap and depth > tolerance:
                 errors.append(
@@ -794,7 +805,7 @@ def _draw_render_container(
     container_lw: float,
 ) -> None:
     """Draw container boundary (circle or polygon) on axes."""
-    is_container_circle = sol.container_token.upper() in ("CIRCLE", "CIR")
+    is_container_circle = normalize_token(sol.container_token) == "CIRCLE"
     if is_container_circle:
         if container_face_color and container_face_color.lower() != "none":
             c = plt.Circle((0, 0), sol.S, facecolor=container_face_color, edgecolor=container_color, linewidth=container_lw)
@@ -832,7 +843,7 @@ def _draw_render_shapes(
     inner_lw: float,
 ) -> None:
     """Draw packed inner shapes (circles or polygons) on axes."""
-    is_inner_circle = sol.inner_token.upper() in ("CIRCLE", "CIR")
+    is_inner_circle = normalize_token(sol.inner_token) == "CIRCLE"
     if is_inner_circle:
         for center in data["centers"]:
             c = plt.Circle(center, 1.0, facecolor=inner_face_color, edgecolor=inner_edge_color, linewidth=inner_lw)

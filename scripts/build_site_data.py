@@ -282,10 +282,12 @@ def load_db_solutions() -> Dict[str, Dict[str, Any]]:
     try:
         conn = sqlite3.connect(db_path)
         c = conn.cursor()
+        sol_cols = {row[1] for row in c.execute("PRAGMA table_info(solutions)").fetchall()}
+        extra_select = ", s.verification_tier, s.ai_model, s.ai_harness" if {"verification_tier", "ai_model", "ai_harness"}.issubset(sol_cols) else ", NULL, NULL, NULL"
         rows = c.execute(
-            """
+            f"""
             SELECT s.problem_id, s.metric_s, s.coordinates_json, s.worker_username, s.verified_at,
-                   p.n, p.inner_token, p.container_token, p.reference_s
+                   p.n, p.inner_token, p.container_token, p.reference_s{extra_select}
             FROM solutions s
             JOIN problems p ON s.problem_id = p.id
             WHERE s.is_current_record = 1
@@ -301,6 +303,9 @@ def load_db_solutions() -> Dict[str, Dict[str, Any]]:
             inner_token = r[6]
             container_token = r[7]
             ref_s = float(r[8]) if r[8] is not None else None
+            verification_tier = r[9]
+            ai_model = r[10]
+            ai_harness = r[11]
 
             sol_data = {
                 "N": n,
@@ -311,6 +316,9 @@ def load_db_solutions() -> Dict[str, Dict[str, Any]]:
                 "values": coords,
                 "worker_username": worker_username,
                 "verified_at": str(verified_at),
+                "verification_tier": verification_tier,
+                "ai_model": ai_model,
+                "ai_harness": ai_harness,
                 "source": "database",
             }
             solutions[prob_id] = sol_data
@@ -777,6 +785,9 @@ def main():
             "gap_ratio": pq_item.get("gap_ratio") if pq_item else None,
             "source_url": entry.get("source_url"),
             "source_note": entry.get("source_note"),
+            "verification_tier": sol_data.get("verification_tier") if sol_data else None,
+            "ai_model": sol_data.get("ai_model") if sol_data else None,
+            "ai_harness": sol_data.get("ai_harness") if sol_data else None,
             "solution": sol_data,
         }
         problems_list.append(item)

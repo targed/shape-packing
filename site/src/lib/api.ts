@@ -13,6 +13,8 @@ export interface ClusterStats {
   verified_solutions: number;
 }
 
+export type ClientType = 'native' | 'wasm' | 'python' | 'web' | 'agent';
+
 export interface LeaderboardEntry {
   username: string;
   total_attempts: number;

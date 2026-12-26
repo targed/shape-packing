@@ -308,10 +308,21 @@ def save_cached_worker_id(
         secret_to_save = worker_secret or _WORKER_SECRETS.get(worker_id)
         if secret_to_save:
             data["worker_secret"] = secret_to_save
-        with open(cache_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-        if os.name == "posix":
-            os.chmod(cache_path, 0o600)
+        parent = os.path.dirname(os.path.abspath(cache_path))
+        os.makedirs(parent, exist_ok=True)
+        tmp_path = os.path.join(parent, f".{os.path.basename(cache_path)}.{os.getpid()}.{threading.get_ident()}.tmp")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+        fd = os.open(tmp_path, flags, 0o600) if os.name == "posix" else os.open(tmp_path, flags)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+            if os.name == "posix":
+                os.chmod(tmp_path, 0o600)
+            os.replace(tmp_path, cache_path)
+        except Exception:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+            raise
     except Exception:
         pass
 

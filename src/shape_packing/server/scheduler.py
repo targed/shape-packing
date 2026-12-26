@@ -141,6 +141,15 @@ def assign_work(
     cursor = conn.cursor()
     cursor.execute("BEGIN IMMEDIATE")
     try:
+        # Reject revoked workers before refreshing last_seen_at or issuing leases
+        rev_row = cursor.execute(
+            "SELECT revoked_at FROM workers WHERE id = ?",
+            (clean_worker_id,),
+        ).fetchone()
+        if rev_row is not None and (rev_row["revoked_at"] if hasattr(rev_row, "keys") else rev_row[0]) is not None:
+            conn.rollback()
+            return None
+
         # Auto-register worker or ensure worker_id exists in workers table before inserting lease
         cursor.execute(
             """

@@ -20,6 +20,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         class="bg-surface border border-hairline rounded-md px-3 py-1.5 text-xs font-mono text-ink placeholder-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light"
       />
       <select
+        id="leaderboard-client-filter"
+        aria-label="Filter by client type"
+        class="bg-surface border border-hairline rounded-md px-2.5 py-1.5 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light"
+      >
+        <option value="all">Client: All</option>
+        <option value="grid">Client: Grid</option>
+        <option value="agent">Client: AI Agent</option>
+      </select>
+      <select
         id="leaderboard-sort"
         aria-label="Sort leaderboard"
         class="bg-surface border border-hairline rounded-md px-2.5 py-1.5 text-xs font-mono text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint-light"
@@ -72,6 +81,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const tbody = document.getElementById('leaderboard-tbody');
   const countBadge = document.getElementById('leaderboard-count-badge');
   const searchInput = document.getElementById('leaderboard-search') as HTMLInputElement | null;
+  const clientFilter = document.getElementById('leaderboard-client-filter') as HTMLSelectElement | null;
   const sortSelect = document.getElementById('leaderboard-sort') as HTMLSelectElement | null;
   const refreshBtn = document.getElementById('btn-refresh-leaderboard') as HTMLButtonElement | null;
 
@@ -140,11 +150,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   function renderRows() {
     if (!tbody) return;
     const query = (searchInput?.value || '').trim().toLowerCase();
+    const clientMode = clientFilter?.value || 'all';
     const mode = sortSelect?.value || 'tighter';
 
     const filtered = cachedEntries.filter((row) => {
+      const typesArr = Array.isArray(row.client_types) ? row.client_types.map((t) => String(t).toLowerCase()) : [];
+      if (clientMode === 'agent' && !typesArr.includes('agent')) return false;
+      if (clientMode === 'grid' && typesArr.length > 0 && typesArr.every((t) => t === 'agent')) return false;
       if (!query) return true;
-      const types = Array.isArray(row.client_types) ? row.client_types.join(' ').toLowerCase() : '';
+      const types = typesArr.join(' ');
       return row.username.toLowerCase().includes(query) || types.includes(query);
     });
 
@@ -219,9 +233,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
       const clientTypes = Array.isArray(row.client_types) ? row.client_types : [];
       for (const ct of clientTypes.slice(0, 3)) {
+        const isAgent = String(ct).toLowerCase() === 'agent';
         const badge = document.createElement('span');
-        badge.className = 'px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-surface-elevated text-ink-secondary border border-hairline';
-        badge.textContent = String(ct);
+        badge.className = isAgent
+          ? 'px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-blueprint/10 text-blueprint border border-blueprint/30 uppercase'
+          : 'px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-surface-elevated text-ink-secondary border border-hairline';
+        badge.textContent = isAgent ? 'AGENT' : String(ct);
         userWrap.appendChild(badge);
       }
 
@@ -321,6 +338,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     void loadLeaderboard();
   });
   searchInput?.addEventListener('input', renderRows);
+  clientFilter?.addEventListener('change', renderRows);
   sortSelect?.addEventListener('change', renderRows);
 
   void loadLeaderboard();

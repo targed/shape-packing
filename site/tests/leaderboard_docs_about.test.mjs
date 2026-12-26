@@ -79,6 +79,17 @@ describe('Leaderboard, Docs Hub & About Pages (Task 7)', () => {
     // Competition tie-ranking badges without medal emojis
     assert.ok(content.includes('`#${rank}`'), 'Renders clean competition tie-rank badges #1, #1, #3');
     assert.ok(!content.includes('(Gold)') && !content.includes('(Silver)') && !content.includes('(Bronze)'), 'No medal text');
+    assert.ok(content.includes('id="leaderboard-client-filter"'), 'Includes AI Agent client filter');
+    assert.ok(content.includes("'AGENT'"), 'Renders AGENT badge for agent client type');
+  });
+
+  it('results-index.json and ResultsTable forward verification_tier safely', () => {
+    const apiTs = fs.readFileSync(path.join(siteDir, 'src', 'lib', 'api.ts'), 'utf-8');
+    const idxTs = fs.readFileSync(path.join(siteDir, 'src', 'pages', 'results-index.json.ts'), 'utf-8');
+    const filtersTs = fs.readFileSync(path.join(siteDir, 'src', 'lib', 'ui', 'results_filters.ts'), 'utf-8');
+    assert.ok(apiTs.includes("'agent'"), 'api.ts includes agent ClientType');
+    assert.ok(idxTs.includes('verification_tier: p.verification_tier ?? null'), 'results-index forwards verification_tier');
+    assert.ok(filtersTs.includes('tierBadge.textContent = String(p.verification_tier)'), 'results_filters renders verification_tier via textContent');
   });
 
   it('docs.astro and docs/[...slug].astro implement technical documentation cards and high-contrast prose', () => {

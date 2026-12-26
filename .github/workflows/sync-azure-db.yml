@@ -5,12 +5,13 @@ on:
     - cron: '0 6 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   sync-db:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -29,6 +30,11 @@ jobs:
             -o shape_packing.db.tmp
           python3 -c "import sqlite3; c = sqlite3.connect('shape_packing.db.tmp'); assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'; tables = {r[0] for r in c.execute(\"SELECT name FROM sqlite_master WHERE type='table'\").fetchall()}; assert {'problems', 'solutions', 'workers'}.issubset(tables); p_cnt = c.execute('SELECT COUNT(*) FROM problems').fetchone()[0]; assert p_cnt >= 2000; print('Problems:', p_cnt, 'Solutions:', c.execute('SELECT COUNT(*) FROM solutions').fetchone()[0])"
           mv shape_packing.db.tmp shape_packing.db
+          DB_BYTES=$(stat -c%s shape_packing.db)
+          echo "shape_packing.db size: ${DB_BYTES} bytes"
+          if [ "$DB_BYTES" -gt 41943040 ]; then
+            echo "::warning::shape_packing.db exceeds 40.0 MiB (50.0 MiB sync-azure-db limit approaching)!"
+          fi
 
       - name: Commit Updated DB Backup
         run: |

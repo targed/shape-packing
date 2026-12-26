@@ -26,14 +26,20 @@ When $R = 1.0$, the conversion factor between circumradius and side length is $2
 
 | Shape Token | Shape Name | Internal Geometry Basis ($R=1$) | Side Length Factor $k = 2\sin(\pi/n)$ | Do $S$ and $s$ Agree? |
 | :--- | :--- | :--- | :--- | :--- |
-| **`CIRCLE`** / `CIR` / `0` | Circle | Radius $R = 1.0$ | $1.0$ | **Yes** ($S = s$) |
+| **`CIRCLE`** / `CIR` / `CIRC` / `0` | Circle | Radius $R = 1.0$ | $1.0$ | **Yes** ($S = s$) |
 | **`TAN`** | $45^\circ-45^\circ-90^\circ$ Triangle | Leg length $= 1.0$ | $1.0$ | **Yes** ($S = s$) |
 | **`DOMINO`** | $1 \times 2$ Rectangle | Short side $= 1.0$ | $1.0$ | **Yes** ($S = s$) |
+| **`L`** | L-Tromino (area 3) | Arm width $= 1.0$ | $1.0$ (special: **`2*S`** as container for `4` / `CIRCLE`) | **No** for `4_in_L`, `CIRCLE_in_L` ($s = 2S$) |
+| **`SEMICIRCLE`** / **`QUADRANT`** | Curved circle containers | Radius $R = 1.0$ | $1.0$ | **Yes** ($S = s$) |
+| **`RHOMBUS`** / **`PARALLELOGRAM`** / **`TRAPEZOID`** | Frontier convex quads | Unit canonical basis | $1.0$ | **Yes** ($S = s$) |
 | **`6` (HEXAGON)** | Regular Hexagon | Circumradius $R = 1.0$ | $2\sin(30^\circ) = \mathbf{1.0}$ | **Yes** ($S = s$) |
 | **`4` (SQUARE)** | Square | Circumradius $R = 1.0$ | $2\sin(45^\circ) = \sqrt{2} \approx \mathbf{1.41421356}$ | **No** ($s = \sqrt{2} \cdot S$) |
 | **`3` (TRIANGLE)** | Equilateral Triangle | Circumradius $R = 1.0$ | $2\sin(60^\circ) = \sqrt{3} \approx \mathbf{1.73205081}$ | **No** ($s = \sqrt{3} \cdot S$) |
 | **`5` (PENTAGON)** | Regular Pentagon | Circumradius $R = 1.0$ | $2\sin(36^\circ) \approx \mathbf{1.17557050}$ | **No** ($s \approx 1.1756 \cdot S$) |
+| **`7` (HEPTAGON)** | Regular Heptagon | Circumradius $R = 1.0$ | $2\sin(\pi/7) \approx \mathbf{0.86776748}$ | **No** ($s \approx 0.8678 \cdot S$) |
 | **`8` (OCTAGON)** | Regular Octagon | Circumradius $R = 1.0$ | $2\sin(22.5^\circ) \approx \mathbf{0.76536686}$ | **No** ($s \approx 0.7654 \cdot S$) |
+| **`9` (NONAGON)** | Regular Nonagon | Circumradius $R = 1.0$ | $2\sin(\pi/9) \approx \mathbf{0.68404029}$ | **No** ($s \approx 0.6840 \cdot S$) |
+| **`10` (DECAGON)** | Regular Decagon | Circumradius $R = 1.0$ | $2\sin(\pi/10) \approx \mathbf{0.61803399}$ | **No** ($s \approx 0.6180 \cdot S$) |
 
 ---
 
@@ -46,13 +52,14 @@ $$s = \frac{c\_metric(S)}{i\_scale}$$
 
 Where:
 $$c\_metric(S) = \begin{cases} 
-S & \text{if } C \in \{\text{CIRCLE}, \text{TAN}, \text{DOMINO}, \text{L}\} \\
-2 \cdot S \cdot \sin(\pi / n_C) & \text{if } C \text{ is a regular } n_C\text{-gon}
+2 \cdot S & \text{if } C = \text{L} \text{ and } I \in \{\text{4}, \text{CIRCLE}\} \\
+S & \text{if } C \in \{\text{CIRCLE}, \text{TAN}, \text{DOMINO}, \text{L}, \text{SEMICIRCLE}, \text{QUADRANT}, \text{RHOMBUS}, \text{PARALLELOGRAM}, \text{TRAPEZOID}\} \\
+2 \cdot S \cdot \sin(\pi / n_C) & \text{if } C \text{ is a regular } n_C\text{-gon } (n_C \in \{3..10\})
 \end{cases}$$
 
 $$i\_scale = \begin{cases} 
-1.0 & \text{if } I \in \{\text{CIRCLE}, \text{TAN}, \text{DOMINO}, \text{L}\} \\
-2 \cdot \sin(\pi / n_I) & \text{if } I \text{ is a regular } n_I\text{-gon}
+1.0 & \text{if } I \in \{\text{CIRCLE}, \text{TAN}, \text{DOMINO}, \text{L}, \text{RHOMBUS}, \text{PARALLELOGRAM}, \text{TRAPEZOID}\} \\
+2 \cdot \sin(\pi / n_I) & \text{if } I \text{ is a regular } n_I\text{-gon } (n_I \in \{3..10\})
 \end{cases}$$
 
 ### Inverse Conversion ($s \longrightarrow S$):
@@ -104,7 +111,7 @@ Where $c\_metric\_factor = c\_metric(1.0)$.
    - Poking penetration distance into circle containers reduces to simple hypotenuse checks ($\sqrt{x^2+y^2} \le S$).
 
 2. **Decoupled Internal Math vs. Published Standard:**
-   The solver is pure mathematics: it operates on scale multipliers. The presentation layer ([`solution_tools.py`](file:///c:/Users/ltkli/Documents/GitHub/shape-packing/src/shape_packing/solution_tools.py) and [`build_site_data.py`](file:///c:/Users/ltkli/Documents/GitHub/shape-packing/scripts/build_site_data.py)) handles mapping to Erich Friedman's published tables.
+   The solver is pure mathematics: it operates on scale multipliers. The presentation layer ([`solution_tools.py`](../src/shape_packing/solution_tools.py) and [`build_site_data.py`](../scripts/build_site_data.py)) handles mapping to Erich Friedman's published tables.
 
 3. **Invasive Refactoring Avoidance:**
    Redefining all polygon coordinates to have side length $1.0$ internally would:
@@ -118,8 +125,8 @@ Where $c\_metric\_factor = c\_metric(1.0)$.
 
 | File | Function / Component | Responsibility |
 | :--- | :--- | :--- |
-| [`src/shape_packing/geometry.py`](file:///c:/Users/ltkli/Documents/GitHub/shape-packing/src/shape_packing/geometry.py) | `get_shape_geometry()` | Generates unit circumradius vertices and normals. |
-| [`src/shape_packing/solution_tools.py`](file:///c:/Users/ltkli/Documents/GitHub/shape-packing/src/shape_packing/solution_tools.py) | `compute_friedman_metric()` | Converts $S \to s$ during verification and export. |
-| [`src/shape_packing/solution_tools.py`](file:///c:/Users/ltkli/Documents/GitHub/shape-packing/src/shape_packing/solution_tools.py) | `inverse_friedman_metric()` | Converts $s \to S$ to set optimizer stopping thresholds. |
-| [`packer_rs/src/solver.rs`](file:///c:/Users/ltkli/Documents/GitHub/shape-packing/packer_rs/src/solver.rs) | `get_shape_geometry()` & `solve()` | Implements the identical trigonometric conversion in Rust. |
-| [`scripts/build_site_data.py`](file:///c:/Users/ltkli/Documents/GitHub/shape-packing/scripts/build_site_data.py) | `compute_friedman_metric()` | Builds static site data matching official competition records. |
+| [`src/shape_packing/geometry.py`](../src/shape_packing/geometry.py) | `get_shape_geometry()` | Generates unit circumradius vertices and normals. |
+| [`src/shape_packing/solution_tools.py`](../src/shape_packing/solution_tools.py) | `compute_friedman_metric()` | Converts $S \to s$ during verification and export. |
+| [`src/shape_packing/solution_tools.py`](../src/shape_packing/solution_tools.py) | `inverse_friedman_metric()` | Converts $s \to S$ to set optimizer stopping thresholds. |
+| [`packer_rs/src/solver.rs`](../packer_rs/src/solver.rs) | `get_shape_geometry()` & `solve()` | Implements the identical trigonometric conversion in Rust. |
+| [`scripts/build_site_data.py`](../scripts/build_site_data.py) | `compute_friedman_metric()` | Builds static site data matching official competition records. |

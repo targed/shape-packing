@@ -19,6 +19,52 @@ def get_shape_area(shape_token: str, size: float) -> Optional[float]:
     """
     return shape_area(shape_token, size)
 
+
+def compute_lower_bound_and_gap(
+    inner: str,
+    container: str,
+    n: int,
+    best_value: Optional[float],
+    single_best: Optional[float] = None,
+    prev_proved_best: Optional[float] = None,
+    is_covering: bool = False,
+) -> Tuple[float, float, float]:
+    """Compute (density, lower_bound_s, gap_ratio) for a packing/covering instance."""
+    in_tok = normalize_token(inner)
+    c_tok = normalize_token(container)
+    inner_area_unit = get_shape_area(in_tok, 1.0)
+    unit_c_area = get_shape_area(c_tok, 1.0)
+    if inner_area_unit is None or unit_c_area is None or unit_c_area <= 0:
+        return (0.0, 0.0, 0.0)
+
+    total_inner_area = float(n) * inner_area_unit
+    two_s_l_rule = c_tok == "L" and in_tok in {"4", "CIRCLE"}
+
+    lb_area = 0.0
+    if not is_covering:
+        lb_s = math.sqrt(max(0.0, total_inner_area / unit_c_area))
+        lb_area = lb_s * 2.0 if two_s_l_rule else lb_s
+    lb_single = float(single_best) if (not is_covering and single_best is not None and single_best > 0) else 0.0
+    lb_mono = float(prev_proved_best) if (not is_covering and prev_proved_best is not None and prev_proved_best > 0) else 0.0
+    lower_bound_s = max(lb_area, lb_single, lb_mono)
+
+    if best_value is None or best_value <= 0:
+        return (0.0, lower_bound_s, 0.0)
+
+    container_size = best_value / 2.0 if two_s_l_rule else best_value
+    container_area_val = get_shape_area(c_tok, container_size)
+    if container_area_val is None or container_area_val <= 0:
+        return (0.0, lower_bound_s, 0.0)
+
+    if is_covering:
+        density = container_area_val / total_inner_area if total_inner_area > 0 else float("inf")
+        gap_ratio = 0.0
+    else:
+        density = total_inner_area / container_area_val
+        gap_ratio = max(0.0, (best_value - lower_bound_s) / best_value) if lower_bound_s > 0 else 0.0
+
+    return (density, lower_bound_s, gap_ratio)
+
 def generate_queue(verif_dir=None, out_path=None):
     queue = []
     
@@ -113,42 +159,20 @@ def generate_queue(verif_dir=None, out_path=None):
                         
                     total_inner_area = N * inner_area_unit
                     
-                    # For packing, density = inner / container.
-                    # For covering, density = container / inner.
-                    # We will use density relative to container for both, but note that 
-                    # covering sets have 'cov' or '(covering)' in their name/container.
                     is_covering = "cov" in our_problem.lower() or "cov" in item.get("problem_family", "").lower()
-                    
-                    if is_covering:
-                        # Wasted space in covering is overlapping. Lower density = higher overlap = more room to improve
-                        # Actually covering density is total_inner_area / container_area.
-                        # Efficient covering means density approaches 1.0 from above.
-                        # We want highest density to be prioritized if we want to improve covering.
-                        # But to keep sorting consistent (lowest first), we'll do 1.0 / density.
-                        density = container_area_val / total_inner_area if total_inner_area > 0 else float('inf')
-                    else:
-                        # Packing: efficient means density approaches 1.0 from below.
-                        # Lowest density = most wasted space = prioritize first.
-                        density = total_inner_area / container_area_val if container_area_val > 0 else 0
-                        
-                    # Compute tightest applicable lower bound on best_value:
-                    # 1. Area lower bound: N * A_inner <= A_container(s)
-                    unit_c_area = get_shape_area(container_shape, 1.0)
-                    lb_area = 0.0
-                    if unit_c_area and unit_c_area > 0 and not is_covering:
-                        lb_s = math.sqrt(total_inner_area / unit_c_area)
-                        if normalize_token(container_shape) == "L" and normalize_token(inner_shape) in {"4", "CIRCLE"}:
-                            lb_area = lb_s * 2.0
-                        else:
-                            lb_area = lb_s
-
-                    # 2. Single-piece (N=1) containment lower bound & 3. Monotonicity from proved/trivial N-1
                     fam_map = family_best.get((normalize_token(inner_shape), normalize_token(container_shape)), {})
-                    lb_single = fam_map.get(1, (0.0, ""))[0] if not is_covering else 0.0
+                    single_best = fam_map.get(1, (0.0, ""))[0] if not is_covering else None
                     prev_val, prev_st = fam_map.get(int(N) - 1, (0.0, ""))
-                    lb_mono = prev_val if (not is_covering and prev_st in ("trivial", "proved_optimal")) else 0.0
-                    lower_bound_s = max(lb_area, lb_single, lb_mono)
-                    gap_ratio = max(0.0, (best_value - lower_bound_s) / best_value) if best_value > 0 and lower_bound_s > 0 else 0.0
+                    prev_proved_best = prev_val if (not is_covering and prev_st in ("trivial", "proved_optimal")) else None
+                    density, lower_bound_s, gap_ratio = compute_lower_bound_and_gap(
+                        inner_shape,
+                        container_shape,
+                        int(N),
+                        best_value,
+                        single_best=single_best,
+                        prev_proved_best=prev_proved_best,
+                        is_covering=is_covering,
+                    )
 
                     queue.append({
                         "problem": our_problem,

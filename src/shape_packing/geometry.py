@@ -98,7 +98,7 @@ def get_shape_geometry(token: str):
         vectors = np.array([
             [0.0, -1.0],
             [1.0, 0.0],
-            [0.0, -1.0],
+            [0.0, 1.0],
             [1.0, 0.0],
             [0.0, 1.0],
             [-1.0, 0.0],
@@ -190,7 +190,7 @@ def get_shape_convex_parts(token: str) -> List[Tuple[np.ndarray, np.ndarray]]:
     For convex shapes (polygons, domino, tan), returns a 1-element list with the shape itself.
     For non-convex shapes (like L-tromino), returns the 2-rectangle convex decomposition.
     """
-    token = str(token).upper()
+    token = normalize_token(token)
     if token == "L":
         part_a_v = np.array([
             [-5.0/6.0, -5.0/6.0],
@@ -521,6 +521,10 @@ def sat_check_overlap(poly1, poly2, normals1, normals2,
     max_overlap = float("inf")
 
     for axis in axes:
+        ax = float(axis[0])
+        ay = float(axis[1])
+        if ax * ax + ay * ay == 0.0:
+            continue
         min1, max1 = project_polygon(axis, poly1)
         min2, max2 = project_polygon(axis, poly2)
 
@@ -532,4 +536,6 @@ def sat_check_overlap(poly1, poly2, normals1, normals2,
         if overlap < max_overlap:
             max_overlap = overlap
 
+    if max_overlap == float("inf"):
+        return True, 0.0
     return True, max_overlap

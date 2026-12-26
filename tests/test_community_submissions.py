@@ -1,4 +1,4 @@
-"""Tests for community packing submissions, backfill geometry, proved_optimal openness, and attribution."""
+"""Tests for community packing submissions, backfill geometry, closed-status rejection, and attribution."""
 from __future__ import annotations
 
 import asyncio
@@ -102,7 +102,7 @@ def _register_web_worker(app, username="ext_researcher"):
     return data["worker_id"], {"Authorization": f"Bearer {data['worker_secret']}"}
 
 
-def test_web_client_registration_and_proved_optimal_improvement_allowed(tmp_path, monkeypatch):
+def test_web_client_registration_and_proved_optimal_improvement_rejected(tmp_path, monkeypatch):
     app, _ = _setup_app(tmp_path, monkeypatch)
     wid, headers = _register_web_worker(app, "community_user")
 
@@ -123,11 +123,11 @@ def test_web_client_registration_and_proved_optimal_improvement_allowed(tmp_path
             headers=headers,
         )
     )
-    assert st == 200, raw.decode("utf-8")
+    assert st == 400, raw.decode("utf-8")
     body = json.loads(raw)
-    assert body["status"] == "accepted"
-    assert body["verified"] is True
-    assert body["is_new_record"] is True
+    assert body["status"] == "rejected"
+    assert body["verified"] is False
+    assert "closed" in body["message"].lower()
 
 
 def test_unsupported_problem_still_rejected(tmp_path, monkeypatch):

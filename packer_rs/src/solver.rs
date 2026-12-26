@@ -139,6 +139,16 @@ pub fn solve(config: &SolveConfig) -> SolveResult {
 
     let inner_norm = normalize_shape_token(&config.inner_shape);
     let container_norm = normalize_shape_token(&config.container_shape);
+    if config.inner_polygons == 0 {
+        return SolveResult {
+            success: false,
+            best_s: f64::INFINITY,
+            final_metric: f64::INFINITY,
+            values: Vec::new(),
+            inner_token: inner_norm,
+            container_token: container_norm,
+        };
+    }
     if !is_supported_pair(&inner_norm, &container_norm) {
         return SolveResult {
             success: false,
@@ -478,7 +488,7 @@ pub fn get_shape_geometry(token: &str) -> (usize, Vec<(f64, f64)>, Vec<(f64, f64
         let vectors = vec![
             (0.0, -1.0),
             (1.0, 0.0),
-            (0.0, -1.0),
+            (0.0, 1.0),
             (1.0, 0.0),
             (0.0, 1.0),
             (-1.0, 0.0),
@@ -682,6 +692,7 @@ pub fn run_attempt_with_strategy<R: Rng>(
     unit_polygon_vectors: &[(f64, f64)],
     unit_container_vectors: &[(f64, f64)],
     unit_container_apothem: &[f64],
+    // shortcut: CLI --tolerance flag is kept for backward compatibility; solver checks fixed 1e-15 and exact verification runs via scripts/verify_exact.py.
     _penalty_tolerance: f64,
     final_step_size: f64,
     start: &Instant,
@@ -1892,7 +1903,7 @@ pub fn penalty_and_gradient_with_mode(
             bbox_array[i] = (min_x, max_x, min_y, max_y);
             sort_indices[i] = i;
         }
-        sort_indices.sort_unstable_by(|&a, &b| bbox_array[a].0.partial_cmp(&bbox_array[b].0).unwrap());
+        sort_indices.sort_unstable_by(|&a, &b| bbox_array[a].0.total_cmp(&bbox_array[b].0));
     }
 
     for idx_i in 0..N {
@@ -2501,6 +2512,32 @@ mod tests {
                 k, grad[k], fd
             );
         }
+    }
+
+    #[test]
+    fn test_l_edge2_normal_points_positive_y() {
+        let (_, _, normals, _) = get_shape_geometry("L");
+        assert!((normals[2].0 - 0.0).abs() < 1e-12);
+        assert!((normals[2].1 - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_solve_handles_zero_inner_polygons() {
+        let cfg = SolveConfig {
+            inner_polygons: 0,
+            inner_shape: "4".to_string(),
+            container_shape: "4".to_string(),
+            attempts: 1,
+            tolerance: 1e-15,
+            finalstep: 0.001,
+            time_limit: Some(1.0),
+            initial_positions: None,
+            target_s: None,
+            seed_offset: None,
+            strategy: SolveStrategy::Hybrid,
+        };
+        let res = solve(&cfg);
+        assert!(!res.success);
     }
 }
 

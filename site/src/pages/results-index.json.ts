@@ -57,6 +57,9 @@ export const GET: APIRoute = () => {
       has_solution: hasCoords,
       source_url: p.source_url ?? null,
       source_note: p.source_note ?? null,
+      verification_tier: p.verification_tier ?? null,
+      ai_model: p.ai_model ?? null,
+      ai_harness: p.ai_harness ?? null,
     };
   });
 

@@ -76,10 +76,22 @@ fn main() {
                 "N": result.values.len() / 3,
                 "values": result.values,
             });
-            if let Ok(formatted) = serde_json::to_string_pretty(&payload) {
-                if let Ok(mut f) = fs::File::create(path) {
-                    let _ = f.write_all(formatted.as_bytes());
-                    let _ = f.write_all(b"\n");
+            match serde_json::to_string_pretty(&payload) {
+                Ok(formatted) => match fs::File::create(path) {
+                    Ok(mut f) => {
+                        if let Err(err) = f.write_all(formatted.as_bytes()).and_then(|_| f.write_all(b"\n")) {
+                            eprintln!("Failed to write solution file '{}': {}", path, err);
+                            std::process::exit(1);
+                        }
+                    }
+                    Err(err) => {
+                        eprintln!("Failed to create solution file '{}': {}", path, err);
+                        std::process::exit(1);
+                    }
+                },
+                Err(err) => {
+                    eprintln!("Failed to serialize solution JSON: {}", err);
+                    std::process::exit(1);
                 }
             }
         }

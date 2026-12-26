@@ -135,6 +135,9 @@ def run_loop():
         except Exception as e:
             print(f"[Loop] Note: cargo build returned {e}. Continuing assuming binary exists...")
 
+    consecutive_failures = 0
+    results_since_commit = 0
+
     while True:
         try:
             state = get_state()
