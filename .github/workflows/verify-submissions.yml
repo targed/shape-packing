@@ -1,0 +1,54 @@
+name: Verify Submission JSONs
+
+on:
+  pull_request:
+    paths:
+      - "submissions/**/*.json"
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify changed submission JSON files (never executes submitted code)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          out = subprocess.check_output(
+              ["git", "diff", "--name-only", "--diff-filter=AM", f"{os.environ['BASE_SHA']}...{os.environ['HEAD_SHA']}", "--", "submissions/"],
+              text=True,
+          )
+          files = [f for f in out.splitlines() if f.endswith(".json")]
+          if not files:
+              print("No candidate solution JSON files changed.")
+              sys.exit(0)
+          failed = False
+          for path in files:
+              with open(path, encoding="utf-8") as fh:
+                  data = json.load(fh)
+              if not isinstance(data, dict) or not ("values" in data or "positions" in data):
+                  print(f"SKIP non-solution JSON: {path}")
+                  continue
+              try:
+                  rc = subprocess.call(["python3", "scripts/verify_exact.py", path], timeout=60)
+              except subprocess.TimeoutExpired:
+                  print(f"TIMEOUT: {path}")
+                  failed = True
+                  continue
+              if rc != 0:
+                  print(f"FAIL: {path}")
+                  failed = True
+          sys.exit(1 if failed else 0)
+          PY

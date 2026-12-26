@@ -13,15 +13,20 @@ Exposes REST API endpoints for:
 from __future__ import annotations
 
 import hmac
+import importlib.util
 import json
 import logging
 import math
 import os
 import shutil
 import sqlite3
+import sys
 import tempfile
+import threading
 import uuid
 from contextlib import asynccontextmanager
+from decimal import Decimal, localcontext
+from pathlib import Path
 from typing import Any, Dict, Generator, List, Literal, Optional
 from urllib.parse import urlsplit
 
@@ -51,6 +56,8 @@ from .security import (
     TTLCache,
     TokenBucketRateLimiter,
     get_client_ip,
+    sanitize_untrusted_text,
+    validate_public_source_url,
 )
 from ..solution_tools import (
     Solution,
@@ -60,6 +67,20 @@ from ..solution_tools import (
 from ..catalog import is_pair_supported, is_problem_enabled
 
 logger = logging.getLogger(__name__)
+
+
+def _load_verify_exact_module():
+    ve_path = Path(__file__).resolve().parents[3] / "scripts" / "verify_exact.py"
+    spec = importlib.util.spec_from_file_location("_sp_verify_exact", ve_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot load verify_exact.py from {ve_path}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_VERIFY_EXACT = _load_verify_exact_module()
 
 _SHAPE_TOKEN_ALIASES: Dict[str, str] = {
     "CIR": "CIRCLE",
@@ -134,10 +155,10 @@ class WorkerRegisterRequest(BaseModel):
     @field_validator("username")
     @classmethod
     def _clean_username(cls, v: str) -> str:
-        cleaned = "".join(ch for ch in v.strip() if ord(ch) >= 32 and ch != "\x7f")
+        cleaned = sanitize_untrusted_text(v, 64)
         if not cleaned:
             raise ValueError("Username cannot be empty")
-        return cleaned[:64]
+        return cleaned
 
 
 class WorkerDeregisterRequest(BaseModel):
@@ -148,7 +169,7 @@ class SolutionSubmitRequest(BaseModel):
     work_id: Optional[str] = Field(default=None, max_length=64)
     worker_id: str = Field(..., min_length=1, max_length=64)
     problem: str = Field(..., min_length=1, max_length=80)
-    s: float = Field(..., gt=0.0, le=1e12)
+    s: float = Field(..., gt=0.0, le=1e6)
     coordinates: List[float] = Field(..., min_length=3, max_length=600)
     source_note: Optional[str] = Field(default=None, max_length=240)
     source_url: Optional[str] = Field(default=None, max_length=500)
@@ -156,27 +177,12 @@ class SolutionSubmitRequest(BaseModel):
     @field_validator("source_note")
     @classmethod
     def _clean_source_note(cls, v: Optional[str]) -> Optional[str]:
-        if v is None:
-            return None
-        cleaned = "".join(ch for ch in v.strip() if ord(ch) >= 32 and ch != "\x7f")
-        return cleaned[:240] if cleaned else None
+        return sanitize_untrusted_text(v, 240)
 
     @field_validator("source_url")
     @classmethod
     def _validate_source_url(cls, v: Optional[str]) -> Optional[str]:
-        if v is None:
-            return None
-        trimmed = v.strip()
-        if not trimmed:
-            return None
-        if any(ord(ch) < 32 or ord(ch) == 127 for ch in trimmed):
-            raise ValueError("source_url contains invalid control characters")
-        parsed = urlsplit(trimmed)
-        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-            raise ValueError("source_url must use http:// or https://")
-        if parsed.username or parsed.password:
-            raise ValueError("source_url must not include embedded credentials")
-        return trimmed[:500]
+        return validate_public_source_url(v, 500)
 
 
 class HeartbeatRequest(BaseModel):
@@ -318,6 +324,11 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
     read_ip_limiter = TokenBucketRateLimiter(rate_per_sec=120.0 / 60.0, capacity=40.0)
     export_limiter = TokenBucketRateLimiter(rate_per_sec=1.0 / 60.0, capacity=2.0)
     read_cache = TTLCache(ttl_seconds=10.0, max_items=128)
+    problem_cache = TTLCache(ttl_seconds=10.0, max_items=256)
+    exact_verify_semaphore = threading.Semaphore(1)
+    app.state.read_cache = read_cache
+    app.state.problem_cache = problem_cache
+    app.state.exact_verify_semaphore = exact_verify_semaphore
 
     @app.post("/api/v1/workers/register", status_code=status.HTTP_200_OK)
     def register(
@@ -431,7 +442,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         _enforce_rate_limit(solution_worker_limiter, f"sol_w:{clean_worker_id}")
         _enforce_rate_limit(solution_ip_limiter, f"sol_ip:{get_client_ip(request)}")
 
-        if math.isnan(req.s) or math.isinf(req.s) or req.s <= 0.0 or req.s > 1e12:
+        if math.isnan(req.s) or math.isinf(req.s) or req.s <= 0.0 or req.s > 1e6:
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 content={"status": "rejected", "verified": False, "message": "Metric s must be finite and within bounds."},
@@ -445,7 +456,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             )
 
         prob_status = str(prob.get("status") or "").lower()
-        if prob_status == "unsupported":
+        if prob_status in ("proved_optimal", "trivial", "unsupported"):
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 content={"status": "rejected", "verified": False, "message": f"Problem is closed ({prob_status})."},
@@ -515,7 +526,48 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         if not res.valid:
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                content={"status": "rejected", "verified": False, "message": f"Geometric verification failed: {res.message[:200]}"},
+                content={"status": "rejected", "verified": False, "message": "Geometric verification failed (overlap or containment violation)."},
+            )
+
+        # Post-f64 authoritative strict-mp60 gate (1e-12 clearance; run_rational=False for Free F1 CPU safety)
+        acquired = exact_verify_semaphore.acquire(timeout=5.0)
+        if not acquired:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Verification busy, please retry.",
+                headers={"Retry-After": "2"},
+            )
+        try:
+            with localcontext() as ctx:
+                ctx.prec = _VERIFY_EXACT.MP_PREC
+                m_dec = Decimal(str(req.s))
+                unit_m = _VERIFY_EXACT.mp_compute_friedman_metric(Decimal(1), inner_token, container_token)
+                s_dec = m_dec / unit_m
+            exact_res = _VERIFY_EXACT.verify_exact_payload(
+                {
+                    "N": n_shapes,
+                    "inner_token": inner_token,
+                    "container_token": container_token,
+                    "S": str(s_dec),
+                    "final_metric": str(req.s),
+                    "values": [str(c) for c in req.coordinates],
+                },
+                tol=_VERIFY_EXACT.DEFAULT_MP_TOL,
+                run_rational=False,
+            )
+        except Exception:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={"status": "rejected", "verified": False, "message": "Exact geometric verification failed."},
+            )
+        finally:
+            exact_verify_semaphore.release()
+
+        metric_tol = max(1e-12, 1e-13 * abs(float(res.metric)))
+        if not exact_res.valid_mp60 or abs(exact_res.calc_metric - float(res.metric)) > metric_tol:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={"status": "rejected", "verified": False, "message": "Geometric verification failed at strict 1e-12 tolerance."},
             )
 
         cursor = conn.cursor()
@@ -549,6 +601,7 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
         accepted = improved or backfilled
         if accepted:
             read_cache.clear()
+            problem_cache.clear()
 
         if improved:
             msg = "New improved bound registered and verified."
@@ -1104,11 +1157,17 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
     @app.get("/api/v1/problems/{problem_id}", status_code=status.HTTP_200_OK)
     def get_problem_detail(
         request: Request,
+        response: Response,
         problem_id: str,
         conn: sqlite3.Connection = Depends(get_db),
     ) -> Dict[str, Any]:
         """Retrieve problem metadata and current record coordinates."""
         _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        cache_key = f"problem:{problem_id}"
+        cached = problem_cache.get(cache_key)
+        if cached is not None:
+            response.headers["Cache-Control"] = "public, max-age=5"
+            return cached
         prob = get_problem(conn, problem_id)
         if not prob:
             raise HTTPException(
@@ -1135,6 +1194,8 @@ def create_app(db_path: str = "shape_packing.db", auto_seed: bool = False) -> Fa
             prob["source_note"] = None
             prob["source_url"] = None
 
+        problem_cache.set(cache_key, prob)
+        response.headers["Cache-Control"] = "public, max-age=5"
         return prob
 
     @app.get("/api/v1/export/db", status_code=status.HTTP_200_OK)

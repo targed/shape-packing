@@ -25,7 +25,7 @@ import math
 import sqlite3
 import sys
 from dataclasses import dataclass, field
-from decimal import Decimal, localcontext
+from decimal import Decimal, ROUND_DOWN, ROUND_UP, localcontext
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
@@ -44,12 +44,15 @@ TOKEN_ALIASES: Dict[str, str] = {
     "8": "8", "OCTAGON": "8", "OCT": "8",
     "9": "9", "NONAGON": "9", "NON": "9", "ENNEAGON": "9",
     "10": "10", "DECAGON": "10", "DEC": "10",
-    "CIRCLE": "CIRCLE", "CIR": "CIRCLE",
+    "CIRCLE": "CIRCLE", "CIR": "CIRCLE", "CIRC": "CIRCLE", "0": "CIRCLE",
     "DOMINO": "DOMINO", "DOM": "DOMINO",
     "TAN": "TAN", "TANGRAM": "TAN",
-    "L": "L", "LTROMINO": "L", "L-TROMINO": "L",
-    "RHOMBUS": "RHOMBUS", "PARALLELOGRAM": "PARALLELOGRAM", "TRAPEZOID": "TRAPEZOID",
-    "SEMICIRCLE": "SEMICIRCLE", "QUADRANT": "QUADRANT",
+    "L": "L", "LTROMINO": "L", "L-TROMINO": "L", "L_TROMINO": "L",
+    "RHOMBUS": "RHOMBUS", "RHOM": "RHOMBUS", "DIAMOND": "RHOMBUS",
+    "PARALLELOGRAM": "PARALLELOGRAM", "PARA": "PARALLELOGRAM", "PARALLELOGRAM_TAN": "PARALLELOGRAM",
+    "TRAPEZOID": "TRAPEZOID", "TRAP": "TRAPEZOID", "TRAPEZIUM": "TRAPEZOID",
+    "SEMICIRCLE": "SEMICIRCLE", "SEMI": "SEMICIRCLE", "SEMIDISK": "SEMICIRCLE",
+    "QUADRANT": "QUADRANT", "QUAD": "QUADRANT", "QUARTERCIRCLE": "QUADRANT", "CIRCULAR_QUADRANT": "QUADRANT",
 }
 
 
@@ -80,12 +83,44 @@ def mp_pi() -> Decimal:
             return total
 
         pi = Decimal(4) * (Decimal(4) * atan_inv(5) - atan_inv(239))
-    return +pi
+        return +pi
+
+
+MAX_ABS_DECIMAL = Decimal("1e12")
+MAX_POLY_SIDES = 100
+MAX_TOL = Decimal("1e-6")
+MIN_RAT_EXP = -30
+
+
+def _parse_bounded_decimal(val: Any, max_abs: Decimal = MAX_ABS_DECIMAL) -> Decimal:
+    if isinstance(val, bool) or val is None:
+        raise ValueError(f"Invalid numeric value: {val!r}")
+    if isinstance(val, float) and not math.isfinite(val):
+        raise ValueError(f"Non-finite float: {val!r}")
+    d = val if isinstance(val, Decimal) else Decimal(str(val))
+    if not d.is_finite():
+        raise ValueError(f"Non-finite Decimal: {val!r}")
+    if abs(d) > max_abs:
+        raise ValueError(f"Value exceeds magnitude bound ({max_abs}): {val!r}")
+    return d
+
+
+def _quantize_outward(d: Decimal, places: int = 15) -> Decimal:
+    q = Decimal(10) ** (-places)
+    return d.quantize(q, rounding=ROUND_UP)
+
+
+def _quantize_inward(d: Decimal, places: int = 15) -> Decimal:
+    q = Decimal(10) ** (-places)
+    return d.quantize(q, rounding=ROUND_DOWN)
 
 
 def mp_sin_cos(x: Decimal) -> Tuple[Decimal, Decimal]:
+    if not x.is_finite() or abs(x) > MAX_ABS_DECIMAL:
+        raise ValueError(f"Angle out of bounds for mp_sin_cos: {x!r}")
+    work_prec = max(MP_PREC + 10, max(0, x.adjusted()) + MP_PREC + 10)
     with localcontext() as ctx:
-        ctx.prec = MP_PREC + 10
+        ctx.prec = work_prec
         two_pi = Decimal(2) * mp_pi()
         x = x % two_pi
         if x > mp_pi():
@@ -159,7 +194,7 @@ def mp_polygon_parts(token: str) -> List[List[Tuple[Decimal, Decimal]]]:
             s3_4 = mp_sqrt(Decimal(3)) / Decimal(4)
             return [[(Decimal(-1), -s3_4), (Decimal(1), -s3_4),
                      (Decimal("0.5"), s3_4), (Decimal("-0.5"), s3_4)]]
-        if norm.isdigit() and int(norm) >= 3:
+        if norm.isdigit() and 3 <= int(norm) <= MAX_POLY_SIDES:
             n = int(norm)
             two_pi_n = (Decimal(2) * mp_pi()) / Decimal(n)
             verts = []
@@ -202,10 +237,10 @@ def mp_shape_area(token: str, scale: Decimal = Decimal(1)) -> Decimal:
         if norm == "RHOMBUS":
             return (mp_sqrt(Decimal(3)) / Decimal(2)) * s2
         if norm == "PARALLELOGRAM":
-            return (mp_sqrt(Decimal(2)) / Decimal(2)) * s2
+            return Decimal(1) * s2
         if norm == "TRAPEZOID":
             return (Decimal(3) * mp_sqrt(Decimal(3)) / Decimal(4)) * s2
-        if norm.isdigit() and int(norm) >= 3:
+        if norm.isdigit() and 3 <= int(norm) <= MAX_POLY_SIDES:
             n = int(norm)
             s_val, _ = mp_sin_cos((Decimal(2) * mp_pi()) / Decimal(n))
             return (Decimal(n) / Decimal(2)) * s_val * s2
@@ -255,15 +290,23 @@ def _mp_edge_normals(verts: Sequence[Tuple[Decimal, Decimal]]) -> List[Tuple[Dec
         return normals
 
 
-def _mp_sat_overlap_depth(
+def _mp_aabb(verts: Sequence[Tuple[Decimal, Decimal]]) -> Tuple[Decimal, Decimal, Decimal, Decimal]:
+    xs = [v[0] for v in verts]
+    ys = [v[1] for v in verts]
+    return min(xs), max(xs), min(ys), max(ys)
+
+
+def _mp_sat_overlap_depth_cached(
     v1: Sequence[Tuple[Decimal, Decimal]],
+    n1: Sequence[Tuple[Decimal, Decimal]],
     v2: Sequence[Tuple[Decimal, Decimal]],
+    n2: Sequence[Tuple[Decimal, Decimal]],
 ) -> Tuple[bool, Decimal]:
-    """Return (overlaps, penetration_depth) in 60-digit Decimal."""
+    """Return (overlaps, penetration_depth) using precomputed unit edge normals."""
     with localcontext() as ctx:
         ctx.prec = MP_PREC
         min_depth: Optional[Decimal] = None
-        for nx, ny in _mp_edge_normals(v1) + _mp_edge_normals(v2):
+        for nx, ny in list(n1) + list(n2):
             p1 = [x * nx + y * ny for x, y in v1]
             p2 = [x * nx + y * ny for x, y in v2]
             lo1, hi1 = min(p1), max(p1)
@@ -274,6 +317,14 @@ def _mp_sat_overlap_depth(
             if min_depth is None or depth < min_depth:
                 min_depth = depth
         return True, (min_depth if min_depth is not None else Decimal(0))
+
+
+def _mp_sat_overlap_depth(
+    v1: Sequence[Tuple[Decimal, Decimal]],
+    v2: Sequence[Tuple[Decimal, Decimal]],
+) -> Tuple[bool, Decimal]:
+    """Return (overlaps, penetration_depth) in 60-digit Decimal."""
+    return _mp_sat_overlap_depth_cached(v1, _mp_edge_normals(v1), v2, _mp_edge_normals(v2))
 
 
 def _mp_point_seg_dist(px: Decimal, py: Decimal, ax: Decimal, ay: Decimal, bx: Decimal, by: Decimal) -> Decimal:
@@ -349,19 +400,25 @@ def verify_mp60(
 
     if not isinstance(N, int) or isinstance(N, bool) or N <= 0:
         return False, Decimal(0), [f"Invalid N: {N!r}"]
+    if not isinstance(tol, Decimal) or not tol.is_finite() or tol < 0 or tol > MAX_TOL:
+        return False, Decimal(0), [f"Invalid tol: {tol!r}"]
     if len(values) != 3 * N:
         return False, Decimal(0), [f"Expected {3 * N} coordinate values, got {len(values)}"]
     if c_n in ("SEMICIRCLE", "QUADRANT") and in_n != "CIRCLE":
         return False, Decimal(0), [f"{c_n} only supports CIRCLE inner shapes, got {in_n}"]
+    if in_n.isdigit() and not (3 <= int(in_n) <= MAX_POLY_SIDES):
+        return False, Decimal(0), [f"Unsupported inner polygon sides: {in_n}"]
+    if c_n.isdigit() and not (3 <= int(c_n) <= MAX_POLY_SIDES):
+        return False, Decimal(0), [f"Unsupported container polygon sides: {c_n}"]
 
     with localcontext() as ctx:
         ctx.prec = MP_PREC
         try:
-            S = Decimal(str(S_val))
-            reported_metric = Decimal(str(final_metric_val))
-            coords = [Decimal(str(v)) for v in values]
+            S = _parse_bounded_decimal(S_val)
+            reported_metric = _parse_bounded_decimal(final_metric_val)
+            coords = [_parse_bounded_decimal(v) for v in values]
         except Exception as exc:
-            return False, Decimal(0), [f"Non-numeric value: {exc}"]
+            return False, Decimal(0), [f"Non-numeric or out-of-bounds value: {exc}"]
 
         if not S.is_finite() or S <= 0:
             return False, Decimal(0), [f"Invalid S: {S}"]
@@ -498,11 +555,18 @@ def verify_mp60(
                         errors.append(f"Circles {i} and {j} overlap (depth={Decimal(2) - dist:.3e})")
                         break
         else:
+            # Precompute edge normals and AABBs once before O(N^2) pair checks
+            cached_parts = [
+                [(p, _mp_edge_normals(p), _mp_aabb(p)) for p in parts]
+                for parts in pieces_parts
+            ]
             for i in range(N):
                 for j in range(i + 1, N):
-                    for p1 in pieces_parts[i]:
-                        for p2 in pieces_parts[j]:
-                            ov, depth = _mp_sat_overlap_depth(p1, p2)
+                    for p1, n1, (ax0, ax1, ay0, ay1) in cached_parts[i]:
+                        for p2, n2, (bx0, bx1, by0, by1) in cached_parts[j]:
+                            if ax1 <= bx0 - tol or bx1 <= ax0 - tol or ay1 <= by0 - tol or by1 <= ay0 - tol:
+                                continue
+                            ov, depth = _mp_sat_overlap_depth_cached(p1, n1, p2, n2)
                             if ov and depth > tol:
                                 errors.append(f"Shapes {i} and {j} overlap (depth={depth:.3e})")
                                 break
@@ -558,16 +622,17 @@ def _rat_polygon_parts(token: str) -> List[List[Tuple[Fraction, Fraction]]]:
             pts = []
             for k in range(n):
                 s, c = mp_sin_cos(step * Decimal(k))
-                pts.append((Fraction(str(round(c * r_out, 15))), Fraction(str(round(s * r_out, 15)))))
+                pts.append((Fraction(str(_quantize_outward(c * r_out, 15))), Fraction(str(_quantize_outward(s * r_out, 15)))))
             return [pts]
     # Irrational polygons: inflate radially by 1e-14 so rational polygon strictly encloses true shape
+    # shortcut: inner CIRCLE uses a circumscribed 64-gon in verify_rational, so tangent circle packs may downgrade to strict-mp60.
     parts = mp_polygon_parts(norm)
     out = []
     with localcontext() as ctx:
         ctx.prec = MP_PREC
         scale = Decimal("1") + Decimal("1e-14")
         for p in parts:
-            out.append([(Fraction(str(round(x * scale, 15))), Fraction(str(round(y * scale, 15)))) for x, y in p])
+            out.append([(Fraction(str(_quantize_outward(x * scale, 15))), Fraction(str(_quantize_outward(y * scale, 15)))) for x, y in p])
     return out
 
 
@@ -585,11 +650,20 @@ def _rat_sat_disjoint(v1: Sequence[Tuple[Fraction, Fraction]], v2: Sequence[Tupl
             x2, y2 = verts[(i + 1) % n]
             axes.append((y2 - y1, -(x2 - x1)))
     for nx, ny in axes:
+        if nx == 0 and ny == 0:
+            continue
         p1 = [x * nx + y * ny for x, y in v1]
         p2 = [x * nx + y * ny for x, y in v2]
         if max(p1) <= min(p2) or max(p2) <= min(p1):
             return True
     return False
+
+
+def _to_bounded_fraction(val: Any) -> Fraction:
+    d = _parse_bounded_decimal(val)
+    if d != 0 and d.adjusted() < MIN_RAT_EXP:
+        raise ValueError(f"Value exponent too small for exact rational check: {val!r}")
+    return Fraction(str(d))
 
 
 def verify_rational(
@@ -603,15 +677,42 @@ def verify_rational(
     errors: List[str] = []
     in_n = normalize_token(inner)
     c_n = normalize_token(container)
+    if not isinstance(N, int) or isinstance(N, bool) or N <= 0:
+        return False, [f"Invalid N: {N!r}"]
+    if len(values) != 3 * N:
+        return False, [f"Expected {3 * N} coordinate values, got {len(values)}"]
+    if c_n in ("SEMICIRCLE", "QUADRANT") and in_n != "CIRCLE":
+        return False, [f"{c_n} only supports CIRCLE inner shapes, got {in_n}"]
+    if in_n.isdigit() and not (3 <= int(in_n) <= MAX_POLY_SIDES):
+        return False, [f"Unsupported inner polygon sides: {in_n}"]
+    if c_n.isdigit() and not (3 <= int(c_n) <= MAX_POLY_SIDES):
+        return False, [f"Unsupported container polygon sides: {c_n}"]
+
+    try:
+        S = _to_bounded_fraction(S_val)
+    except Exception as exc:
+        return False, [f"Invalid S: {exc}"]
+    if S <= 0:
+        return False, [f"S must be positive, got {S}"]
+
+    try:
+        frac_coords: List[Tuple[Fraction, Fraction, float]] = []
+        for i in range(N):
+            cx = _to_bounded_fraction(values[3 * i])
+            cy = _to_bounded_fraction(values[3 * i + 1])
+            ang_d = _parse_bounded_decimal(values[3 * i + 2])
+            ang_f = float(ang_d)
+            if not math.isfinite(ang_f):
+                return False, [f"Non-finite angle at shape {i}"]
+            frac_coords.append((cx, cy, ang_f))
+    except Exception as exc:
+        return False, [f"Invalid coordinate: {exc}"]
+
     if c_n in ("SEMICIRCLE", "QUADRANT"):
-        # Curved boundaries are algebraic quadratics; verify exact rational distance^2 <= (S-1)^2
-        S = Fraction(str(S_val))
         if S <= 1:
             return False, ["S <= 1"]
         r_lim2 = (S - 1) * (S - 1)
-        for i in range(N):
-            cx = Fraction(str(values[3 * i]))
-            cy = Fraction(str(values[3 * i + 1]))
+        for i, (cx, cy, _) in enumerate(frac_coords):
             if c_n == "SEMICIRCLE" and cy < 1:
                 return False, [f"Circle {i} y < 1"]
             if c_n == "QUADRANT" and (cx < 1 or cy < 1):
@@ -619,30 +720,26 @@ def verify_rational(
             if cx * cx + cy * cy > r_lim2:
                 return False, [f"Circle {i} outside {c_n} arc"]
         for i in range(N):
-            xi, yi = Fraction(str(values[3 * i])), Fraction(str(values[3 * i + 1]))
+            xi, yi, _ = frac_coords[i]
             for j in range(i + 1, N):
-                xj, yj = Fraction(str(values[3 * j])), Fraction(str(values[3 * j + 1]))
+                xj, yj, _ = frac_coords[j]
                 if (xi - xj) ** 2 + (yi - yj) ** 2 < Fraction(4):
                     return False, [f"Circles {i} and {j} overlap rationally"]
         return True, []
 
-    S = Fraction(str(S_val))
     if in_n == "CIRCLE":
-        # Exact circle-circle distance^2 >= 4
         for i in range(N):
-            xi, yi = Fraction(str(values[3 * i])), Fraction(str(values[3 * i + 1]))
+            xi, yi, _ = frac_coords[i]
             for j in range(i + 1, N):
-                xj, yj = Fraction(str(values[3 * j])), Fraction(str(values[3 * j + 1]))
+                xj, yj, _ = frac_coords[j]
                 if (xi - xj) ** 2 + (yi - yj) ** 2 < Fraction(4):
                     errors.append(f"Circles {i} and {j} overlap rationally")
                     return False, errors
 
     base_parts = _rat_polygon_parts(in_n)
     pieces: List[List[List[Tuple[Fraction, Fraction]]]] = []
-    for i in range(N):
-        cx = Fraction(str(values[3 * i]))
-        cy = Fraction(str(values[3 * i + 1]))
-        c_ang, s_ang = _float_to_rational_half_angle(float(values[3 * i + 2]))
+    for cx, cy, ang_f in frac_coords:
+        c_ang, s_ang = _float_to_rational_half_angle(ang_f)
         pieces.append([_rat_transform(p, cx, cy, c_ang, s_ang) for p in base_parts])
 
     # Pairwise non-overlap (skip if inner is CIRCLE since exact distance^2 >= 4 already checked)
@@ -684,7 +781,7 @@ def verify_rational(
                 ctx.prec = MP_PREC
                 raw = mp_full_vertices(c_n)
                 shrink = Decimal("1") - Decimal("1e-14")
-                c_verts = [(Fraction(str(round(x * shrink, 15))) * S, Fraction(str(round(y * shrink, 15))) * S) for x, y in raw]
+                c_verts = [(Fraction(str(_quantize_inward(x * shrink, 15))) * S, Fraction(str(_quantize_inward(y * shrink, 15))) * S) for x, y in raw]
         n_c = len(c_verts)
         for i, parts in enumerate(pieces):
             for p in parts:
@@ -711,8 +808,14 @@ class ExactVerifyResult:
     rational_errors: List[str] = field(default_factory=list)
 
 
-def verify_exact_payload(data: Dict[str, Any], tol: Decimal = DEFAULT_MP_TOL) -> ExactVerifyResult:
-    N = data.get("N") or data.get("n")
+def verify_exact_payload(
+    data: Dict[str, Any],
+    tol: Decimal = DEFAULT_MP_TOL,
+    *,
+    require_final_metric: bool = False,
+    run_rational: bool = True,
+) -> ExactVerifyResult:
+    N = data["N"] if "N" in data and data["N"] is not None else data.get("n")
     inner = data.get("inner_token") or data.get("inner_sides") or data.get("nsi")
     container = data.get("container_token") or data.get("container_sides") or data.get("nsc")
     S_val = data.get("S")
@@ -720,15 +823,28 @@ def verify_exact_payload(data: Dict[str, Any], tol: Decimal = DEFAULT_MP_TOL) ->
     if values is None and isinstance(data.get("positions"), list):
         values = []
         for pos in data["positions"]:
+            if not isinstance(pos, dict) or not all(k in pos for k in ("cx", "cy", "a")):
+                return ExactVerifyResult(False, False, "invalid", 0.0, ["Malformed position entry"], [])
             values.extend([pos["cx"], pos["cy"], pos["a"]])
+    if values is not None and not isinstance(values, (list, tuple)):
+        return ExactVerifyResult(False, False, "invalid", 0.0, ["values must be a list"], [])
     final_metric = data.get("final_metric")
-    if final_metric is None and S_val is not None and inner and container:
-        final_metric = float(mp_compute_friedman_metric(Decimal(str(S_val)), str(inner), str(container)))
+    if final_metric is None:
+        if require_final_metric:
+            return ExactVerifyResult(False, False, "invalid", 0.0, ["Missing required final_metric"], [])
+        if S_val is not None and inner and container:
+            try:
+                in_s, c_s = normalize_token(str(inner)), normalize_token(str(container))
+                if (in_s.isdigit() and not (3 <= int(in_s) <= MAX_POLY_SIDES)) or (c_s.isdigit() and not (3 <= int(c_s) <= MAX_POLY_SIDES)):
+                    return ExactVerifyResult(False, False, "invalid", 0.0, ["Polygon sides out of bounds"], [])
+                final_metric = str(mp_compute_friedman_metric(_parse_bounded_decimal(S_val), in_s, c_s))
+            except Exception as exc:
+                return ExactVerifyResult(False, False, "invalid", 0.0, [f"Invalid S for metric computation: {exc}"], [])
 
     ok_mp, calc_m, mp_errs = verify_mp60(N, str(inner), str(container), S_val, final_metric, values or [], tol=tol)
     ok_rat = False
     rat_errs: List[str] = []
-    if ok_mp:
+    if ok_mp and run_rational:
         try:
             ok_rat, rat_errs = verify_rational(N, str(inner), str(container), S_val, values or [])
         except Exception as exc:
@@ -761,7 +877,7 @@ def audit_database(db_path: str, only_records: bool = False, tol: Decimal = DEFA
         JOIN solutions s ON s.problem_id = p.id AND s.is_current_record = 1
     """
     if only_records:
-        query += " WHERE p.reference_s IS NOT NULL AND p.best_s IS NOT NULL AND p.best_s < p.reference_s - 1e-6"
+        query += " WHERE p.reference_s IS NOT NULL AND p.best_s IS NOT NULL AND p.best_s < p.reference_s - 1e-5"
     rows = conn.execute(query).fetchall()
     conn.close()
 
@@ -804,7 +920,11 @@ def main() -> None:
     parser.add_argument("--json-out", help="Optional JSON output path for audit results")
     args = parser.parse_args()
 
-    tol = Decimal(args.tol)
+    try:
+        tol = Decimal(args.tol)
+    except Exception:
+        print(f"Invalid --tol value: {args.tol!r}", file=sys.stderr)
+        sys.exit(2)
     if args.audit_db:
         report = audit_database(args.audit_db, only_records=args.only_records, tol=tol)
         print(json.dumps(report, indent=2))

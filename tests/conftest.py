@@ -14,6 +14,10 @@ from pathlib import Path
 
 import pytest
 
+# Prevent eager module-level create_app() from touching committed shape_packing.db during tests
+os.environ.setdefault("SHAPE_PACKING_DB_PATH", ":memory:")
+os.environ.setdefault("SHAPE_PACKING_AUTO_SEED", "0")
+
 # Ensure default socket timeout to prevent indefinite hangs
 DEFAULT_SOCKET_TIMEOUT = float(os.environ.get("SOCKET_TIMEOUT", "10.0"))
 socket.setdefaulttimeout(DEFAULT_SOCKET_TIMEOUT)

@@ -28,7 +28,11 @@ from ..catalog import (
     normalize_token,
 )
 
+from .security import sanitize_untrusted_text
+
 logger = logging.getLogger(__name__)
+
+CLOSED_PROBLEM_STATUSES = ("proved_optimal", "trivial", "unsupported")
 
 # Minimum improvement delta required to break an existing solution record.
 # Consistent with shape_packing.packing_config.RECORD_MIN_IMPROVEMENT.
@@ -346,10 +350,7 @@ def _validate_solution_inputs(
 
 
 def _normalize_optional_text(value: Optional[str], max_len: int) -> Optional[str]:
-    if not value or not isinstance(value, str):
-        return None
-    cleaned = value.strip()
-    return cleaned[:max_len] if cleaned else None
+    return sanitize_untrusted_text(value, max_len)
 
 
 def update_solution_record(
@@ -385,6 +386,9 @@ def update_solution_record(
         cursor.execute("SELECT best_s, status FROM problems WHERE id = ?", (problem_id,))
         row = cursor.fetchone()
         if not row:
+            conn.rollback()
+            return False
+        if str(row["status"] or "").lower() in CLOSED_PROBLEM_STATUSES:
             conn.rollback()
             return False
 
@@ -476,9 +480,12 @@ def commit_backfill_solution(
     cursor = conn.cursor()
     cursor.execute("BEGIN IMMEDIATE")
     try:
-        cursor.execute("SELECT best_s FROM problems WHERE id = ?", (problem_id,))
+        cursor.execute("SELECT best_s, status FROM problems WHERE id = ?", (problem_id,))
         row = cursor.fetchone()
         if not row or row["best_s"] is None:
+            conn.rollback()
+            return False
+        if str(row["status"] or "").lower() in CLOSED_PROBLEM_STATUSES:
             conn.rollback()
             return False
 

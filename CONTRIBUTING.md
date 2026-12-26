@@ -34,3 +34,10 @@ Thank you for helping improve the Shape Packing solver, benchmark catalog, and w
 - Add tests for new solver rules, API routes, catalog entries, or UI behavior.
 - Never commit secrets, personal `~/.shape_packing_worker.json` files, or local build artifacts.
 - Verify all geometry changes against the SAT verifier (`src/shape_packing/solution_tools.py`) before submitting.
+
+## External Solvers & AI Agents
+
+- Read [PROBLEM.md](PROBLEM.md), [AGENTS.md](AGENTS.md), and [skills/shape-packing-solver/SKILL.md](skills/shape-packing-solver/SKILL.md) (plus [skills/shape-packing-verifier/SKILL.md](skills/shape-packing-verifier/SKILL.md) for verification).
+- Verify every candidate packing locally with `python3 scripts/verify_exact.py path/to/solution.json` (zero-dependency stdlib dual verifier; PR CI auto-verifies changed JSON files under `submissions/`).
+- Submit via [the web uploader](https://targed.github.io/shape-packing/submit) or copy [submissions/TEMPLATE/SUBMISSION.md](submissions/TEMPLATE/SUBMISSION.md) into `submissions/<handle>_<problem>/SUBMISSION.md`.
+- Check [notes/README.md](notes/README.md) for per-family dead-end scratchpads before starting new searches.
