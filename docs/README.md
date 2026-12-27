@@ -45,4 +45,5 @@ Architecture, coordinator setup, embedded stateless MCP server (`/mcp`), and vol
 - `data/erich-friedman.github.io/` - Local mirror of Erich Friedman's Packing Center pages.
 - `docs/graphify-out/` - Graphify knowledge graph outputs.
 - `docs/superpowers/` - System customization and feature specs.
+- `docs/agentic-harness-plan/` - Full plan docs for Phases 0 through 3 (Lean 4 proofs live in the separate repo [targed/shape-packing-lean](https://github.com/targed/shape-packing-lean)).
 

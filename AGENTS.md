@@ -35,6 +35,7 @@ Repository guide for AI coding agents working on code, verification, or packing 
 - `skills/shape-packing-verifier/SKILL.md`: verification and tolerance-audit workflow
 - `skills/shape-packing-critic/SKILL.md`: contact-graph diagnosis and graveyard workflow
 - `scripts/analyze_contact_graph.py`: stdlib label-invariant contact-graph and rattler analyzer
+- Separate Lean 4 repo: `https://github.com/targed/shape-packing-lean` (never commit `.lake/` or `lakefile.*` here)
 
 ## Test Commands
 - Exact verifier tests: `python3 -m pytest tests/test_verify_exact_adversarial.py -v`
