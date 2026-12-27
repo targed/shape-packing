@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseFamilySlug } from '../lib/visualization/shape_badge';
 import { parseShapeToken } from '../lib/visualization/render_packing';
+import { loadLeanBadgeMap } from '../lib/lean_proofs';
 
 export const GET: APIRoute = () => {
   const siteData = JSON.parse(
@@ -15,6 +16,8 @@ export const GET: APIRoute = () => {
       familyNameBySlug.set(String(f.slug), String(f.name || f.slug));
     }
   }
+
+  const leanBadgeByProblemId = loadLeanBadgeMap();
 
   const compactIndex = (siteData.problems || []).map((p: any) => {
     const innerToken = p.inner_shape || parseFamilySlug(p.problem_family).inner;
@@ -58,6 +61,7 @@ export const GET: APIRoute = () => {
       source_url: p.source_url ?? null,
       source_note: p.source_note ?? null,
       verification_tier: p.verification_tier ?? null,
+      lean_badge: leanBadgeByProblemId.get(id) ?? null,
       ai_model: p.ai_model ?? null,
       ai_harness: p.ai_harness ?? null,
     };

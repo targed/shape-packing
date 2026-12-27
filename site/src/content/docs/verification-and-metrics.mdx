@@ -26,4 +26,9 @@ For independent third-party auditing with zero project imports, `scripts/verify_
 - **Proved Optimal:** The metric `s` has a published mathematical proof of global optimality.
 - **Best Known:** The recorded `s` is the current literature reference bound.
 - **Trivial:** Small instances (e.g. `N=1` or symmetric `N=2`) where analytical optimality is immediate.
-- **Computational Verification vs. Proof:** Passing `verify_exact.py` certifies geometric validity and the upper bound `s`, not a formal proof of global optimality unless marked `Proved Optimal`.
+- **Computational Verification vs. Formal Proof:** Passing `verify_exact.py` certifies geometric validity and the upper bound `s`, not a formal proof of global optimality unless marked `Proved Optimal`.
+
+## Live Coordinator Enforcement & Lean 4 Formal Proofs
+
+- **Live Coordinator (`POST /api/v1/solutions` and MCP `submit_packing`):** Runs `f64` SAT screening first and then enforces `strict-mp60` (`<= 1e-12`) under a single-slot semaphore. Full `exact-rational` verification runs in local CLI and PR CI (`.github/workflows/verify-submissions.yml`).
+- **Lean 4 Proofs ([targed/shape-packing-lean](https://github.com/targed/shape-packing-lean)):** Separate branch-protected repository verifying exact rational certificates and small-`N` analytical lower bounds with a pure-`Int` `Q` kernel (zero Mathlib, zero `native_decide`, zero `sorry`). Currently tracks 26 Tier-1 feasibility certificates (`Lean Feasible`) and 4 Tier-2 optimality bounds (`Lean Optimal`), surfaced on the [AI Agents & Formal Proofs Hub](/shape-packing/agents#lean-proofs).

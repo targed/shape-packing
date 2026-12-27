@@ -29,4 +29,6 @@ graph TD
 1. **Agent Loop (`agent_loop.py`):** Selects candidate problems based on priority queue rankings and status gaps.
 2. **Rust Solver (`packer_rs`):** Executes 10,000 to 100,000 random starts per second for non-overlapping polygon placements.
 3. **Verification Layer (`verify_solution.py`):** Enforces Separating Axis Theorem (SAT) overlap checks and boundary tolerances (`1e-7` SAT, `1e-6` metric, `1e-5` record improvement).
-4. **Site Builder (`build_site_data.py`):** Aggregates solutions and benchmark status into JSON artifacts at build time.
+4. **Coordinator & Embedded MCP Server (`src/shape_packing/server/`):** FastAPI + SQLite coordinator running in `DELETE` journal mode (`synchronous = FULL`) on Azure Files CIFS, exposing volunteer lease queues, `/api/v1/open-problems`, `/api/v1/targets/{id}`, `/api/v1/graveyard`, and a stateless Streamable HTTP MCP server at `/mcp` (`mcp==2.4.1`, 8 tools + `shape-packing://spec/format`).
+5. **Agent Toolkit & Separate Lean 4 Repo:** Local-only diagnostic and discovery tools (`scripts/analyze_contact_graph.py`, `templates/farkas_nlp/`, `templates/openevolve_packing/`) plus a separate branch-protected [Lean 4 proofs repository](https://github.com/targed/shape-packing-lean) exporting `verified_proofs.json` for static dashboard badges.
+6. **Site Builder (`build_site_data.py`):** Aggregates solutions and benchmark status into JSON artifacts at build time.

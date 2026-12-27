@@ -21,6 +21,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       <p class="text-xs sm:text-sm text-ink-secondary max-w-3xl leading-relaxed">
         Bring packings discovered with your own solver or maintained on external archives such as Erich Friedman's Packing Center or Packomania. Every upload runs through live SVG preview and server-side Separating Axis Theorem (SAT) geometric verification. Both new tighter bounds and missing reference geometries are welcomed for any supported problem.
       </p>
+      <p class="text-xs font-mono text-ink-muted">
+        Prefer automated workflows? Use the <a href={`${base}/docs/mcp-server`} class="text-blueprint hover:underline">MCP server</a>, open a zero-auth PR under <code class="font-mono">submissions/</code>, or see all 6 paths on <a href={`${base}/agents`} class="text-blueprint hover:underline">Agents &amp; Proofs</a>.
+      </p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

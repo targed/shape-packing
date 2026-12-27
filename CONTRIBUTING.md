@@ -35,9 +35,12 @@ Thank you for helping improve the Shape Packing solver, benchmark catalog, and w
 - Never commit secrets, personal `~/.shape_packing_worker.json` files, or local build artifacts.
 - Verify all geometry changes against the SAT verifier (`src/shape_packing/solution_tools.py`) before submitting.
 
-## External Solvers & AI Agents
+## External Solvers, AI Agents & Formal Proofs
 
-- Read [PROBLEM.md](PROBLEM.md), [AGENTS.md](AGENTS.md), and [skills/shape-packing-solver/SKILL.md](skills/shape-packing-solver/SKILL.md) (plus [skills/shape-packing-verifier/SKILL.md](skills/shape-packing-verifier/SKILL.md) for verification).
+- Overview hub: [https://targed.github.io/shape-packing/agents](https://targed.github.io/shape-packing/agents) (and [MCP docs](https://targed.github.io/shape-packing/docs/mcp-server)).
+- Read [PROBLEM.md](PROBLEM.md), [AGENTS.md](AGENTS.md), and the 3 agent skills: [solver](skills/shape-packing-solver/SKILL.md), [verifier](skills/shape-packing-verifier/SKILL.md), and [critic](skills/shape-packing-critic/SKILL.md).
+- Solver & analysis tools: `scripts/analyze_contact_graph.py` (rattlers/contact graph), `templates/farkas_nlp/farkas_polish.py` (`--polish-only` zero-dep scaler + optional SciPy `--solve`), and `templates/openevolve_packing/` (sandboxed evolutionary starter).
 - Verify every candidate packing locally with `python3 scripts/verify_exact.py path/to/solution.json` (zero-dependency stdlib dual verifier; PR CI auto-verifies changed JSON files under `submissions/`).
-- Submit via [the web uploader](https://targed.github.io/shape-packing/submit) or copy [submissions/TEMPLATE/SUBMISSION.md](submissions/TEMPLATE/SUBMISSION.md) into `submissions/<handle>_<problem>/SUBMISSION.md`.
-- Check [notes/README.md](notes/README.md) for per-family dead-end scratchpads before starting new searches.
+- Submit via [the web uploader](https://targed.github.io/shape-packing/submit), copy [submissions/TEMPLATE/SUBMISSION.md](submissions/TEMPLATE/SUBMISSION.md) into `submissions/<handle>_<problem>/SUBMISSION.md`, or use live MCP tools (`claim_target`, `submit_packing`, `log_graveyard_attempt`).
+- Check [notes/README.md](notes/README.md) and `GET /api/v1/graveyard` before starting new searches.
+- Contribute Lean 4 feasibility or optimality proofs in the separate repo [targed/shape-packing-lean](https://github.com/targed/shape-packing-lean) (branch-protected; PRs edit `Proofs/**` only).

@@ -138,6 +138,13 @@ const isActive = (pathSuffix: string) => {
             Contribute
           </a>
           <a
+            href={`${base}/agents`}
+            aria-current={isActive('/agents') ? 'page' : undefined}
+            class={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive('/agents') ? 'text-ink bg-surface border border-hairline' : 'text-ink-secondary border border-transparent hover:text-ink hover:bg-surface-elevated'}`}
+          >
+            Agents
+          </a>
+          <a
             href={`${base}/docs`}
             aria-current={isActive('/docs') ? 'page' : undefined}
             class={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${isActive('/docs') ? 'text-ink bg-surface border border-hairline' : 'text-ink-secondary border border-transparent hover:text-ink hover:bg-surface-elevated'}`}
@@ -210,6 +217,13 @@ const isActive = (pathSuffix: string) => {
           Contribute
         </a>
         <a
+          href={`${base}/agents`}
+          aria-current={isActive('/agents') ? 'page' : undefined}
+          class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/agents') ? 'text-ink bg-surface border border-hairline' : 'text-ink-secondary border-transparent hover:text-ink hover:bg-surface-elevated'}`}
+        >
+          Agents &amp; Proofs
+        </a>
+        <a
           href={`${base}/docs`}
           aria-current={isActive('/docs') ? 'page' : undefined}
           class={`min-h-[44px] flex items-center px-3 py-2 rounded-md text-sm font-medium border transition-colors ${isActive('/docs') ? 'text-ink bg-surface border-hairline' : 'text-ink-secondary border-transparent hover:text-ink hover:bg-surface-elevated'}`}
@@ -256,6 +270,7 @@ const isActive = (pathSuffix: string) => {
         <div class="flex flex-wrap items-center gap-4 sm:gap-6 text-ink-secondary">
           <a href="https://erich-friedman.github.io/packing/" target="_blank" rel="noopener noreferrer" class="hover:text-blueprint transition-colors">Erich Friedman's Packing Center</a>
           <a href="https://www.packomania.com/" target="_blank" rel="noopener noreferrer" class="hover:text-blueprint transition-colors">Packomania</a>
+          <a href={`${base}/agents`} class="hover:text-blueprint transition-colors">Agents &amp; Proofs</a>
           <a href={`${base}/about`} class="hover:text-blueprint transition-colors">References &amp; About</a>
           <a href="https://github.com/targed/shape-packing" target="_blank" rel="noopener noreferrer" class="hover:text-blueprint transition-colors">GitHub</a>
           <a href="https://discord.gg/P92KaYmfYp" target="_blank" rel="noopener noreferrer" class="hover:text-blueprint transition-colors">Discord</a>

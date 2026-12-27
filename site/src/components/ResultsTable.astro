@@ -29,6 +29,7 @@ interface Problem {
   source_url?: string;
   source_note?: string;
   verification_tier?: string | null;
+  lean_badge?: string | null;
   ai_model?: string | null;
   ai_harness?: string | null;
   has_coords?: boolean;
@@ -271,6 +272,14 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
                   <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-verify/10 text-verify border border-verify/30">
                     {p.verification_tier}
                   </span>
+                )}
+                {p.lean_badge && (
+                  <a
+                    href={`${base}/agents#lean-proofs`}
+                    class={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono border hover:underline ${p.lean_badge === 'Lean Optimal' ? 'bg-frontier/10 text-frontier border-frontier/30' : 'bg-verify/10 text-verify border-verify/30'}`}
+                  >
+                    {p.lean_badge}
+                  </a>
                 )}
               </td>
 

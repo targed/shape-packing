@@ -30,6 +30,7 @@ export interface CompactProblem {
   source_url: string | null;
   source_note: string | null;
   verification_tier?: string | null;
+  lean_badge?: string | null;
 }
 
 export interface LiveProblemUpdate {
@@ -386,6 +387,16 @@ function buildCompactRow(p: CompactProblem, base: string): HTMLTableRowElement {
     tierBadge.className = 'mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-verify/10 text-verify border border-verify/30';
     tierBadge.textContent = String(p.verification_tier);
     tdComp.appendChild(tierBadge);
+  }
+  if (p.lean_badge) {
+    const leanLink = document.createElement('a');
+    const cleanBase = base.replace(/\/$/, '');
+    leanLink.href = `${cleanBase}/agents#lean-proofs`;
+    leanLink.className = p.lean_badge === 'Lean Optimal'
+      ? 'mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono border hover:underline bg-frontier/10 text-frontier border-frontier/30'
+      : 'mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono border hover:underline bg-verify/10 text-verify border-verify/30';
+    leanLink.textContent = String(p.lean_badge);
+    tdComp.appendChild(leanLink);
   }
 
   // Col 7: Visual Plate / Source Link

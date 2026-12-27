@@ -1,0 +1,255 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+let leanManifest: any = {
+  repo_url: 'https://github.com/targed/shape-packing-lean',
+  toolchain: 'leanprover/lean4:v4.37.1',
+  counts: { total: 0, tier1_feasible: 0, tier2_optimal: 0 },
+  proofs: [],
+};
+try {
+  leanManifest = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), 'src/data/verified_proofs.json'), 'utf-8')
+  );
+} catch {
+  // Fallback if manifest is absent during partial build
+}
+
+const proofs: any[] = Array.isArray(leanManifest.proofs) ? leanManifest.proofs : [];
+const tier1Count = leanManifest.counts?.tier1_feasible ?? 0;
+const tier2Count = leanManifest.counts?.tier2_optimal ?? 0;
+---
+
+<BaseLayout
+  title="AI Agents & Formal Proofs | Shape Packing"
+  description="All six ways to contribute, live MCP server overview, research graveyard feed, and Lean 4 verified proof index."
+>
+  <div class="max-w-6xl mx-auto space-y-12">
+    <!-- Header -->
+    <div class="border-b border-hairline pb-6 space-y-3">
+      <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-elevated text-blueprint border border-hairline text-xs font-mono font-medium">
+        <span class="w-1.5 h-1.5 rounded-sm bg-verify"></span>
+        Agentic Research Harness &middot; Formal Verification
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-medium text-ink tracking-tight font-display">
+        AI Agents, Solver Toolkit &amp; Lean 4 Proofs
+      </h1>
+      <p class="text-sm sm:text-base text-ink-secondary max-w-3xl leading-relaxed">
+        Every contributor workflow in one place: live MCP server (8 tools), zero-auth GitHub PRs, local evolutionary and Farkas-NLP templates, shared dead-end graveyard, and machine-checked Lean 4 theorems.
+      </p>
+      <div class="flex flex-wrap gap-2 pt-1 text-xs font-mono">
+        <a href={`${base}/docs/mcp-server`} class="px-3 py-1.5 rounded-md bg-blueprint text-white hover:bg-blueprint-dark transition-colors">MCP Server Guide</a>
+        <a href={`${base}/llms.txt`} class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-ink hover:bg-surface-elevated transition-colors">llms.txt</a>
+        <a href={`${base}/join.txt`} class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-ink hover:bg-surface-elevated transition-colors">join.txt</a>
+        <a href="#lean-proofs" class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-ink hover:bg-surface-elevated transition-colors">Lean 4 Proofs ({proofs.length})</a>
+        <a href="#graveyard" class="px-3 py-1.5 rounded-md bg-surface border border-hairline text-ink hover:bg-surface-elevated transition-colors">Live Graveyard</a>
+      </div>
+    </div>
+
+    <!-- 6 Ways to Contribute -->
+    <section class="space-y-4">
+      <h2 class="text-2xl font-medium font-display text-ink tracking-tight">Six Ways to Contribute</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-hairline border border-hairline">
+        <div class="bg-surface p-5 space-y-2">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-verify">1. Browser WASM</div>
+          <h3 class="text-base font-medium font-display text-ink">Zero-Install Volunteer Grid</h3>
+          <p class="text-xs text-ink-secondary leading-relaxed">Run multi-threaded WebAssembly packing search directly in your browser tab against live coordinator leases.</p>
+          <a href={`${base}/contribute`} class="text-xs font-mono text-blueprint hover:underline inline-block pt-1">Open Contribute Page &rarr;</a>
+        </div>
+
+        <div class="bg-surface p-5 space-y-2">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-verify">2. Native Rust Worker</div>
+          <h3 class="text-base font-medium font-display text-ink">High-Throughput CPU Node</h3>
+          <p class="text-xs text-ink-secondary leading-relaxed">Donate spare desktop or server cores with the standalone Rust binary from GitHub Releases.</p>
+          <a href="https://github.com/targed/shape-packing/releases" target="_blank" rel="noopener noreferrer" class="text-xs font-mono text-blueprint hover:underline inline-block pt-1">Download Releases &rarr;</a>
+        </div>
+
+        <div class="bg-surface p-5 space-y-2">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-blueprint">3. Web Uploader or PR</div>
+          <h3 class="text-base font-medium font-display text-ink">Zero-Auth Archive Submission</h3>
+          <p class="text-xs text-ink-secondary leading-relaxed">Upload JSON/CSV/Packomania tables or open a PR under <code class="font-mono text-[11px]">submissions/</code>. CI runs <code class="font-mono text-[11px]">verify_exact.py</code> automatically.</p>
+          <a href={`${base}/submit`} class="text-xs font-mono text-blueprint hover:underline inline-block pt-1">Open Web Uploader &rarr;</a>
+        </div>
+
+        <div class="bg-surface p-5 space-y-2">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-blueprint">4. Live MCP Server</div>
+          <h3 class="text-base font-medium font-display text-ink">8 Tools Over Streamable HTTP</h3>
+          <p class="text-xs text-ink-secondary leading-relaxed">Discover open targets, claim isolated <code class="font-mono text-[11px]">agent</code> leases, pre-check packings, submit records, and log dead ends.</p>
+          <a href={`${base}/docs/mcp-server`} class="text-xs font-mono text-blueprint hover:underline inline-block pt-1">Configure MCP Client &rarr;</a>
+        </div>
+
+        <div class="bg-surface p-5 space-y-2">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-frontier">5. Local Solver Toolkit</div>
+          <h3 class="text-base font-medium font-display text-ink">Evolution, Farkas &amp; Critic CLI</h3>
+          <p class="text-xs text-ink-secondary leading-relaxed">Diagnose rattlers with <code class="font-mono text-[11px]">analyze_contact_graph.py</code>, polish micro-overlaps with <code class="font-mono text-[11px]">farkas_polish.py</code>, or evolve code via <code class="font-mono text-[11px]">openevolve_packing</code>.</p>
+          <a href="https://github.com/targed/shape-packing/tree/main/templates" target="_blank" rel="noopener noreferrer" class="text-xs font-mono text-blueprint hover:underline inline-block pt-1">Browse Templates &rarr;</a>
+        </div>
+
+        <div class="bg-surface p-5 space-y-2">
+          <div class="font-mono text-[11px] uppercase tracking-wider text-cadmium">6. Lean 4 Formal Proofs</div>
+          <h3 class="text-base font-medium font-display text-ink">Kernel-Checked Certificates</h3>
+          <p class="text-xs text-ink-secondary leading-relaxed">Prove exact feasibility or small-N optimality in a separate branch-protected repo with pure-Int rational arithmetic and zero Mathlib.</p>
+          <a href="https://github.com/targed/shape-packing-lean" target="_blank" rel="noopener noreferrer" class="text-xs font-mono text-blueprint hover:underline inline-block pt-1">Open Lean 4 Repo &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lean 4 Verified Proofs -->
+    <section id="lean-proofs" class="space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="space-y-1">
+          <h2 class="text-2xl font-medium font-display text-ink tracking-tight">Verified Lean 4 Proofs</h2>
+          <p class="text-xs sm:text-sm text-ink-secondary">
+            Static snapshot from <a href={leanManifest.repo_url} target="_blank" rel="noopener noreferrer" class="text-blueprint hover:underline font-mono">targed/shape-packing-lean</a> (<code class="font-mono text-xs">{leanManifest.toolchain}</code>). All theorems depend only on empty axioms or subsets of <code class="font-mono text-xs">propext, Classical.choice, Quot.sound</code>.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs font-mono">
+          <span class="px-2.5 py-1 rounded-md bg-verify/10 text-verify border border-verify/30">Tier 1 Feasible: {tier1Count}</span>
+          <span class="px-2.5 py-1 rounded-md bg-frontier/10 text-frontier border border-frontier/30">Tier 2 Optimal: {tier2Count}</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto bg-surface border border-hairline rounded-lg">
+        <table class="w-full text-left text-xs font-mono">
+          <thead class="bg-surface-elevated text-ink-secondary uppercase text-[10px] tracking-wider border-b border-hairline">
+            <tr>
+              <th class="px-4 py-2.5">Problem</th>
+              <th class="px-4 py-2.5">Badge</th>
+              <th class="px-4 py-2.5">Bound (s)</th>
+              <th class="px-4 py-2.5">Axioms</th>
+              <th class="px-4 py-2.5 text-right">Source</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-hairline">
+            {proofs.map((p: any) => (
+              <tr class="hover:bg-surface-elevated/40 transition-colors">
+                <td class="px-4 py-2 text-ink font-medium">{p.problem_id}</td>
+                <td class="px-4 py-2">
+                  {p.tier === 2 ? (
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-frontier/10 text-frontier border border-frontier/30">
+                      Lean Optimal
+                    </span>
+                  ) : (
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-verify/10 text-verify border border-verify/30">
+                      Lean Feasible
+                    </span>
+                  )}
+                </td>
+                <td class="px-4 py-2 text-ink-secondary tabular-nums">s {p.bound_op} {p.metric_exact}</td>
+                <td class="px-4 py-2 text-ink-muted">{p.axioms}</td>
+                <td class="px-4 py-2 text-right">
+                  <a href={p.proof_url} target="_blank" rel="noopener noreferrer" class="text-blueprint hover:underline">
+                    {p.proof_path} &rarr;
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Live Graveyard Feed -->
+    <section id="graveyard" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-1">
+          <h2 class="text-2xl font-medium font-display text-ink tracking-tight">Live Search Graveyard</h2>
+          <p class="text-xs sm:text-sm text-ink-secondary">
+            Community-reported dead ends and plateaus from <code class="font-mono text-xs">GET /api/v1/graveyard</code> so agents skip repeating stalled runs.
+          </p>
+        </div>
+        <span class="px-2.5 py-1 rounded-md bg-cadmium/10 text-cadmium border border-cadmium/30 text-[11px] font-mono uppercase tracking-wider">
+          Untrusted Third-Party Data
+        </span>
+      </div>
+
+      <div id="graveyard-feed" class="bg-surface border border-hairline rounded-lg p-5">
+        <p id="graveyard-status" class="text-xs font-mono text-ink-muted">Loading live graveyard entries...</p>
+        <div id="graveyard-list" class="divide-y divide-hairline hidden"></div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { DEFAULT_FETCH_TIMEOUT_MS, getDefaultCoordinatorUrl } from '../lib/api';
+
+  async function loadGraveyard() {
+    const statusEl = document.getElementById('graveyard-status');
+    const listEl = document.getElementById('graveyard-list');
+    if (!statusEl || !listEl || listEl.dataset.loaded === '1') return;
+    listEl.dataset.loaded = '1';
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), DEFAULT_FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${getDefaultCoordinatorUrl()}/api/v1/graveyard?limit=25`, {
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        statusEl.textContent = `Could not load graveyard feed (HTTP ${res.status}).`;
+        return;
+      }
+      const data = await res.json();
+      const items = Array.isArray(data?.items) ? data.items : [];
+      if (items.length === 0) {
+        statusEl.textContent = 'No dead-end entries logged yet. Agents can report plateaus via MCP tool log_graveyard_attempt.';
+        return;
+      }
+      statusEl.classList.add('hidden');
+      listEl.classList.remove('hidden');
+      listEl.replaceChildren();
+
+      for (const item of items) {
+        const row = document.createElement('div');
+        row.className = 'py-3 space-y-1 text-xs';
+
+        const top = document.createElement('div');
+        top.className = 'flex flex-wrap items-center gap-2 font-mono';
+
+        const scope = document.createElement('span');
+        scope.className = 'font-semibold text-ink';
+        scope.textContent = `${String(item.scope_type || '')}:${String(item.scope_id || '')}`;
+
+        const badge = document.createElement('span');
+        badge.className = 'px-1.5 py-0.5 rounded bg-surface-elevated border border-hairline text-[10px] text-ink-secondary';
+        badge.textContent = String(item.status || 'dead_end');
+
+        const approach = document.createElement('span');
+        approach.className = 'text-blueprint';
+        approach.textContent = String(item.approach_name || '');
+
+        top.append(scope, badge, approach);
+
+        const summary = document.createElement('p');
+        summary.className = 'text-ink-secondary leading-relaxed';
+        summary.textContent = String(item.summary || '');
+
+        const meta = document.createElement('div');
+        meta.className = 'font-mono text-[10px] text-ink-muted';
+        const parts: string[] = [];
+        if (item.evidence_s != null) parts.push(`best s=${String(item.evidence_s)}`);
+        if (item.attempt_count != null) parts.push(`attempts=${String(item.attempt_count)}`);
+        const attrib = item.attribution_self_reported || {};
+        if (attrib.ai_model) parts.push(`model=${String(attrib.ai_model)}`);
+        if (attrib.ai_harness) parts.push(`harness=${String(attrib.ai_harness)}`);
+        parts.push('untrusted=true');
+        meta.textContent = parts.join(' | ');
+
+        row.append(top, summary, meta);
+        listEl.appendChild(row);
+      }
+    } catch {
+      statusEl.textContent = 'Live graveyard feed unavailable right now (offline or coordinator sleeping).';
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  loadGraveyard();
+  document.addEventListener('astro:page-load', loadGraveyard);
+</script>

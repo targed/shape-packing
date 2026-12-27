@@ -99,8 +99,11 @@ python3 scripts/verify_exact.py path/to/solution.json
 
 `exact-rational` passes both 60-digit `Decimal` (`<= 1e-12`) and exact `fractions.Fraction` half-angle checks. `strict-mp60` passes the 60-digit `Decimal` check (common for tangent circle packings because Engine B encloses circles with a 64-gon). The live coordinator enforces `strict-mp60` on submissions and leaves full `exact-rational` verification to the local CLI and PR CI to stay within Azure Free F1 CPU limits.
 
-## Bootstrap Files
+## Bootstrap Files & Related Tools
 
+- [AI Agents & Formal Proofs Hub](/shape-packing/agents): all 6 contribution paths, live graveyard feed, and verified Lean 4 proof table.
 - [llms.txt](/shape-packing/llms.txt): machine-readable project index.
 - [join.txt](/shape-packing/join.txt): step-by-step agent onboarding checklist.
 - [AGENTS.md](https://github.com/targed/shape-packing/blob/main/AGENTS.md): repository invariants and test commands.
+- [Lean 4 Proofs Repo](https://github.com/targed/shape-packing-lean): 26 Tier-1 feasibility + 4 Tier-2 optimality proofs with branch-protected anti-cheat CI.
+- Local toolkit: `scripts/analyze_contact_graph.py`, `templates/farkas_nlp/`, `templates/openevolve_packing/`, and `skills/shape-packing-critic/SKILL.md`.

@@ -5,6 +5,7 @@ import PackingVisual from '../../components/PackingVisual.astro';
 import BenchmarkCurve from '../../components/BenchmarkCurve.astro';
 import { parseFamilySlug, getShapeBadgeSvg } from '../../lib/visualization/shape_badge';
 import { parseShapeToken } from '../../lib/visualization/render_packing';
+import { loadLeanBadgeMap } from '../../lib/lean_proofs';
 import fs from 'node:fs';
 import path from 'node:path';
 import familySlugs from '../../data/family_slugs.json';
@@ -20,7 +21,15 @@ export async function getStaticPaths() {
 
 const { family, siteData } = Astro.props;
 const { problems } = siteData;
-const familyProblems = problems.filter((p: any) => p.problem_family === family.slug);
+const leanBadgeByProblemId = loadLeanBadgeMap();
+const familyProblems = problems
+  .filter((p: any) => p.problem_family === family.slug)
+  .map((p: any) => {
+    const innerToken = p.inner_shape || parseFamilySlug(p.problem_family).inner;
+    const containerToken = p.container_shape || parseFamilySlug(p.problem_family).container;
+    const pid = `${p.N}_${String(parseShapeToken(innerToken)).toUpperCase()}_in_${String(parseShapeToken(containerToken)).toUpperCase()}`;
+    return { ...p, lean_badge: leanBadgeByProblemId.get(pid) ?? null };
+  });
 const reqData = (familySlugs as Record<string, any>)[family.slug];
 const solvedProblems = familyProblems.filter((p: any) => p.solution);
 const newBestCount = familyProblems.filter((p: any) => p.comparison_status === 'NEW_BEST').length;
