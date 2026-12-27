@@ -33,7 +33,8 @@ def parse_family_filter(raw: Optional[str]) -> Optional[Tuple[str, str]]:
     raw_container = cleaned[idx + 4 :].strip()
     if not raw_inner or not raw_container:
         return None
-    return normalize_token(raw_inner), normalize_token(raw_container)
+    c_tok = "ARBITRARY_TRIANGLE" if raw_container.upper() == "TRIANGLE (ARBITRARY)" else normalize_token(raw_container)
+    return normalize_token(raw_inner), c_tok
 
 
 def expire_stale_leases(conn: sqlite3.Connection) -> int:
@@ -161,7 +162,7 @@ def assign_work(
         )
 
         active_count_row = cursor.execute(
-            "SELECT COUNT(*) FROM active_leases WHERE worker_id = ? AND expires_at > CURRENT_TIMESTAMP",
+            "SELECT COUNT(*) FROM active_leases WHERE worker_id = ? AND lease_kind = 'worker' AND expires_at > CURRENT_TIMESTAMP",
             (clean_worker_id,),
         ).fetchone()
         if active_count_row and active_count_row[0] >= MAX_ACTIVE_LEASES_PER_WORKER:
@@ -196,7 +197,7 @@ def assign_work(
                 f"""
                 SELECT p.*
                 FROM problems p
-                LEFT JOIN active_leases l ON p.id = l.problem_id
+                LEFT JOIN active_leases l ON p.id = l.problem_id AND l.lease_kind = 'worker'
                 WHERE COALESCE(LOWER(p.status), '') NOT IN ('proved_optimal', 'trivial', 'unsupported')
                   AND (p.status = 'unattempted' OR p.total_attempts = 0)
                   AND l.work_id IS NULL
@@ -215,7 +216,7 @@ def assign_work(
                 f"""
                 SELECT p.*
                 FROM problems p
-                LEFT JOIN active_leases l ON p.id = l.problem_id
+                LEFT JOIN active_leases l ON p.id = l.problem_id AND l.lease_kind = 'worker'
                 WHERE COALESCE(LOWER(p.status), '') NOT IN ('proved_optimal', 'trivial', 'unsupported')
                   AND l.work_id IS NULL
                   {tier_clause}
@@ -302,8 +303,8 @@ def assign_work(
 
         cursor.execute(
             """
-            INSERT INTO active_leases (work_id, problem_id, worker_id, leased_at, expires_at)
-            VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?)
+            INSERT INTO active_leases (work_id, problem_id, worker_id, lease_kind, leased_at, expires_at)
+            VALUES (?, ?, ?, 'worker', CURRENT_TIMESTAMP, ?)
             """,
             (work_id, prob_dict["id"], clean_worker_id, expires_at_str),
         )
@@ -318,6 +319,204 @@ def assign_work(
             "target_s": float(target_s) if target_s is not None else None,
             "recommended_attempts": int(recommended_attempts),
             "lease_seconds": int(ls),
+        }
+    except Exception:
+        conn.rollback()
+        raise
+
+
+MAX_ACTIVE_LEASES_PER_AGENT = 2
+MAX_AGENT_LEASES_PER_IP = 4
+MAX_GLOBAL_AGENT_LEASES = 100
+CLOSED_PROBLEM_STATUSES = ("proved_optimal", "trivial", "unsupported")
+
+
+def claim_agent_lease(
+    conn: sqlite3.Connection,
+    worker_id: str,
+    client_ip_hash: str,
+    problem_id: Optional[str] = None,
+    family_filter: Optional[str] = None,
+    tier_filter: Optional[str] = None,
+    lease_seconds: int = 1800,
+) -> Dict[str, Any]:
+    """Claim an exclusive agent lease (lease_kind='agent') isolated from worker leases.
+
+    Enforces per-agent (2), per-IP-hash (4), and global (100) caps with no shared-lease fallback.
+    """
+    if not isinstance(conn, sqlite3.Connection):
+        return {"status": "empty", "reason": "Invalid database connection."}
+    if not isinstance(worker_id, str) or not worker_id.strip():
+        return {"status": "empty", "reason": "worker_id is required."}
+    clean_worker_id = worker_id.strip()
+    clean_ip_hash = str(client_ip_hash or "unknown").strip()[:64] or "unknown"
+
+    try:
+        ls_raw = 1800 if isinstance(lease_seconds, bool) else int(lease_seconds)
+    except (ValueError, TypeError, OverflowError):
+        ls_raw = 1800
+    ls = max(300, min(ls_raw, 3600))
+
+    normalized_tier: Optional[str] = None
+    if tier_filter is not None:
+        tc = str(tier_filter).strip().lower()
+        if tc and tc != "all":
+            if tc not in ("benchmark", "frontier"):
+                return {"status": "empty", "reason": f"Invalid tier filter: {tier_filter!r}"}
+            normalized_tier = tc
+
+    parsed_family: Optional[Tuple[str, str]] = None
+    if family_filter is not None:
+        fc = str(family_filter).strip()
+        if fc and fc.lower() != "all":
+            parsed_family = parse_family_filter(fc)
+            if parsed_family is None:
+                return {"status": "empty", "reason": f"Invalid family filter: {family_filter!r}"}
+
+    clean_problem_id = problem_id.strip() if isinstance(problem_id, str) and problem_id.strip() else None
+
+    expire_stale_leases(conn)
+    if conn.in_transaction:
+        conn.commit()
+
+    cursor = conn.cursor()
+    cursor.execute("BEGIN IMMEDIATE")
+    try:
+        w_row = cursor.execute(
+            "SELECT revoked_at FROM workers WHERE id = ?",
+            (clean_worker_id,),
+        ).fetchone()
+        if w_row is None:
+            conn.rollback()
+            return {"status": "empty", "reason": "Worker not registered."}
+        if (w_row["revoked_at"] if hasattr(w_row, "keys") else w_row[0]) is not None:
+            conn.rollback()
+            return {"status": "empty", "reason": "Worker key revoked."}
+
+        agent_active = int(
+            cursor.execute(
+                "SELECT COUNT(*) FROM active_leases WHERE worker_id = ? AND lease_kind = 'agent' AND expires_at > CURRENT_TIMESTAMP",
+                (clean_worker_id,),
+            ).fetchone()[0]
+        )
+        if agent_active >= MAX_ACTIVE_LEASES_PER_AGENT:
+            conn.rollback()
+            return {"status": "limit_reached", "reason": f"Agent already holds {MAX_ACTIVE_LEASES_PER_AGENT} active claims."}
+
+        ip_active = int(
+            cursor.execute(
+                "SELECT COUNT(*) FROM active_leases WHERE client_ip_hash = ? AND lease_kind = 'agent' AND expires_at > CURRENT_TIMESTAMP",
+                (clean_ip_hash,),
+            ).fetchone()[0]
+        )
+        if ip_active >= MAX_AGENT_LEASES_PER_IP:
+            conn.rollback()
+            return {"status": "limit_reached", "reason": f"IP already holds {MAX_AGENT_LEASES_PER_IP} active agent claims."}
+
+        global_active = int(
+            cursor.execute(
+                "SELECT COUNT(*) FROM active_leases WHERE lease_kind = 'agent' AND expires_at > CURRENT_TIMESTAMP"
+            ).fetchone()[0]
+        )
+        if global_active >= MAX_GLOBAL_AGENT_LEASES:
+            conn.rollback()
+            return {"status": "limit_reached", "reason": "Global agent claim capacity reached."}
+
+        if clean_problem_id is not None:
+            prob = cursor.execute("SELECT * FROM problems WHERE id = ?", (clean_problem_id,)).fetchone()
+            if prob is None:
+                conn.rollback()
+                return {"status": "not_found", "reason": f"Problem '{clean_problem_id}' not found."}
+            p_status = str((prob["status"] if hasattr(prob, "keys") else prob[6]) or "").lower()
+            if p_status in CLOSED_PROBLEM_STATUSES:
+                conn.rollback()
+                return {"status": "closed", "reason": f"Problem '{clean_problem_id}' is closed ({p_status})."}
+            conflict = cursor.execute(
+                "SELECT worker_id FROM active_leases WHERE problem_id = ? AND lease_kind = 'agent' AND expires_at > CURRENT_TIMESTAMP LIMIT 1",
+                (clean_problem_id,),
+            ).fetchone()
+            if conflict is not None:
+                holder = conflict["worker_id"] if hasattr(conflict, "keys") else conflict[0]
+                msg = (
+                    f"Problem '{clean_problem_id}' is already claimed by you."
+                    if str(holder) == clean_worker_id
+                    else f"Problem '{clean_problem_id}' is already claimed by another agent."
+                )
+                conn.rollback()
+                return {"status": "conflict", "reason": msg}
+        else:
+            inv_prod = 2.0 * math.sin(math.pi / 8.0)
+            where = [
+                "COALESCE(LOWER(p.status), '') NOT IN ('proved_optimal', 'trivial', 'unsupported')",
+                "l.work_id IS NULL",
+                "NOT ("
+                "UPPER(p.inner_token) IN ('CIRCLE', 'CIR', 'CIRC', '0') "
+                "AND UPPER(p.container_token) IN ('8', 'OCTAGON', 'OCT') "
+                "AND p.best_s IS NOT NULL AND p.reference_s IS NOT NULL "
+                "AND ABS((p.best_s * p.reference_s) - ?) < 1e-3 "
+                "AND NOT EXISTS (SELECT 1 FROM solutions s WHERE s.problem_id = p.id AND s.is_current_record = 1 AND s.coordinates_json IS NOT NULL AND length(trim(s.coordinates_json)) > 2)"
+                ")",
+            ]
+            params: list = [inv_prod]
+            if normalized_tier is not None:
+                where.append("COALESCE(LOWER(p.tier), 'benchmark') = ?")
+                params.append(normalized_tier)
+            if parsed_family is not None:
+                where.append("UPPER(p.inner_token) = ? AND UPPER(p.container_token) = ?")
+                params.extend([parsed_family[0].upper(), parsed_family[1].upper()])
+            prob = cursor.execute(
+                f"""
+                SELECT p.*
+                FROM problems p
+                LEFT JOIN active_leases l
+                  ON p.id = l.problem_id AND l.lease_kind = 'agent' AND l.expires_at > CURRENT_TIMESTAMP
+                WHERE {' AND '.join(where)}
+                ORDER BY
+                    CASE WHEN COALESCE(LOWER(p.tier), 'benchmark') = 'benchmark' THEN 0 ELSE 1 END ASC,
+                    p.total_attempts ASC,
+                    p.density_rank DESC,
+                    p.n ASC,
+                    p.id ASC
+                LIMIT 1
+                """,
+                params,
+            ).fetchone()
+            if prob is None:
+                conn.rollback()
+                return {"status": "empty", "reason": "No unclaimed open problems match the requested filters."}
+
+        prob_dict = dict(prob) if hasattr(prob, "keys") else dict(zip([c[0] for c in cursor.description], prob))
+        best_s = prob_dict.get("best_s")
+        ref_s = prob_dict.get("reference_s")
+        target_s = float(best_s) if best_s is not None else (float(ref_s) if ref_s is not None else None)
+
+        work_id = f"ag_{uuid.uuid4().hex[:12]}"
+        now_utc = datetime.datetime.now(datetime.timezone.utc)
+        expires_at_str = (now_utc + datetime.timedelta(seconds=ls)).strftime("%Y-%m-%d %H:%M:%S")
+        cursor.execute(
+            """
+            INSERT INTO active_leases (work_id, problem_id, worker_id, lease_kind, client_ip_hash, leased_at, expires_at)
+            VALUES (?, ?, ?, 'agent', ?, CURRENT_TIMESTAMP, ?)
+            """,
+            (work_id, prob_dict["id"], clean_worker_id, clean_ip_hash, expires_at_str),
+        )
+        cursor.execute(
+            "UPDATE workers SET last_seen_at = CURRENT_TIMESTAMP WHERE id = ? AND revoked_at IS NULL",
+            (clean_worker_id,),
+        )
+        conn.commit()
+        return {
+            "status": "claimed",
+            "lease": {
+                "work_id": work_id,
+                "problem": prob_dict["id"],
+                "inner_token": prob_dict["inner_token"],
+                "container_token": prob_dict["container_token"],
+                "n": int(prob_dict["n"]),
+                "target_s": target_s,
+                "expires_at": expires_at_str,
+                "lease_seconds": ls,
+            },
         }
     except Exception:
         conn.rollback()

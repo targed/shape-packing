@@ -52,9 +52,11 @@ def test_mcp_exact_path_no_redirect_azure_host_and_token_budget(tmp_path):
             "get_recent_activity",
             "verify_packing",
             "submit_packing",
+            "claim_target",
+            "log_graveyard_attempt",
         }
         assert all("annotations" in t for t in tools)
-        assert len(json.dumps(tools)) <= 8_000
+        assert len(json.dumps(tools)) <= 10_000
 
         r_res = _rpc(client, "resources/read", {"uri": "shape-packing://spec/format"})
         assert r_res.status_code == 200, r_res.text

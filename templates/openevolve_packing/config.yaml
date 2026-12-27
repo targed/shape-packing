@@ -1,0 +1,21 @@
+# Two-phase evolutionary search starter config for OpenEvolve / ShinkaEvolve.
+# Run locally inside an isolated container only (never on Azure or GitHub Actions).
+max_iterations: 200
+checkpoint_interval: 25
+language: python
+
+evaluator:
+  timeout: 65
+  cascade_evaluation: false
+
+database:
+  population_size: 40
+  num_islands: 4
+  archive_size: 20
+  # Phase 1 broad exploration; switch to higher exploitation ratio after iteration 100.
+  exploration_ratio: 0.4
+  exploitation_ratio: 0.6
+
+llm:
+  temperature: 0.7
+  max_tokens: 4096

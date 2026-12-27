@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import json
 import logging
+import os
 import sqlite3
 import threading
 import time
 from collections import defaultdict
-from typing import Annotated, Any, Dict, List, Optional, Set, Tuple
+from typing import Annotated, Any, Dict, List, Literal, Optional, Set, Tuple
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ToolError
@@ -20,7 +22,8 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import service
-from .database import get_problem, resolve_worker_id_by_secret, verify_worker_secret
+from .database import get_problem, resolve_sqlite_journal_mode, resolve_worker_id_by_secret, verify_worker_secret
+from .scheduler import claim_agent_lease
 from .security import TTLCache, TokenBucketRateLimiter, get_client_ip
 
 logger = logging.getLogger("shape_packing.mcp")
@@ -45,7 +48,17 @@ _CREDENTIAL_ARG_KEYS = frozenset({"worker_secret", "secret", "token", "api_key",
 _ALLOWED_TOOL_ARGS: Dict[str, frozenset[str]] = {
     "submit_packing": frozenset({"worker_id", "problem", "s", "coordinates", "source_note", "source_url", "ai_model", "ai_harness"}),
     "verify_packing": frozenset({"problem", "s", "coordinates", "strict_exact"}),
+    "claim_target": frozenset({"worker_id", "problem_id", "family", "tier", "lease_seconds"}),
+    "log_graveyard_attempt": frozenset({
+        "worker_id", "scope_type", "scope_id", "status", "approach_name", "summary",
+        "evidence_s", "attempt_count", "ai_model", "ai_harness",
+        "discoverer_credit", "refiner_credit", "verifier_version",
+    }),
 }
+
+
+def _hash_client_ip(ip: str) -> str:
+    return hashlib.sha256((ip or "unknown").encode("utf-8")).hexdigest()[:32]
 
 
 def _reject_nonfinite_json_constant(token: str) -> Any:
@@ -262,6 +275,7 @@ def _open_conn(db_path: str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute("PRAGMA busy_timeout = 5000;")
+    conn.execute("PRAGMA synchronous = FULL;" if resolve_sqlite_journal_mode() == "DELETE" else "PRAGMA synchronous = NORMAL;")
     return conn
 
 
@@ -276,7 +290,7 @@ def build_mcp_app(
     verify_exact_mod: Any,
     hourly_cpu_limit_sec: float = 600.0,
 ) -> Tuple[MCPServer, ASGIApp]:
-    """Create the 6-tool + 1-resource stateless MCPServer and guarded ASGI app."""
+    """Create the 8-tool + 1-resource stateless MCPServer and guarded ASGI app."""
     mcp = MCPServer(
         name="shape-packing",
         instructions=(
@@ -292,6 +306,9 @@ def build_mcp_app(
     solution_worker_limiter = limiters["solution_worker"]
     verify_ip_limiter = limiters.setdefault("verify_ip", TokenBucketRateLimiter(rate_per_sec=6.0 / 60.0, capacity=2.0))
     verify_key_limiter = limiters.setdefault("verify_key", TokenBucketRateLimiter(rate_per_sec=12.0 / 60.0, capacity=4.0))
+    claim_ip_limiter = limiters.setdefault("claim_ip", TokenBucketRateLimiter(rate_per_sec=20.0 / 60.0, capacity=10.0))
+    graveyard_worker_limiter = limiters.setdefault("graveyard_worker", TokenBucketRateLimiter(rate_per_sec=5.0 / 60.0, capacity=5.0))
+    graveyard_ip_limiter = limiters.setdefault("graveyard_ip", TokenBucketRateLimiter(rate_per_sec=10.0 / 3600.0, capacity=10.0))
 
     def _check_read_ip() -> Optional[str]:
         allowed, retry = read_ip_limiter.allow(f"read:{_req_ip.get()}")
@@ -536,6 +553,111 @@ def build_mcp_app(
             _log_tool_call("submit_packing", f"http_{code}", (time.perf_counter() - t0) * 1000, problem=problem, worker_id=clean_wid)
             if code != 200:
                 raise ToolError(body.get("message") or body.get("detail") or f"Submission rejected ({code})")
+            return body
+        finally:
+            conn.close()
+
+    @mcp.tool(
+        name="claim_target",
+        description="Claim an exclusive agent lease (Bearer auth; isolated from worker leases; 2/agent, 4/IP).",
+        annotations=_WRITE_ANNOTATIONS,
+    )
+    def claim_target(
+        worker_id: Annotated[str, Field(min_length=1, max_length=64)],
+        problem_id: Optional[Annotated[str, Field(min_length=1, max_length=80)]] = None,
+        family: Optional[Annotated[str, Field(min_length=1, max_length=64)]] = None,
+        tier: Optional[Annotated[str, Field(min_length=1, max_length=32)]] = None,
+        lease_seconds: Annotated[int, Field(ge=300, le=3600)] = 1800,
+    ) -> Dict[str, Any]:
+        t0 = time.perf_counter()
+        if os.environ.get("SHAPE_PACKING_AGENT_CLAIMS_ENABLED", "1").strip() == "0":
+            _log_tool_call("claim_target", "disabled", (time.perf_counter() - t0) * 1000, problem=problem_id)
+            raise ToolError("Agent target claiming is currently disabled (503).")
+        clean_wid = worker_id.strip()
+        raw_ip = _req_ip.get()
+        ok_ip, retry_ip = claim_ip_limiter.allow(f"claim_ip:{raw_ip}")
+        if not ok_ip:
+            _log_tool_call("claim_target", "rate_limited_ip", (time.perf_counter() - t0) * 1000, problem=problem_id, worker_id=clean_wid)
+            raise ToolError(f"Rate limit exceeded; retry after {retry_ip}s.")
+        token = _extract_bearer(_req_auth.get())
+        conn = _open_conn(db_path)
+        try:
+            if not verify_worker_secret(conn, clean_wid, token):
+                _log_tool_call("claim_target", "unauthorized", (time.perf_counter() - t0) * 1000, problem=problem_id, worker_id=clean_wid)
+                raise ToolError("Invalid or missing Authorization: Bearer worker credentials")
+            res = claim_agent_lease(
+                conn,
+                worker_id=clean_wid,
+                client_ip_hash=_hash_client_ip(raw_ip),
+                problem_id=problem_id,
+                family_filter=family,
+                tier_filter=tier,
+                lease_seconds=lease_seconds,
+            )
+            _log_tool_call("claim_target", res.get("status", "unknown"), (time.perf_counter() - t0) * 1000, problem=problem_id, worker_id=clean_wid)
+            return res
+        finally:
+            conn.close()
+
+    @mcp.tool(
+        name="log_graveyard_attempt",
+        description="Log a dead-end or plateaued approach (Bearer auth; untrusted: true; 5/min worker, 10/hr IP).",
+        annotations=_WRITE_ANNOTATIONS,
+    )
+    def log_graveyard_attempt(
+        worker_id: Annotated[str, Field(min_length=1, max_length=64)],
+        scope_type: Literal["problem", "family"],
+        scope_id: Annotated[str, Field(min_length=1, max_length=80)],
+        status: Literal["dead_end", "plateaued", "superseded"],
+        approach_name: Annotated[str, Field(min_length=1, max_length=100)],
+        summary: Annotated[str, Field(min_length=1, max_length=400)],
+        evidence_s: Optional[Annotated[float, Field(gt=0.0, le=1e6)]] = None,
+        attempt_count: Optional[Annotated[int, Field(ge=0, le=1_000_000_000)]] = None,
+        ai_model: Optional[Annotated[str, Field(max_length=80)]] = None,
+        ai_harness: Optional[Annotated[str, Field(max_length=80)]] = None,
+        discoverer_credit: Optional[Annotated[str, Field(max_length=80)]] = None,
+        refiner_credit: Optional[Annotated[str, Field(max_length=80)]] = None,
+        verifier_version: Optional[Annotated[str, Field(max_length=40)]] = None,
+    ) -> Dict[str, Any]:
+        t0 = time.perf_counter()
+        if os.environ.get("SHAPE_PACKING_GRAVEYARD_WRITES_ENABLED", "1").strip() == "0":
+            _log_tool_call("log_graveyard_attempt", "disabled", (time.perf_counter() - t0) * 1000, problem=scope_id)
+            raise ToolError("Graveyard writes are currently disabled (503).")
+        clean_wid = worker_id.strip()
+        raw_ip = _req_ip.get()
+        ok_ip, retry_ip = graveyard_ip_limiter.allow(f"gy_ip:{raw_ip}")
+        if not ok_ip:
+            _log_tool_call("log_graveyard_attempt", "rate_limited_ip", (time.perf_counter() - t0) * 1000, problem=scope_id, worker_id=clean_wid)
+            raise ToolError(f"Rate limit exceeded; retry after {retry_ip}s.")
+        token = _extract_bearer(_req_auth.get())
+        conn = _open_conn(db_path)
+        try:
+            if not verify_worker_secret(conn, clean_wid, token):
+                _log_tool_call("log_graveyard_attempt", "unauthorized", (time.perf_counter() - t0) * 1000, problem=scope_id, worker_id=clean_wid)
+                raise ToolError("Invalid or missing Authorization: Bearer worker credentials")
+            ok_w, retry_w = graveyard_worker_limiter.allow(f"gy_w:{clean_wid}")
+            if not ok_w:
+                _log_tool_call("log_graveyard_attempt", "rate_limited_worker", (time.perf_counter() - t0) * 1000, problem=scope_id, worker_id=clean_wid)
+                raise ToolError(f"Rate limit exceeded; retry after {retry_w}s.")
+            code, body = service.add_graveyard_entry(
+                conn=conn,
+                worker_id=clean_wid,
+                scope_type=scope_type,
+                scope_id=scope_id,
+                status=status,
+                approach_name=approach_name,
+                summary=summary,
+                evidence_s=evidence_s,
+                attempt_count=attempt_count,
+                ai_model=ai_model,
+                ai_harness=ai_harness,
+                discoverer_credit=discoverer_credit,
+                refiner_credit=refiner_credit,
+                verifier_version=verifier_version,
+            )
+            _log_tool_call("log_graveyard_attempt", f"http_{code}", (time.perf_counter() - t0) * 1000, problem=scope_id, worker_id=clean_wid)
+            if code != 200:
+                raise ToolError(body.get("message") or f"Graveyard write rejected ({code})")
             return body
         finally:
             conn.close()

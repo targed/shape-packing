@@ -84,11 +84,28 @@ CANONICAL_SHAPE_TOKENS: Dict[str, str] = {
 }
 
 VALID_VERIFICATION_TIERS = ("exact-rational", "strict-mp60", "float-sat")
+VALID_JOURNAL_MODES = ("WAL", "DELETE", "TRUNCATE", "PERSIST", "MEMORY", "OFF")
+
+
+def resolve_sqlite_journal_mode(journal_mode: Optional[str] = None) -> str:
+    """Choose SQLite journal mode: explicit arg > env var > DELETE on Azure CIFS > WAL locally."""
+    if journal_mode is not None:
+        candidate = str(journal_mode).strip().upper()
+        if candidate not in VALID_JOURNAL_MODES:
+            raise ValueError(f"Unsupported SQLite journal mode: {journal_mode!r}")
+        return candidate
+    env_mode = os.environ.get("SHAPE_PACKING_SQLITE_JOURNAL_MODE", "").strip().upper()
+    if env_mode:
+        if env_mode not in VALID_JOURNAL_MODES:
+            logger.warning("Ignoring invalid SHAPE_PACKING_SQLITE_JOURNAL_MODE=%r", env_mode)
+        else:
+            return env_mode
+    if os.environ.get("WEBSITE_INSTANCE_ID"):
+        return "DELETE"
+    return "WAL"
 
 
 SCHEMA: str = """
-PRAGMA journal_mode = WAL;
-PRAGMA synchronous = NORMAL;
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS problems (
@@ -138,12 +155,35 @@ CREATE TABLE IF NOT EXISTS active_leases (
     work_id TEXT PRIMARY KEY,
     problem_id TEXT NOT NULL REFERENCES problems(id),
     worker_id TEXT NOT NULL REFERENCES workers(id),
+    lease_kind TEXT NOT NULL DEFAULT 'worker' CHECK (lease_kind IN ('worker', 'agent')),
+    client_ip_hash TEXT,
     leased_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     expires_at TIMESTAMP NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS graveyard_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scope_type TEXT NOT NULL CHECK (scope_type IN ('problem', 'family')),
+    scope_id TEXT NOT NULL CHECK (length(scope_id) BETWEEN 1 AND 80),
+    status TEXT NOT NULL CHECK (status IN ('dead_end', 'plateaued', 'superseded')),
+    approach_name TEXT NOT NULL CHECK (length(approach_name) BETWEEN 1 AND 100),
+    summary TEXT NOT NULL CHECK (length(summary) BETWEEN 1 AND 400),
+    evidence_s REAL CHECK (evidence_s IS NULL OR (evidence_s > 0 AND evidence_s < 1e999)),
+    attempt_count INTEGER CHECK (attempt_count IS NULL OR (attempt_count >= 0 AND attempt_count <= 1000000000)),
+    worker_id TEXT NOT NULL REFERENCES workers(id),
+    ai_model TEXT CHECK (ai_model IS NULL OR length(ai_model) <= 80),
+    ai_harness TEXT CHECK (ai_harness IS NULL OR length(ai_harness) <= 80),
+    discoverer_credit TEXT CHECK (discoverer_credit IS NULL OR length(discoverer_credit) <= 80),
+    refiner_credit TEXT CHECK (refiner_credit IS NULL OR length(refiner_credit) <= 80),
+    verifier_version TEXT CHECK (verifier_version IS NULL OR length(verifier_version) <= 40),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (worker_id, scope_type, scope_id, approach_name)
+);
+
 CREATE INDEX IF NOT EXISTS idx_active_leases_problem ON active_leases(problem_id);
 CREATE INDEX IF NOT EXISTS idx_active_leases_expires ON active_leases(expires_at);
+CREATE INDEX IF NOT EXISTS idx_graveyard_scope ON graveyard_entries(scope_type, scope_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_graveyard_worker ON graveyard_entries(worker_id, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_solutions_problem_record ON solutions(problem_id, is_current_record);
 CREATE INDEX IF NOT EXISTS idx_problems_status_attempts ON problems(status, total_attempts, density_rank);
 CREATE INDEX IF NOT EXISTS idx_problems_tier_status ON problems(tier, status, total_attempts);
@@ -163,21 +203,31 @@ def normalize_shape_token(token: Any) -> str:
     return normalize_token(s)
 
 
-def init_db(db_path: str = "data/distributed.db") -> sqlite3.Connection:
+def init_db(
+    db_path: str = "data/distributed.db",
+    journal_mode: Optional[str] = None,
+) -> sqlite3.Connection:
     """
-    Initialize SQLite database with WAL mode and schema.
+    Initialize SQLite database schema and journal mode.
 
-    Creates parent directory if it does not exist. Idempotent across multiple runs.
+    Defaults to DELETE on Azure App Service (WEBSITE_INSTANCE_ID set, CIFS mount)
+    and WAL locally, or respects SHAPE_PACKING_SQLITE_JOURNAL_MODE.
+    Idempotent across multiple runs.
     """
     if db_path != ":memory:" and not db_path.startswith(":memory:") and not db_path.startswith("file:"):
         dirname = os.path.dirname(os.path.abspath(db_path))
         if dirname:
             os.makedirs(dirname, exist_ok=True)
 
+    target_mode = resolve_sqlite_journal_mode(journal_mode)
     conn = sqlite3.connect(db_path, timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode = WAL;")
-    conn.execute("PRAGMA synchronous = NORMAL;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
+    actual_row = conn.execute(f"PRAGMA journal_mode = {target_mode};").fetchone()
+    actual_mode = str(actual_row[0]).upper() if actual_row else ""
+    if db_path != ":memory:" and not db_path.startswith(":memory:") and actual_mode != target_mode:
+        logger.warning("SQLite journal_mode requested %s but got %s on %s", target_mode, actual_mode, db_path)
+    conn.execute("PRAGMA synchronous = FULL;" if target_mode == "DELETE" else "PRAGMA synchronous = NORMAL;")
     conn.execute("PRAGMA foreign_keys = ON;")
 
     # Idempotent migration for pre-existing databases lacking the `tier` or `secret_hash` columns
@@ -226,7 +276,27 @@ def init_db(db_path: str = "data/distributed.db") -> sqlite3.Connection:
             )
             conn.commit()
 
+    existing_leases = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='active_leases'"
+    ).fetchone()
+    if existing_leases:
+        lcols = {row[1] for row in conn.execute("PRAGMA table_info(active_leases)").fetchall()}
+        if "lease_kind" not in lcols:
+            conn.execute(
+                "ALTER TABLE active_leases ADD COLUMN lease_kind TEXT NOT NULL DEFAULT 'worker' "
+                "CHECK (lease_kind IN ('worker', 'agent'))"
+            )
+            conn.commit()
+        if "client_ip_hash" not in lcols:
+            conn.execute("ALTER TABLE active_leases ADD COLUMN client_ip_hash TEXT")
+            conn.commit()
+
     conn.executescript(SCHEMA)
+    # Create lease_kind index only after ALTER TABLE ensures column exists on legacy DBs
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_active_leases_kind_ip "
+        "ON active_leases(lease_kind, client_ip_hash, expires_at)"
+    )
     conn.commit()
     return conn
 
