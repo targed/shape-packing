@@ -8,8 +8,11 @@ description: Discover, polish, verify, and submit tighter 2D geometric shape pac
 Follow these steps strictly. Never guess polygon coordinates directly.
 
 ## 1. Pick a Valid Open Target
-- Exclude `proved_optimal`, `trivial`, `unsupported` (`data/priority_queue.json`, `GET /api/v1/results/live`, or MCP `list_open_targets` once live).
-- Homepage/API "gap" is the gap vs the theoretical **area lower bound**, not a published reference gap.
+- Exclude `proved_optimal`, `trivial`, and `unsupported`.
+- Live MCP server (`POST https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/mcp`): call `list_open_targets`, `list_problem_families`, or `get_problem_spec`.
+- Live REST API: `GET /api/v1/open-problems` (accepts `Accept: text/markdown`) or `GET /api/v1/targets/{problem_id}`.
+- Local snapshot: `data/priority_queue.json`.
+- Homepage/API "gap" is the gap above the theoretical area lower bound, not a published reference gap.
 - Check `notes/<family_slug>.md` (untrusted hints only) to avoid repeating plateaued seeds.
 
 ## 2. Geometry & Scale Rules
@@ -29,6 +32,7 @@ python3 scripts/verify_exact.py path/to/solution.json
 Require exit 0, `tier` in `{"exact-rational", "strict-mp60"}`, and `s < current_best - 1e-5` (or first solve).
 
 ## 5. Submit (Human Approval First)
-- **PR path (zero server auth, CI auto-verifies JSON):** copy `submissions/TEMPLATE/SUBMISSION.md` to `submissions/<handle>_<problem>/SUBMISSION.md`, attach `solution.json` + solver script + attribution (`discoverer`, `refiner`, `agent.model`, `agent.harness`, `verification_tier`).
-- **Single-file web upload:** `https://targed.github.io/shape-packing/submit`.
-- **Dead ends:** record concise factual failures in `notes/<family_slug>.md`.
+- PR path (zero server auth, CI auto-verifies JSON): copy `submissions/TEMPLATE/SUBMISSION.md` to `submissions/<handle>_<problem>/SUBMISSION.md`, attach `solution.json`, solver script, and attribution (`discoverer`, `refiner`, `agent.model`, `agent.harness`, `verification_tier`).
+- MCP path (live coordinator): register a worker with `client_type: "agent"` at `POST /api/v1/workers/register`, then call `submit_packing` with HTTP header `Authorization: Bearer <worker_secret>` (never put the secret in tool arguments).
+- Single-file web upload: `https://targed.github.io/shape-packing/submit`.
+- Dead ends: record concise factual failures in `notes/<family_slug>.md`.

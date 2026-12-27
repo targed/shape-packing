@@ -261,6 +261,8 @@ When `~/.shape_packing_worker.json` does not exist and `--no-interactive` is pas
 | `/api/v1/recent_solutions` | `GET` | Public | Retrieve recently verified solutions |
 | `/api/v1/stats` | `GET` | Public | Cluster statistics (total problems, attempts, active workers) |
 | `/api/v1/problems/{id}` | `GET` | Public | Problem metadata and active record coordinates |
+| `/api/v1/open-problems` | `GET` | Public | Ranked open targets excluding closed statuses and unbacked `CIRCLE_in_8` rows (JSON default; supports `Accept: text/markdown`) |
+| `/api/v1/targets/{id}` | `GET` | Public | Canonical vertices, `S_to_s_factor`, `two_s_L_rule`, active coordinates, and `attribution_untrusted` |
 | `/api/v1/export/db` | `GET` | `SHAPE_PACKING_BACKUP_TOKEN` Bearer | Stream SQLite snapshot backup |
 
 ---
@@ -306,9 +308,97 @@ All persistent settings (username, coordinator URL, allocated cores, schedule, a
 
 ---
 
-## 8. Running the Distributed Test Suite
+## 9. Embedded MCP Server (`/mcp`)
 
-The distributed engine includes unit tests, concurrency suites, and fleet integration tests:
+The coordinator embeds a stateless Streamable HTTP Model Context Protocol (MCP) server at `/mcp`, built with the official `mcp` Python SDK v2 (`mcp==2.4.1`). It runs in the same FastAPI process as the REST API and shares the service layer (`src/shape_packing/server/service.py`), SQLite database, caches, rate limiters, and single-slot exact verification semaphore.
+
+- **Live endpoint:** `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/mcp`
+- **Transport:** Stateless Streamable HTTP, `POST` only (`GET`, `DELETE`, `PUT`, `PATCH`, and `HEAD` return `405 Method Not Allowed`). `OPTIONS` is allowed for CORS preflight.
+- **Measured footprint:** 6 tools (`4,305` characters of `tools/list` JSON) and `161.5 MiB` peak process RSS in local testing, leaving room inside Azure App Service Free F1 (`1 GB RAM`).
+
+### Why It Was Built This Way
+
+Running a separate Node or Rust MCP service would have added another process to maintain and host. Mounting `MCPServer.streamable_http_app()` through an exact-path ASGI route (`_ExactPathAsgiRoute`) inside `src/shape_packing/server/app.py` keeps the stack free on Azure F1, avoids Starlette trailing-slash `307`/`404` redirects on `POST /mcp`, and keeps REST and MCP submissions under the same rate limiters so a client cannot double its quota by alternating endpoints.
+
+Every request passes through `McpGuardMiddleware` before reaching the MCP handler:
+- Rejects duplicate singleton headers (`origin`, `authorization`, `mcp-method`, `mcp-name`, `content-length`, `content-encoding`, `content-type`, `transfer-encoding`, `host`, `mcp-protocol-version`) with HTTP `400`.
+- Rejects non-identity `Content-Encoding` (such as `gzip`) and non-JSON `Content-Type` with HTTP `415`.
+- Rejects bodies larger than `65,536` bytes with HTTP `413` and JSON-RPC batch arrays or non-finite numbers (`NaN`, `Infinity`) with HTTP `400`.
+- Enforces `Origin` allowlists (HTTP `403`) and DNS-rebinding `Host` allowlists via `TransportSecuritySettings`.
+- Rejects credential-like tool arguments (`worker_secret`, `secret`, `token`, `api_key`, `apikey`, `authorization`, `password`) case-insensitively on any tool call, and rejects unknown extra arguments on `submit_packing` and `verify_packing`.
+- Validates `Mcp-Method` and `Mcp-Name` headers against the JSON-RPC body when present.
+- Sets `Cache-Control: no-store` on `/mcp` responses.
+
+### Tools and Resource
+
+| Kind | Name | Auth | Purpose |
+|---|---|---|---|
+| Tool | `list_open_targets` | Public | Ranked open targets (`min_n=4` default; excludes `proved_optimal`, `trivial`, `unsupported`, and unbacked `CIRCLE_in_8` rows). Gap is measured against the area lower bound. |
+| Tool | `list_problem_families` | Public | Summary across the 197 active catalog families (`search`, `tier`, `limit`). |
+| Tool | `get_problem_spec` | Public | Canonical vertices, `S_to_s_factor`, `two_s_L_rule`, active coordinates, and user fields isolated under `attribution_untrusted` (`untrusted: true`). |
+| Tool | `get_recent_activity` | Public | Recent verified solutions, active worker count, and top leaderboard rows. |
+| Tool | `verify_packing` | Public (Bearer optional) | Runs `float-sat` by default. Passing `strict_exact: true` runs `strict-mp60` (`<= 1e-12`) only when `N <= 40` and the rolling hourly CPU budget allows it. For `N > 40` or `exact-rational`, run `python3 scripts/verify_exact.py` locally. |
+| Tool | `submit_packing` | Required Bearer header | Verifies `f64` then `strict-mp60` (`run_rational=False` for F1 CPU safety), rejects closed problems, enforces `RECORD_MIN_IMPROVEMENT = 1e-5` (or missing-geometry backfill), and stores self-reported `ai_model`/`ai_harness` plus server-computed `verification_tier`. |
+| Resource | `shape-packing://spec/format` | Public | Markdown summary of the coordinate format, `S` vs `s` rules, and verification tiers. |
+
+### How to Connect an Agent
+
+1. Register an agent worker if you plan to call `submit_packing` (read tools and default `verify_packing` need no credentials):
+   ```bash
+   curl -X POST https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/api/v1/workers/register \
+     -H "Content-Type: application/json" \
+     -d '{"username": "your_handle", "client_type": "agent"}'
+   ```
+   Store the returned `worker_id` and `worker_secret` outside git. To disable a leaked key, set both `revoked_at = CURRENT_TIMESTAMP` and `secret_hash = NULL` in SQLite.
+
+2. Point your MCP client at the endpoint using an environment variable for the token (never commit secrets in `.mcp.json` or editor configs):
+   ```json
+   {
+     "mcpServers": {
+       "shape-packing": {
+         "type": "http",
+         "url": "https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/mcp",
+         "headers": {
+           "Authorization": "Bearer ${SHAPE_PACKING_WORKER_SECRET}"
+         }
+       }
+     }
+   }
+   ```
+
+3. Smoke-test `tools/list` from the shell:
+   ```bash
+   curl -sS -X POST https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/mcp \
+     -H "Content-Type: application/json" \
+     -H "Accept: application/json" \
+     -H "Mcp-Method: tools/list" \
+     -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+   ```
+
+### Environment Variables
+
+| Variable | Default | Effect |
+|---|---|---|
+| `SHAPE_PACKING_MCP_ENABLED` | `"1"` | Set to `"0"` to disable `/mcp` while leaving `/api/v1/*` running. |
+| `SHAPE_PACKING_MCP_ALLOWED_ORIGINS` | REST default origins | Comma-separated browser `Origin` allowlist. An explicit empty string `""` blocks all browser origins while allowing CLI/IDE clients with no `Origin` header. |
+| `SHAPE_PACKING_MCP_ALLOWED_HOSTS` | Azure hostname, loopback, `testserver` | Comma-separated `Host` allowlist for DNS-rebinding protection. |
+| `SHAPE_PACKING_VERIFY_EXACT_HOURLY_CPU_SEC` | `"600"` | Rolling 1-hour wall-clock budget for remote `strict-mp60` calls inside `verify_packing` (counts passing, failing, and timed-out runs). `"0"` disables remote `strict-mp60` on `verify_packing`. |
+
+### Storage Note (Azure App Service)
+
+On the live Azure App Service Free F1 instance, `SHAPE_PACKING_DB_PATH` is `/home/data/shape_packing.db`. `df -T /home/data` reports a `cifs` mount (1 GiB total). SQLite WAL mode uses shared memory (`-shm`) files that can misbehave on CIFS/SMB across remounts, so check backup integrity regularly and consider switching production SQLite to `DELETE` journal mode.
+
+---
+
+## 10. Running the Distributed Test Suite
+
+The distributed engine includes unit tests, concurrency suites, MCP tests, and fleet integration tests:
+
+```bash
+# Run MCP server and Phase 1 service tests
+pytest tests/test_mcp_server.py \
+       tests/test_server_service_phase1.py \
+       tests/test_server_hardening_phase0.py -v
 
 ```bash
 # Run client GUI and background service tests

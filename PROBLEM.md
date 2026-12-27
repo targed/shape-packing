@@ -85,7 +85,7 @@ Contributors using external 2026 solvers are first-class citizens:
 | **Global MINLP (`SCIP`, `FICO Xpress`)** (`DominikKamp/Packing`) | Export problem specs from `data/packingVerification/*.json` or `src/shape_packing/shape_catalog.json`, solve Farkas/S-lemma formulations externally, export `[cx, cy, rad]` JSON, verify with `scripts/verify_exact.py`. |
 | **GPU Simulated Annealing / Custom L-BFGS / IPOPT** | Generate candidate JSON or CSV/TSV tables, verify locally with `scripts/verify_exact.py`, and submit via `/submit` or a `submissions/<handle>_<problem>/SUBMISSION.md` PR. |
 | **Soft-to-Rigid Continuation** (`yoheinakajima/soft-to-rigid`) | Run continuation externally and submit tightened coordinates; credit both layout discoverer and precision refiner in `SUBMISSION.md`. |
-| **Autonomous AI Agents / Discovery Loops** | Read `notes/README.md` to avoid repeating dead-end seeds, run `python scripts/verify_exact.py`, and record `ai_model` + `ai_harness` in `SUBMISSION.md`. |
+| **Autonomous AI Agents / Discovery Loops** | Connect to the live MCP server at `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/mcp` (or `GET /api/v1/open-problems` and `GET /api/v1/targets/{id}`), read `AGENTS.md` and `notes/README.md`, evolve local optimization code, verify locally with `python3 scripts/verify_exact.py`, and submit via PR or MCP `submit_packing` (`Authorization: Bearer <worker_secret>` header only). Record `ai_model` and `ai_harness`. |
 
 ## Attribution Policy
 

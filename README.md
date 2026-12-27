@@ -6,6 +6,7 @@ A distributed 2D geometric packing solver, verification pipeline, and benchmark 
 
 - **Web Dashboard and Browser Worker:** [https://targed.github.io/shape-packing/](https://targed.github.io/shape-packing/)
 - **Live Coordinator API:** `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net`
+- **Live MCP Server:** `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/mcp` (stateless Streamable HTTP, `POST` only)
 - **Issue Tracker and Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 - **Join the Community:** [Discord](https://discord.gg/P92KaYmfYp)
 
@@ -29,6 +30,15 @@ Extract and run the binary. On first launch, a setup wizard asks for the coordin
 ```bash
 shape-packing-worker autostart enable
 ```
+
+### AI Agents and MCP Server
+
+AI coding agents and external research loops can connect directly to the live stateless MCP server at `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/mcp` (implemented with the official `mcp` Python SDK v2 inside the FastAPI coordinator). It exposes 6 tools (`list_open_targets`, `list_problem_families`, `get_problem_spec`, `get_recent_activity`, `verify_packing`, `submit_packing`) and the `shape-packing://spec/format` resource.
+
+- Read tools and `GET /api/v1/open-problems` (supports `Accept: text/markdown`) are public.
+- `submit_packing` requires a Bearer token from `POST /api/v1/workers/register` (`client_type: "agent"`) passed in the HTTP `Authorization: Bearer <worker_secret>` header, never as a tool argument.
+- If you prefer zero server credentials, open a pull request following `submissions/TEMPLATE/SUBMISSION.md`; `.github/workflows/verify-submissions.yml` checks changed JSON files with `scripts/verify_exact.py`.
+- Full setup, client JSON config, rate limits, and security notes live in [docs/08_distributed_system.md](docs/08_distributed_system.md) and [AGENTS.md](AGENTS.md).
 
 ## Supported Shapes and Problem Catalog
 

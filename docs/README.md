@@ -28,7 +28,7 @@ Chronological record of major development milestones, design evolutions, past bu
 Complete quick-start guide, detailed argument and option specifications for all CLI subcommands (`run`, `loop`, `verify`, `site-data`, `export-records`, `compare`, `suggest`), utility scripts, native Rust solver commands, and Astro web dashboard workflows.
 
 ### 8. [Distributed Shape Packing System](08_distributed_system.md)
-Architecture, coordinator setup, and volunteer computing guide. Covers the pure Rust standalone worker binary (`shape-packing-worker`), automated GitHub release downloads, zero-elevation autostart, system tray desktop client, and SQLite WAL coordinator.
+Architecture, coordinator setup, embedded stateless MCP server (`/mcp`), and volunteer computing guide. Covers the pure Rust standalone worker binary (`shape-packing-worker`), automated GitHub release downloads, zero-elevation autostart, system tray desktop client, and SQLite coordinator.
 
 ---
 
