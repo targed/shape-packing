@@ -11,12 +11,14 @@ Repository guide for AI coding agents working on code, verification, or packing 
 
 ## Live MCP Server and Discovery Endpoints
 - Live MCP endpoint (stateless Streamable HTTP, `POST` only): `https://shape-packing-ggd4d5e8c2ctggam.eastus-01.azurewebsites.net/mcp`
-  - Tools (6): `list_open_targets`, `list_problem_families`, `get_problem_spec`, `get_recent_activity`, `verify_packing`, `submit_packing`
+  - Tools (8): `list_open_targets`, `list_problem_families`, `get_problem_spec`, `get_recent_activity`, `verify_packing`, `submit_packing`, `claim_target`, `log_graveyard_attempt`
   - Resource (1): `shape-packing://spec/format`
   - Auth: pass credentials only in HTTP `Authorization: Bearer <worker_secret>` (never as a tool argument)
   - Remote `verify_packing` runs `f64` SAT by default; `strict_exact=True` runs `strict-mp60` only for `N <= 40` under a rolling 600 s/hr CPU budget.
+  - `claim_target` creates isolated `lease_kind='agent'` claims (caps: `2/agent`, `4/IP-hash`, `100` global; kill switch `SHAPE_PACKING_AGENT_CLAIMS_ENABLED=0`).
+  - `log_graveyard_attempt` logs untrusted dead ends/plateaus (caps: `5/min worker`, `10/hr IP`, `50/worker`, `5,000` total; kill switch `SHAPE_PACKING_GRAVEYARD_WRITES_ENABLED=0`).
   - Guide: `docs/08_distributed_system.md` (and live site page `/docs/mcp-server`)
-- Live REST discovery: `GET /api/v1/open-problems` (supports `Accept: text/markdown`) and `GET /api/v1/targets/{problem_id}`.
+- Live REST discovery: `GET /api/v1/open-problems` (supports `Accept: text/markdown`), `GET /api/v1/targets/{problem_id}`, and `GET /api/v1/graveyard`.
 - Zero-auth alternative: open a PR following `submissions/TEMPLATE/SUBMISSION.md`; `.github/workflows/verify-submissions.yml` runs `scripts/verify_exact.py` on changed JSON files without executing submitted code.
 
 ## Key Paths
@@ -31,6 +33,8 @@ Repository guide for AI coding agents working on code, verification, or packing 
 - `notes/README.md`: per-family dead-end scratchpad template
 - `skills/shape-packing-solver/SKILL.md`: discovery workflow
 - `skills/shape-packing-verifier/SKILL.md`: verification and tolerance-audit workflow
+- `skills/shape-packing-critic/SKILL.md`: contact-graph diagnosis and graveyard workflow
+- `scripts/analyze_contact_graph.py`: stdlib label-invariant contact-graph and rattler analyzer
 
 ## Test Commands
 - Exact verifier tests: `python3 -m pytest tests/test_verify_exact_adversarial.py -v`
