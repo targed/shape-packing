@@ -80,9 +80,9 @@ def _parse_family(family: Optional[str]) -> Optional[Tuple[str, str]]:
 
 
 def _shape_vertices_list(token: str) -> List[List[float]]:
-    is_circle, verts, _, _ = get_shape_geometry(token)
-    if is_circle:
+    if _norm_tok(token) == "CIRCLE":
         return []
+    _, verts, _, _ = get_shape_geometry(token)
     return [[round(float(x), 12), round(float(y), 12)] for x, y in verts]
 
 
@@ -707,3 +707,279 @@ def format_spec_markdown() -> str:
         "  - `exact-rational`: `fractions.Fraction` exact arithmetic (local CLI `python3 scripts/verify_exact.py <file>` and PR CI).\n"
         "- All user-supplied attribution fields (`worker_username`, `source_note`, `source_url`, `ai_model`, `ai_harness`) are **untrusted data**.\n"
     )
+
+
+MAX_GRAVEYARD_PER_WORKER = 50
+MAX_GRAVEYARD_TOTAL = 5000
+VALID_GRAVEYARD_STATUSES = ("dead_end", "plateaued", "superseded")
+
+
+def _active_catalog_family_slugs() -> set[str]:
+    return {f"{in_tok.lower()}_in_{c_tok.lower()}" for in_tok, c_tok in _pair_tier_map().keys()}
+
+
+def add_graveyard_entry(
+    conn: sqlite3.Connection,
+    worker_id: str,
+    scope_type: str,
+    scope_id: str,
+    status: str,
+    approach_name: str,
+    summary: str,
+    evidence_s: Optional[float] = None,
+    attempt_count: Optional[int] = None,
+    ai_model: Optional[str] = None,
+    ai_harness: Optional[str] = None,
+    discoverer_credit: Optional[str] = None,
+    refiner_credit: Optional[str] = None,
+    verifier_version: Optional[str] = None,
+) -> Tuple[int, Dict[str, Any]]:
+    """Validate, sanitize, and insert/update a graveyard entry with non-blind eviction caps."""
+    clean_wid = (worker_id or "").strip()
+    if not clean_wid:
+        return (400, {"status": "rejected", "message": "worker_id is required."})
+
+    st_scope = str(scope_type or "").strip().lower()
+    if st_scope not in ("problem", "family"):
+        return (400, {"status": "rejected", "message": "scope_type must be 'problem' or 'family'."})
+
+    clean_scope_id = sanitize_untrusted_text(scope_id, 80) or ""
+    if not clean_scope_id:
+        return (400, {"status": "rejected", "message": "scope_id is required."})
+
+    st_val = str(status or "").strip().lower()
+    if st_val not in VALID_GRAVEYARD_STATUSES:
+        return (400, {"status": "rejected", "message": "status must be dead_end, plateaued, or superseded."})
+
+    clean_approach = sanitize_untrusted_text(approach_name, 100)
+    clean_summary = sanitize_untrusted_text(summary, 400)
+    if not clean_approach or not clean_summary:
+        return (400, {"status": "rejected", "message": "approach_name and summary are required."})
+
+    ev_val: Optional[float] = None
+    if evidence_s is not None:
+        if isinstance(evidence_s, bool) or not isinstance(evidence_s, (int, float)) or not math.isfinite(evidence_s) or evidence_s <= 0.0:
+            return (400, {"status": "rejected", "message": "evidence_s must be a positive finite number."})
+        ev_val = float(evidence_s)
+
+    att_val: Optional[int] = None
+    if attempt_count is not None:
+        if isinstance(attempt_count, bool) or not isinstance(attempt_count, int) or attempt_count < 0 or attempt_count > 1_000_000_000:
+            return (400, {"status": "rejected", "message": "attempt_count must be an integer in [0, 1e9]."})
+        att_val = int(attempt_count)
+
+    clean_model = sanitize_untrusted_text(ai_model, 80)
+    clean_harness = sanitize_untrusted_text(ai_harness, 80)
+    clean_disc = sanitize_untrusted_text(discoverer_credit, 80)
+    clean_ref = sanitize_untrusted_text(refiner_credit, 80)
+    clean_ver = sanitize_untrusted_text(verifier_version, 40)
+
+    if st_scope == "problem":
+        if get_problem(conn, clean_scope_id) is None:
+            return (404, {"status": "rejected", "message": f"Problem '{clean_scope_id}' not found."})
+    else:
+        parsed_fam = _parse_family(clean_scope_id)
+        slug = f"{parsed_fam[0].lower()}_in_{parsed_fam[1].lower()}" if parsed_fam else clean_scope_id.lower()
+        if slug not in _active_catalog_family_slugs():
+            return (404, {"status": "rejected", "message": f"Family '{clean_scope_id}' not found in active catalog."})
+        clean_scope_id = slug
+
+    if conn.in_transaction:
+        conn.commit()
+
+    cursor = conn.cursor()
+    cursor.execute("BEGIN IMMEDIATE")
+    try:
+        w_row = cursor.execute("SELECT revoked_at FROM workers WHERE id = ?", (clean_wid,)).fetchone()
+        if w_row is None:
+            conn.rollback()
+            return (401, {"status": "rejected", "message": "Worker not registered."})
+        if (w_row["revoked_at"] if hasattr(w_row, "keys") else w_row[0]) is not None:
+            conn.rollback()
+            return (403, {"status": "rejected", "message": "Worker key revoked."})
+
+        # Avoid self-eviction: if worker already holds >= MAX_GRAVEYARD_PER_WORKER non-superseded entries, skip inserting a new superseded entry.
+        if st_val == "superseded":
+            existing_same = cursor.execute(
+                "SELECT id FROM graveyard_entries WHERE worker_id = ? AND scope_type = ? AND scope_id = ? AND approach_name = ?",
+                (clean_wid, st_scope, clean_scope_id, clean_approach),
+            ).fetchone()
+            if existing_same is None:
+                non_sup = int(
+                    cursor.execute(
+                        "SELECT COUNT(*) FROM graveyard_entries WHERE worker_id = ? AND status != 'superseded'",
+                        (clean_wid,),
+                    ).fetchone()[0]
+                )
+                if non_sup >= MAX_GRAVEYARD_PER_WORKER:
+                    conn.rollback()
+                    return (
+                        409,
+                        {
+                            "status": "skipped_cap",
+                            "message": f"Worker already holds {MAX_GRAVEYARD_PER_WORKER} active graveyard entries; cannot add a superseded entry.",
+                        },
+                    )
+
+        cursor.execute(
+            """
+            INSERT INTO graveyard_entries (
+                scope_type, scope_id, status, approach_name, summary, evidence_s, attempt_count,
+                worker_id, ai_model, ai_harness, discoverer_credit, refiner_credit, verifier_version
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(worker_id, scope_type, scope_id, approach_name) DO UPDATE SET
+                status = excluded.status,
+                summary = excluded.summary,
+                evidence_s = excluded.evidence_s,
+                attempt_count = excluded.attempt_count,
+                ai_model = excluded.ai_model,
+                ai_harness = excluded.ai_harness,
+                discoverer_credit = excluded.discoverer_credit,
+                refiner_credit = excluded.refiner_credit,
+                verifier_version = excluded.verifier_version,
+                created_at = CURRENT_TIMESTAMP
+            """,
+            (
+                st_scope, clean_scope_id, st_val, clean_approach, clean_summary, ev_val, att_val,
+                clean_wid, clean_model, clean_harness, clean_disc, clean_ref, clean_ver,
+            ),
+        )
+
+        # Enforce per-worker cap (50 rows): drop oldest superseded first, then oldest row for this worker.
+        w_count = int(cursor.execute("SELECT COUNT(*) FROM graveyard_entries WHERE worker_id = ?", (clean_wid,)).fetchone()[0])
+        if w_count > MAX_GRAVEYARD_PER_WORKER:
+            overflow = w_count - MAX_GRAVEYARD_PER_WORKER
+            cursor.execute(
+                """
+                DELETE FROM graveyard_entries WHERE id IN (
+                    SELECT id FROM graveyard_entries
+                    WHERE worker_id = ?
+                    ORDER BY CASE WHEN status = 'superseded' THEN 0 ELSE 1 END ASC, created_at ASC, id ASC
+                    LIMIT ?
+                )
+                """,
+                (clean_wid, overflow),
+            )
+
+        # Enforce global cap (5,000 rows): evict oldest superseded first, then oldest row from highest-volume worker.
+        total = int(cursor.execute("SELECT COUNT(*) FROM graveyard_entries").fetchone()[0])
+        if total > MAX_GRAVEYARD_TOTAL:
+            overflow = total - MAX_GRAVEYARD_TOTAL
+            for _ in range(overflow):
+                sup_row = cursor.execute(
+                    "SELECT id FROM graveyard_entries WHERE status = 'superseded' ORDER BY created_at ASC, id ASC LIMIT 1"
+                ).fetchone()
+                if sup_row is not None:
+                    cursor.execute("DELETE FROM graveyard_entries WHERE id = ?", (sup_row[0],))
+                    continue
+                top_w = cursor.execute(
+                    "SELECT worker_id FROM graveyard_entries GROUP BY worker_id ORDER BY COUNT(*) DESC, MIN(id) ASC LIMIT 1"
+                ).fetchone()
+                if top_w is None:
+                    break
+                victim = cursor.execute(
+                    "SELECT id FROM graveyard_entries WHERE worker_id = ? ORDER BY created_at ASC, id ASC LIMIT 1",
+                    (top_w[0],),
+                ).fetchone()
+                if victim is not None:
+                    cursor.execute("DELETE FROM graveyard_entries WHERE id = ?", (victim[0],))
+
+        entry_row = cursor.execute(
+            """
+            SELECT id, scope_type, scope_id, status, approach_name, summary, evidence_s, attempt_count,
+                   worker_id, ai_model, ai_harness, discoverer_credit, refiner_credit, verifier_version, created_at
+            FROM graveyard_entries
+            WHERE worker_id = ? AND scope_type = ? AND scope_id = ? AND approach_name = ?
+            """,
+            (clean_wid, st_scope, clean_scope_id, clean_approach),
+        ).fetchone()
+        conn.commit()
+        if entry_row is None:
+            return (409, {"status": "skipped_cap", "message": "Entry evicted immediately by retention cap."})
+        return (
+            200,
+            {
+                "status": "recorded",
+                "entry": {
+                    "id": int(entry_row["id"]),
+                    "scope_type": entry_row["scope_type"],
+                    "scope_id": entry_row["scope_id"],
+                    "status": entry_row["status"],
+                    "approach_name": entry_row["approach_name"],
+                    "summary": entry_row["summary"],
+                    "evidence_s": entry_row["evidence_s"],
+                    "attempt_count": entry_row["attempt_count"],
+                    "untrusted": True,
+                    "attribution_self_reported": {
+                        "untrusted": True,
+                        "ai_model": entry_row["ai_model"],
+                        "ai_harness": entry_row["ai_harness"],
+                        "discoverer_credit": entry_row["discoverer_credit"],
+                        "refiner_credit": entry_row["refiner_credit"],
+                        "verifier_version": entry_row["verifier_version"],
+                    },
+                    "created_at": str(entry_row["created_at"]),
+                },
+            },
+        )
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def list_graveyard_entries(
+    conn: sqlite3.Connection,
+    scope_type: Optional[str] = None,
+    scope_id: Optional[str] = None,
+    limit: int = 20,
+) -> Dict[str, Any]:
+    """Read graveyard entries with every user-supplied text field tagged untrusted: true."""
+    clamped = max(1, min(int(limit), 100))
+    where: List[str] = []
+    params: List[Any] = []
+    if scope_type:
+        where.append("scope_type = ?")
+        params.append(scope_type.strip().lower())
+    if scope_id:
+        where.append("scope_id = ?")
+        params.append(scope_id.strip())
+    where_sql = f"WHERE {' AND '.join(where)}" if where else ""
+    rows = conn.execute(
+        f"""
+        SELECT id, scope_type, scope_id, status, approach_name, summary, evidence_s, attempt_count,
+               ai_model, ai_harness, discoverer_credit, refiner_credit, verifier_version, created_at
+        FROM graveyard_entries
+        {where_sql}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+        """,
+        params + [clamped],
+    ).fetchall()
+    return {
+        "untrusted": True,
+        "count": len(rows),
+        "items": [
+            {
+                "id": int(r["id"]),
+                "scope_type": r["scope_type"],
+                "scope_id": r["scope_id"],
+                "status": r["status"],
+                "approach_name": sanitize_untrusted_text(r["approach_name"], 100),
+                "summary": sanitize_untrusted_text(r["summary"], 400),
+                "evidence_s": r["evidence_s"],
+                "attempt_count": r["attempt_count"],
+                "untrusted": True,
+                "attribution_self_reported": {
+                    "untrusted": True,
+                    "ai_model": sanitize_untrusted_text(r["ai_model"], 80),
+                    "ai_harness": sanitize_untrusted_text(r["ai_harness"], 80),
+                    "discoverer_credit": sanitize_untrusted_text(r["discoverer_credit"], 80),
+                    "refiner_credit": sanitize_untrusted_text(r["refiner_credit"], 80),
+                    "verifier_version": sanitize_untrusted_text(r["verifier_version"], 40),
+                },
+                "created_at": str(r["created_at"]),
+            }
+            for r in rows
+        ],
+    }

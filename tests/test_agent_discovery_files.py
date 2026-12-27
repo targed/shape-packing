@@ -64,10 +64,14 @@ def test_agents_md_and_skills_exist_lean_and_hygienic():
             continue
         assert (ROOT / m).exists(), f"Missing path referenced in AGENTS.md: {m}"
 
-    for rel in ("skills/shape-packing-solver/SKILL.md", "skills/shape-packing-verifier/SKILL.md"):
+    for rel, max_lines in (
+        ("skills/shape-packing-solver/SKILL.md", 200),
+        ("skills/shape-packing-verifier/SKILL.md", 200),
+        ("skills/shape-packing-critic/SKILL.md", 150),
+    ):
         skill_path = ROOT / rel
         lines = skill_path.read_text(encoding="utf-8").splitlines()
         assert lines[0] == "---"
         assert "name:" in "\n".join(lines[:6]) and "description:" in "\n".join(lines[:6])
-        assert len(lines) <= 200
+        assert len(lines) <= max_lines
         _scan_markdown_hygiene(skill_path)

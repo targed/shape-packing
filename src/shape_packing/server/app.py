@@ -47,6 +47,7 @@ from .database import (
     has_active_solution_geometry,
     init_db,
     register_worker,
+    resolve_sqlite_journal_mode,
     sync_problem_catalog,
     sync_records_to_db,
     update_solution_record,
@@ -240,6 +241,7 @@ def get_db(request: Request) -> Generator[sqlite3.Connection, None, None]:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute("PRAGMA busy_timeout = 5000;")
+    conn.execute("PRAGMA synchronous = FULL;" if resolve_sqlite_journal_mode() == "DELETE" else "PRAGMA synchronous = NORMAL;")
     try:
         yield conn
     finally:
@@ -348,6 +350,9 @@ def create_app(
     solution_worker_limiter = TokenBucketRateLimiter(rate_per_sec=10.0 / 60.0, capacity=5.0)
     solution_ip_limiter = TokenBucketRateLimiter(rate_per_sec=60.0 / 60.0, capacity=15.0)
     read_ip_limiter = TokenBucketRateLimiter(rate_per_sec=120.0 / 60.0, capacity=40.0)
+    claim_ip_limiter = TokenBucketRateLimiter(rate_per_sec=20.0 / 60.0, capacity=10.0)
+    graveyard_worker_limiter = TokenBucketRateLimiter(rate_per_sec=5.0 / 60.0, capacity=5.0)
+    graveyard_ip_limiter = TokenBucketRateLimiter(rate_per_sec=10.0 / 3600.0, capacity=10.0)
     export_limiter = TokenBucketRateLimiter(rate_per_sec=1.0 / 60.0, capacity=2.0)
     read_cache = TTLCache(ttl_seconds=10.0, max_items=128)
     problem_cache = TTLCache(ttl_seconds=10.0, max_items=256)
@@ -368,6 +373,9 @@ def create_app(
                 "read_ip": read_ip_limiter,
                 "solution_ip": solution_ip_limiter,
                 "solution_worker": solution_worker_limiter,
+                "claim_ip": claim_ip_limiter,
+                "graveyard_worker": graveyard_worker_limiter,
+                "graveyard_ip": graveyard_ip_limiter,
             },
             exact_semaphore=exact_verify_semaphore,
             verify_exact_mod=_VERIFY_EXACT,
@@ -476,7 +484,7 @@ def create_app(
                 (clean_worker_id,),
             )
             cursor.execute(
-                "DELETE FROM active_leases WHERE worker_id = ?",
+                "DELETE FROM active_leases WHERE worker_id = ? AND lease_kind = 'worker'",
                 (clean_worker_id,),
             )
             conn.commit()
@@ -1136,6 +1144,20 @@ def create_app(
                 headers={"Cache-Control": "public, max-age=5"},
             )
         return payload
+
+    @app.get("/api/v1/graveyard", status_code=status.HTTP_200_OK)
+    def get_graveyard(
+        request: Request,
+        response: Response,
+        scope_type: Optional[str] = Query(None, max_length=16),
+        scope_id: Optional[str] = Query(None, max_length=80),
+        limit: int = Query(20, ge=1, le=100),
+        conn: sqlite3.Connection = Depends(get_db),
+    ) -> Dict[str, Any]:
+        """Read untrusted graveyard entries (stays online when writes are disabled)."""
+        _enforce_rate_limit(read_ip_limiter, f"read:{get_client_ip(request)}")
+        response.headers["Cache-Control"] = "public, max-age=5"
+        return service.list_graveyard_entries(conn, scope_type=scope_type, scope_id=scope_id, limit=limit)
 
     @app.get("/api/v1/targets/{problem_id}", status_code=status.HTTP_200_OK)
     def get_target_spec(

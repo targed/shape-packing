@@ -1,0 +1,4 @@
+# Optional local dependencies for templates/farkas_nlp/farkas_polish.py --solve
+# --polish-only stays zero-dependency (Python stdlib only).
+numpy>=1.24.0
+scipy>=1.10.0
