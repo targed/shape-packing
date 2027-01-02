@@ -279,6 +279,11 @@ export async function initFamilyLiveIndex(): Promise<void> {
             wrap.appendChild(attSpan);
           }
 
+          const preservedLeanBadges = Array.from(statusCell.querySelectorAll('a[href*="#lean-proofs"]'));
+          for (const el of preservedLeanBadges) {
+            wrap.appendChild(el);
+          }
+
           statusCell.replaceChildren(wrap);
         }
       }
